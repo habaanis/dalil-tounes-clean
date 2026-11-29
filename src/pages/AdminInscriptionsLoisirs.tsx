@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, DollarSign, User, Phone, Clock, CheckCircle, XCircle, MessageCircle, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 import { Layout } from '../components/Layout';
 import { Toast } from '../components/Toast';
 
@@ -30,6 +31,7 @@ function safeHttpUrl(value: string | null | undefined): string | null {
 }
 
 const AdminInscriptionsLoisirs: React.FC = () => {
+  const archive = useAdminArchive('inscriptions_loisirs');
   const [inscriptions, setInscriptions] = useState<Inscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatut, setFilterStatut] = useState<string>('all');
@@ -126,9 +128,10 @@ const AdminInscriptionsLoisirs: React.FC = () => {
     } finally { setSavingId(null); }
   };
 
+  const visibleInscriptions = inscriptions.filter(ins => archive.matches(ins.id));
   const filteredInscriptions = filterStatut === 'all'
-    ? inscriptions
-    : inscriptions.filter(ins => filterStatut === 'unset' ? !ins.statut : ins.statut === filterStatut);
+    ? visibleInscriptions
+    : visibleInscriptions.filter(ins => filterStatut === 'unset' ? !ins.statut : ins.statut === filterStatut);
 
   const getStatutBadge = (statut: string | null) => {
     const styles = {
@@ -176,6 +179,7 @@ const AdminInscriptionsLoisirs: React.FC = () => {
               </p>
             </div>
 
+            <div className="px-6"><ArchiveControls archive={archive} onSwitch={() => setFilterStatut('all')} /></div>
             <div className="p-6 border-b border-gray-200 bg-gray-50">
               <div className="flex items-center gap-3">
                 <Filter className="w-5 h-5 text-gray-600" />
@@ -320,6 +324,7 @@ const AdminInscriptionsLoisirs: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-3">
+                      <ArchiveButton archive={archive} id={inscription.id} disabled={savingId !== null} />
                       {safeHttpUrl(inscription.lien_contact_whatsapp) && <a
                         href={safeHttpUrl(inscription.lien_contact_whatsapp) || undefined}
                         target="_blank"
