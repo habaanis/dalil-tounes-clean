@@ -76,6 +76,10 @@ function SetupMap({ center }: { center: [number, number] }) {
 
 export default function AdminSourcing() {
   const { language } = useLanguage();
+  const ar=language==='ar';
+  const translations:Record<string,string>={"Erreur de géolocalisation. Veuillez activer le GPS.":"خطأ في تحديد الموقع. يرجى تفعيل GPS.","Géolocalisation non disponible sur cet appareil":"تحديد الموقع غير متاح على هذا الجهاز","Le nom et le téléphone sont obligatoires":"الاسم ورقم الهاتف إلزاميان","Vérification des droits…":"جارٍ التحقق من الصلاحيات…","Accès administrateur requis.":"يلزم دخول المسؤول.","Initialisation du GPS...":"جارٍ تشغيل GPS...","Erreur GPS":"خطأ GPS","Sourcing Terrain":"البحث الميداني","Mode cartographie avancé":"وضع الخرائط المتقدم","Arrêter le suivi":"إيقاف التتبّع","Activer le suivi":"تفعيل التتبّع","Quitter plein écran":"الخروج من ملء الشاشة","Plein écran":"ملء الشاشة","Ma position":"موقعي","🔴 Suivi actif":"🔴 التتبّع نشط","Modifier la fiche":"تعديل الصفحة","Recentrer":"إعادة التوسيط"};
+  const tr=(fr:string)=>ar?(translations[fr]??fr):fr;
+
   const t = useTranslation(language);
 
   useEffect(() => {
@@ -132,7 +136,7 @@ export default function AdminSourcing() {
         },
         (err) => {
           console.error('Geolocation error:', err);
-          setError('Erreur de géolocalisation. Veuillez activer le GPS.');
+          setError(tr("Erreur de géolocalisation. Veuillez activer le GPS."));
           setLoading(false);
         },
         {
@@ -142,7 +146,7 @@ export default function AdminSourcing() {
         }
       );
     } else {
-      setError('Géolocalisation non disponible sur cet appareil');
+      setError(tr("Géolocalisation non disponible sur cet appareil"));
       setLoading(false);
     }
   }, [isAuthenticated]);
@@ -272,7 +276,7 @@ export default function AdminSourcing() {
     e.preventDefault();
 
     if (!formData.nom || !formData.telephone) {
-      alert('Le nom et le téléphone sont obligatoires');
+      alert(tr("Le nom et le téléphone sont obligatoires"));
       return;
     }
 
@@ -305,7 +309,7 @@ export default function AdminSourcing() {
 
       if (error) throw error;
 
-      setSuccessMessage(`✅ "${formData.nom}" ajouté !`);
+      setSuccessMessage(ar?`✅ تمت إضافة "${formData.nom}"!`:`✅ "${formData.nom}" ajouté !`);
 
       setFormData({
         nom: '',
@@ -318,18 +322,18 @@ export default function AdminSourcing() {
 
       setTimeout(() => setSuccessMessage(''), 3000);
     } catch (error: any) {
-      alert(`Erreur: ${error.message}`);
+      alert(ar?'تعذّر تنفيذ العملية.':`Erreur: ${error.message}`);
     }
   };
 
-  if (!isAuthenticated) return <main className="mx-auto max-w-lg p-6" role="status">{adminAccess === 'checking' ? 'Vérification des droits…' : 'Accès administrateur requis.'}</main>;
+  if (!isAuthenticated) return <main dir={ar?'rtl':'ltr'} className="mx-auto max-w-lg p-6" role="status">{adminAccess === 'checking' ? tr("Vérification des droits…") : tr("Accès administrateur requis.")}</main>;
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
+      <div dir={ar?'rtl':'ltr'} className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
         <div className="text-center">
           <Loader className="w-12 h-12 text-orange-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-700 font-medium">Initialisation du GPS...</p>
+          <p className="text-gray-700 font-medium">{tr("Initialisation du GPS...")}</p>
         </div>
       </div>
     );
@@ -337,10 +341,10 @@ export default function AdminSourcing() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center px-4">
+      <div dir={ar?'rtl':'ltr'} className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center px-4">
         <div className="text-center">
           <AlertCircle className="w-16 h-16 text-red-600 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Erreur GPS</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">{tr("Erreur GPS")}</h2>
           <p className="text-gray-600">{error}</p>
         </div>
       </div>
@@ -350,13 +354,13 @@ export default function AdminSourcing() {
   if (!userLocation) return null;
 
   return (
-    <div className={`${isFullScreen ? 'fixed inset-0 z-50' : 'min-h-screen'} bg-white`}>
+    <div dir={ar?'rtl':'ltr'} className={`${isFullScreen ? 'fixed inset-0 z-50' : 'min-h-screen'} bg-white`}>
       {/* Header with controls */}
       <div className="bg-gradient-to-r from-orange-600 to-red-600 text-white p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold">Sourcing Terrain</h1>
-            <p className="text-sm text-orange-100">Mode cartographie avancé</p>
+            <h1 className="text-xl font-bold">{tr("Sourcing Terrain")}</h1>
+            <p className="text-sm text-orange-100">{tr("Mode cartographie avancé")}</p>
           </div>
           <div className="flex gap-2">
             <button
@@ -366,14 +370,14 @@ export default function AdminSourcing() {
                   ? 'bg-green-500 hover:bg-green-600'
                   : 'bg-white/20 hover:bg-white/30'
               }`}
-              title={isTracking ? 'Arrêter le suivi' : 'Activer le suivi'}
+              title={isTracking ? tr("Arrêter le suivi") : tr("Activer le suivi")}
             >
               <Navigation className={`w-5 h-5 ${isTracking ? 'animate-pulse' : ''}`} />
             </button>
             <button
               onClick={() => setIsFullScreen(!isFullScreen)}
               className="p-3 rounded-lg bg-white/20 hover:bg-white/30 transition"
-              title={isFullScreen ? 'Quitter plein écran' : 'Plein écran'}
+              title={isFullScreen ? tr("Quitter plein écran") : tr("Plein écran")}
             >
               {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
             </button>
@@ -384,10 +388,10 @@ export default function AdminSourcing() {
         <div className="mt-3 bg-white/10 backdrop-blur-sm rounded-lg p-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Filter className="w-5 h-5" />
-            <span className="font-medium">Rayon: {Math.round(proximityRadius * 1000)}m</span>
+            <span className="font-medium">{ar?'النطاق:':'Rayon:'} {Math.round(proximityRadius * 1000)} {ar?'م':'m'}</span>
           </div>
           <div className="bg-white text-orange-600 px-4 py-1.5 rounded-full font-bold text-sm">
-            {nearbyCount} établissement{nearbyCount > 1 ? 's' : ''}
+            {nearbyCount} {ar?'مؤسسة':`établissement${nearbyCount>1?'s':''}`}
           </div>
         </div>
 
@@ -417,9 +421,9 @@ export default function AdminSourcing() {
             <Popup>
               <div className="text-center py-2">
                 <div className="text-2xl mb-2">🎯</div>
-                <p className="font-bold text-orange-600 text-base">Ma position</p>
+                <p className="font-bold text-orange-600 text-base">{tr("Ma position")}</p>
                 <p className="text-xs text-gray-500 mt-1">
-                  {isTracking && '🔴 Suivi actif'}
+                  {isTracking && tr("🔴 Suivi actif")}
                 </p>
               </div>
             </Popup>
@@ -440,7 +444,7 @@ export default function AdminSourcing() {
                       {business.views_count !== undefined && business.views_count > 0 && (
                         <p className="text-xs text-blue-600 font-medium mb-1 flex items-center gap-1">
                           <Eye className="w-3 h-3" />
-                          {business.views_count} vue{business.views_count > 1 ? 's' : ''}
+                          {business.views_count} {ar?'مشاهدة':`vue${business.views_count>1?'s':''}`}
                         </p>
                       )}
                       {business.categorie && (
@@ -465,7 +469,7 @@ export default function AdminSourcing() {
                         className="inline-flex items-center gap-1 bg-orange-600 text-white px-3 py-1.5 rounded text-xs font-medium hover:bg-orange-700 transition"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        Modifier la fiche
+                        {tr("Modifier la fiche")}
                       </a>
                     </div>
                   </Popup>
@@ -482,7 +486,7 @@ export default function AdminSourcing() {
           <button
             onClick={recenterMap}
             className="absolute bottom-6 right-6 z-[1000] bg-orange-600 hover:bg-orange-700 text-white p-4 rounded-full shadow-2xl border-2 border-white transition-all hover:scale-110 active:scale-95"
-            title="Recentrer"
+            title={tr("Recentrer")}
           >
             <Navigation className="w-6 h-6" />
           </button>
