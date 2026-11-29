@@ -10,7 +10,7 @@ type GiftCard = { id:string;entreprise_id:string;program_id:string;recipient_lab
 const days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const fields='min-h-11 w-full rounded-xl border border-[#d7c7ab] bg-white p-3 text-sm text-gray-900';
 const tile='rounded-xl border border-[#dfcda8] bg-white p-3';
-const money=(n:number)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'TND'}).format(n);
+const money=(n:number,locale='fr-FR')=>new Intl.NumberFormat(locale,{style:'currency',currency:'TND'}).format(n);
 const shortCode=(id:string)=>id.slice(0,8).toUpperCase();
 const panelNames:{id:Kind;label:string;hint:string}[]=[
  {id:'offer',label:'🏷️ Offres & réductions',hint:'Choisissez le pourcentage, le jour et la période. La remise est une annonce : le montant de la commande reste calculé par la Boutique existante.'},
@@ -106,10 +106,16 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
  };
  const shareLoyalty=async(card:LoyaltyCard)=>{
   const program=programs.find(p=>p.id===card.program_id);
-  const text=['Bonjour '+card.customer_label+',','Votre carte de fidélité '+(program?.title||'')+' est prête.',
+  const text=(ar?[
+   'مرحبًا '+card.customer_label+'،',
+   'بطاقة الولاء الخاصة بك '+(program?.title||'')+' جاهزة.',
+   'رمز الاطلاع الشخصي: '+card.public_code,
+   'افتح تطبيقك المصغّر '+company+' ثم المتجر، ثم الاطلاع على الولاء، ثم عرض بطاقتي.',
+   'يؤكّد التاجر عمليات الشراء يدويًا، وليس تلقائيًا بعد طلب عرض سعر.'
+  ]:['Bonjour '+card.customer_label+',','Votre carte de fidélité '+(program?.title||'')+' est prête.',
    'Votre code personnel de consultation : '+card.public_code,
    'Ouvrez votre mini-appli '+company+' → Boutique → Consulter ma fidélité → Voir ma carte.',
-   'Les achats sont validés par le commerçant, pas automatiquement après une demande de devis.'].join('\n');
+   'Les achats sont validés par le commerçant, pas automatiquement après une demande de devis.']).join('\n');
   try{
    if(typeof navigator.share==='function')await navigator.share({text});
    else {await navigator.clipboard.writeText(text);setMessage(tr("Message de fidélité copié. Envoyez-le à votre cliente par WhatsApp ou SMS."));}
@@ -145,7 +151,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
  };
  const deleteCard=async(card:LoyaltyCard)=>{
   if(busy||!card.archived_at)return;
-  const confirmed=window.confirm('Supprimer définitivement la carte de '+card.customer_label+' ?\\n\\nLe code à 4 chiffres, les achats, les récompenses et leur historique seront effacés. Cette action est irréversible. Les commandes restent inchangées.');
+  const confirmed=window.confirm(ar?`هل تريد حذف بطاقة ${card.customer_label} نهائيًا؟\n\nسيُحذف الرمز المكوّن من 4 أرقام وعمليات الشراء والمكافآت وسجلّها. لا يمكن التراجع عن هذا الإجراء. لن تتغيّر الطلبات.`:'Supprimer définitivement la carte de '+card.customer_label+' ?\\n\\nLe code à 4 chiffres, les achats, les récompenses et leur historique seront effacés. Cette action est irréversible. Les commandes restent inchangées.');
   if(!confirmed)return;
   if(window.prompt(tr("Pour confirmer la suppression définitive, écrivez SUPPRIMER :"))!=='SUPPRIMER')return;
   setBusy(true);setError('');setMessage('');
@@ -172,7 +178,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
   if(busy)return;
   const amount=action==='redeem'?Number(redeemAmount[card.id]):null;
   if(action==='redeem'&&(!amount||!Number.isFinite(amount)||amount<=0||amount>card.balance)){setError(tr("Indiquez un montant valide."));return;}
-  if(!window.confirm(action==='activate'?tr("Avez-vous réellement vérifié le paiement avant d’activer cette carte ?"):(ar?`تأكيد استخدام ${money(amount!)} من بطاقة الهدية؟`:'Confirmer l’utilisation de '+money(amount!)+' sur cette carte cadeau ?')))return;
+  if(!window.confirm(action==='activate'?tr("Avez-vous réellement vérifié le paiement avant d’activer cette carte ?"):(ar?`تأكيد استخدام ${money(amount!,ar?'ar-TN':'fr-FR')} من بطاقة الهدية؟`:'Confirmer l’utilisation de '+money(amount!,ar?'ar-TN':'fr-FR')+' sur cette carte cadeau ?')))return;
   setBusy(true);setError('');setMessage('');
   const {error:e}=await supabase.rpc('dalil_sales_gift_action',{p_card:card.id,p_action:action,p_amount:amount});
   setBusy(false);if(e){setError(e.message||tr("Action impossible."));return;}
@@ -209,7 +215,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
        <label className="grid gap-1 text-xs">{tr("Début (facultatif)")}<input className={fields} type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
        <label className="grid gap-1 text-xs">{tr("Fin (facultatif)")}<input className={fields} type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label>
       </div>
-      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Publier cette offre dès sa période de validité</label>
+      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> {ar?'نشر هذا العرض عند بدء فترة صلاحيته':'Publier cette offre dès sa période de validité'}</label>
      </>}
      <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-[#252525] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{tr("Enregistrer")}</button>
     </form>
@@ -217,7 +223,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
      <strong className="text-xs text-[#252525]">{ar?(item.id==='offer'?'عروضي':item.id==='loyalty'?'برامج الولاء الخاصة بي':'قيم بطاقات الهدايا'):`Mes ${item.id==='offer'?'offres':item.id==='loyalty'?'programmes de fidélité':'montants de cartes cadeaux'}`}</strong>
      {programs.filter(p=>p.kind===item.id).length===0&&<p className="text-xs text-gray-600">{tr("Aucune configuration enregistrée.")}</p>}
      {programs.filter(p=>p.kind===item.id).map(p=><div key={p.id} className="rounded-xl border border-[#e8d9bd] bg-[#fffdf8] p-3 text-xs">
-      <div className="flex items-start justify-between gap-2"><strong>{p.title}</strong><strong>{p.kind==='offer'?p.value+' %':p.kind==='loyalty'?p.value+(ar?' مشتريات':' achats'):money(p.value)}</strong></div>
+      <div className="flex items-start justify-between gap-2"><strong>{p.title}</strong><strong>{p.kind==='offer'?p.value+' %':p.kind==='loyalty'?p.value+(ar?' مشتريات':' achats'):money(p.value,ar?'ar-TN':'fr-FR')}</strong></div>
       {p.description&&<p className="mt-1 text-gray-600">{p.description}</p>}
       {p.kind==='loyalty'&&<div className="mt-2 flex items-center justify-between gap-2"><span>{p.active?tr("Actif"):tr("Suspendu")}</span><button type="button" disabled={busy} onClick={()=>void changeActive(p)} className="min-h-10 rounded-lg border border-[#d5bd8b] px-3 font-semibold">{p.active?tr("Suspendre"):tr("Réactiver")}</button></div>}
       {p.kind==='offer'&&<div className="mt-2 flex items-center justify-between gap-2">
@@ -232,7 +238,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
     {item.id!=='offer'&&<>
      <div className="grid gap-2 rounded-xl border border-[#e8d9bd] bg-white p-3">
       <strong className="text-sm">{item.id==='loyalty'?tr("Créer une carte client"):tr("Préparer une carte cadeau")}</strong>
-      <label className="grid gap-1 text-xs">Programme
+      <label className="grid gap-1 text-xs">{ar?'البرنامج':'Programme'}
        <select className={fields} value={chosenProgram} onChange={e=>setChosenProgram(e.target.value)}><option value="">{tr("Choisir…")}</option>{programs.filter(p=>p.kind===item.id&&p.active).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>
       </label>
       <label className="grid gap-1 text-xs">{item.id==='loyalty'?tr("Nom du client"):tr("Nom du bénéficiaire")}
@@ -269,7 +275,7 @@ export default function SalesLoyaltyManagement({entrepriseIds}:{entrepriseIds:st
       </div>;
      }):gifts.map(c=><div key={c.id} className="rounded-xl border border-[#e8d9bd] bg-white p-3 text-xs">
       <div className="flex justify-between gap-2"><strong>{c.recipient_label}</strong><span>{ar?'المرجع:':'Réf.'} {shortCode(c.id)}</span></div>
-      <p className="mt-1">{ar?'الرصيد:':'Solde :'} {money(c.balance)} / {money(c.face_value)} · {c.state==='pending'?tr("À activer après paiement"):c.state==='active'?tr("Active"):c.state==='spent'?tr("Utilisée"):tr("Annulée")}</p>
+      <p className="mt-1">{ar?'الرصيد:':'Solde :'} {money(c.balance,ar?'ar-TN':'fr-FR')} / {money(c.face_value,ar?'ar-TN':'fr-FR')} · {c.state==='pending'?tr("À activer après paiement"):c.state==='active'?tr("Active"):c.state==='spent'?tr("Utilisée"):tr("Annulée")}</p>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-1">
        <span className="break-all text-[10px] text-gray-500">{ar?'الرمز الكامل:':'Code complet :'} {c.id}</span>
        <button type="button" className="min-h-9 rounded-lg border border-[#d5bd8b] px-2" onClick={()=>void navigator.clipboard?.writeText(c.id)}>{tr("Copier")}</button>
