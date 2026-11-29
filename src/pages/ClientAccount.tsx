@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import LoginForm from '../components/auth/LoginForm';
@@ -33,6 +34,9 @@ function withCvContext(path:string,model:CvModel,search=''):string {
 }
 
 export function ClientAccountLogin() {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const {slug} = useParams<{slug:string}>();
   const {user,loading}=useAuth();
   const navigate = useNavigate();
@@ -41,13 +45,13 @@ export function ClientAccountLogin() {
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const accountPath = withCvContext('/' + encodeURIComponent(slug || '') + '/compte',returnModel,search);
   const cvPath = cvReturnPath(slug,returnModel);
-  if (!slug || window.location.hostname !== 'app.dalil-tounes.com') return <p>Page indisponible.</p>;
-  if (loading) return <main role="status" className="min-h-dvh bg-[#fbf8f0] p-6">Vérification…</main>;
-  if (user) return <div className="min-h-dvh bg-[#fbf8f0] p-5"><Link to={accountPath} className="inline-block rounded-xl border border-[#d7bf8a] bg-white px-4 py-3 text-[#552c30]">Ouvrir mon compte professionnel</Link></div>;
-  return <main className="min-h-dvh bg-[#fbf8f0] px-4 py-6 text-[#4b302f]">
+  if (!slug || window.location.hostname !== 'app.dalil-tounes.com') return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
+  if (loading) return <main dir={ar ? 'rtl' : 'ltr'} role="status" className="min-h-dvh bg-[#fbf8f0] p-6">{tr("Vérification…","جارٍ التحقق…")}</main>;
+  if (user) return <div dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-5"><Link to={accountPath} className="inline-block rounded-xl border border-[#d7bf8a] bg-white px-4 py-3 text-[#552c30]">{tr("Ouvrir mon compte professionnel","فتح حسابي المهني")}</Link></div>;
+  return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] px-4 py-6 text-[#4b302f]">
     <div className="mx-auto max-w-md">
-      <Link to={cvPath} className="mb-5 inline-flex min-h-11 items-center text-sm underline">← Retour à mon CV {returnModel==='portfolio'?'Portfolio':'Business'}</Link>
-      <div className="mb-4 text-center"><h1 className="font-serif text-xl font-semibold">Mon compte professionnel</h1><p className="mt-2 text-sm">Utilisez votre compte Dalil Tounes existant. Aucun nouveau compte n’est nécessaire.</p></div>
+      <Link to={cvPath} className="mb-5 inline-flex min-h-11 items-center text-sm underline">{tr("← Retour à mon CV","العودة إلى صفحتي المهنية →")} {returnModel==='portfolio'?'Portfolio':'Business'}</Link>
+      <div className="mb-4 text-center"><h1 className="font-serif text-xl font-semibold">{tr("Mon compte professionnel","حسابي المهني")}</h1><p className="mt-2 text-sm">{tr("Utilisez votre compte Dalil Tounes existant. Aucun nouveau compte n’est nécessaire.","استخدم حسابك الحالي على دليل تونس. لا حاجة إلى إنشاء حساب جديد.")}</p></div>
       {mode==='login'
         ? <LoginForm onSuccess={()=>navigate(accountPath,{replace:true})} onSwitchToSignup={()=>setMode('signup')} />
         : <SignupForm professionalMode returnPath={accountPath} onSuccess={()=>navigate(accountPath,{replace:true})} onSwitchToLogin={()=>setMode('login')} />}
@@ -56,6 +60,9 @@ export function ClientAccountLogin() {
 }
 
 export default function ClientAccount() {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const {slug} = useParams<{slug:string}>();
   const {user,loading}=useAuth();
   const navigate=useNavigate();
@@ -105,23 +112,23 @@ export default function ClientAccount() {
     })().catch(()=>{if(active)setState('error')});
     return ()=>{active=false};
   },[slug,user?.id,retry]);
-  if(!slug || window.location.hostname!=='app.dalil-tounes.com') return <p>Page indisponible.</p>;
-  if(loading || (user && state==='checking')) return <main role="status" className="min-h-dvh bg-[#fbf8f0] p-6">Vérification de votre accès…</main>;
-  if(!user) return <main className="min-h-dvh bg-[#fbf8f0] p-6 text-[#4b302f]"><div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5 text-center"><h1 className="font-serif text-xl">Mon compte professionnel</h1><p className="my-4 text-sm">Connectez-vous pour retrouver votre espace privé.</p><Link className="inline-flex min-h-11 items-center rounded-full bg-[#8f2530] px-5 text-white" to={accountLogin}>Se connecter</Link></div></main>;
-  if(state==='error')return <main className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
+  if(!slug || window.location.hostname!=='app.dalil-tounes.com') return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
+  if(loading || (user && state==='checking')) return <main dir={ar ? 'rtl' : 'ltr'} role="status" className="min-h-dvh bg-[#fbf8f0] p-6">{tr("Vérification de votre accès…","جارٍ التحقق من صلاحية دخولك…")}</main>;
+  if(!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-[#4b302f]"><div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5 text-center"><h1 className="font-serif text-xl">{tr("Mon compte professionnel","حسابي المهني")}</h1><p className="my-4 text-sm">{tr("Connectez-vous pour retrouver votre espace privé.","سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><Link className="inline-flex min-h-11 items-center rounded-full bg-[#8f2530] px-5 text-white" to={accountLogin}>{tr("Se connecter","تسجيل الدخول")}</Link></div></main>;
+  if(state==='error')return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
     <div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5">
-      <p role="alert">Le compte professionnel n’a pas pu être chargé. Vous pouvez réessayer sans quitter cet espace.</p>
-      <button type="button" onClick={()=>setRetry(n=>n+1)} className="mt-4 min-h-11 rounded-xl bg-[#8f2530] px-5 text-white">Réessayer mon compte</button>
-      <Link className="mt-3 block min-h-11 rounded-xl border border-[#d9c59d] px-4 py-3" to={accountLogin}>Revenir à la connexion professionnelle</Link>
-      <Link className="mt-3 inline-block underline" to={cvPath}>Voir le CV</Link>
+      <p role="alert">{tr("Le compte professionnel n’a pas pu être chargé. Vous pouvez réessayer sans quitter cet espace.","تعذّر تحميل الحساب المهني. يمكنك المحاولة مجددًا دون مغادرة هذه المساحة.")}</p>
+      <button type="button" onClick={()=>setRetry(n=>n+1)} className="mt-4 min-h-11 rounded-xl bg-[#8f2530] px-5 text-white">{tr("Réessayer mon compte","إعادة محاولة فتح حسابي")}</button>
+      <Link className="mt-3 block min-h-11 rounded-xl border border-[#d9c59d] px-4 py-3" to={accountLogin}>{tr("Revenir à la connexion professionnelle","العودة إلى تسجيل الدخول المهني")}</Link>
+      <Link className="mt-3 inline-block underline" to={cvPath}>{tr("Voir le CV","عرض الصفحة المهنية")}</Link>
     </div>
   </main>;
-  if(state!=='allowed')return <main className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
+  if(state!=='allowed')return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
     <div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5">
-      <p>Ce compte n’est pas encore associé à cette vitrine.</p>
-      <Link className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#8f2530] px-5 text-white" to={accountLogin}>Revenir à mon compte professionnel</Link>
-      <Link className="mt-3 block underline" to={cvPath}>Voir le CV</Link>
+      <p>{tr("Ce compte n’est pas encore associé à cette vitrine.","هذا الحساب غير مرتبط بهذه الواجهة المهنية بعد.")}</p>
+      <Link className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#8f2530] px-5 text-white" to={accountLogin}>{tr("Revenir à mon compte professionnel","العودة إلى حسابي المهني")}</Link>
+      <Link className="mt-3 block underline" to={cvPath}>{tr("Voir le CV","عرض الصفحة المهنية")}</Link>
     </div>
   </main>;
-  return <div className="min-h-dvh bg-[#fbf8f0] pb-[env(safe-area-inset-bottom)]"><div className="mx-auto max-w-7xl px-4 pt-3"><Link className="inline-flex min-h-11 items-center text-sm underline" to={cvPath}>← Retour à mon CV {returnModel==='portfolio'?'Portfolio':'Business'}</Link></div><CompanyDashboard accountId={accountId} clientAppMode onPresentationSaved={onPresentationSaved} onNavigate={(page)=>{if(page==='home')navigate(cvReturnPath(slug, savedModel ?? returnModel));}} /></div>;
+  return <div dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] pb-[env(safe-area-inset-bottom)]"><div className="mx-auto max-w-7xl px-4 pt-3"><Link className="inline-flex min-h-11 items-center text-sm underline" to={cvPath}>{tr("← Retour à mon CV","العودة إلى صفحتي المهنية →")} {returnModel==='portfolio'?'Portfolio':'Business'}</Link></div><CompanyDashboard accountId={accountId} clientAppMode onPresentationSaved={onPresentationSaved} onNavigate={(page)=>{if(page==='home')navigate(cvReturnPath(slug, savedModel ?? returnModel));}} /></div>;
 }
