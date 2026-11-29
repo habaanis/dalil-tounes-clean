@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState, useEffect, useCallback } from 'react';
 import { Check, X, Clock, Eye, RefreshCw, AlertTriangle, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -70,6 +71,11 @@ const FILTER_TABS: { value: FilterStatus; label: string }[] = [
 ];
 
 export default function AdminBusinessNeeds() {
+  const {language}=useLanguage();
+  const ar=language==='ar';
+  const translations:Record<string,string>={"Besoins professionnels":"الاحتياجات المهنية","Actualiser":"تحديث","Erreur Supabase complète":"تفاصيل خطأ قاعدة البيانات","Chargement...":"جارٍ التحميل...","Aucun besoin enregistre. Soumettez un formulaire pour commencer.":"لا توجد طلبات مسجلة. أرسل نموذجًا للبدء.","Aucun besoin dans cette categorie.":"لا توجد طلبات في هذه الفئة.","Date":"التاريخ","Entreprise":"المؤسسة","Entreprise liée":"المؤسسة المرتبطة","Entreprise liee":"المؤسسة المرتبطة","Titre":"العنوان","Type":"النوع","Ville":"المدينة","Gouvernorat":"الولاية","Statut":"الحالة","Actions":"الإجراءات","✅ Oui":"✅ نعم","❌ Non":"❌ لا","Nom :":"الاسم:","Slug :":"معرّف الرابط:","ID :":"المعرّف:","Voir le detail":"عرض التفاصيل","Valider":"اعتماد","Refuser":"رفض","Action disponible uniquement pour les besoins en attente":"الإجراء متاح للطلبات قيد الانتظار فقط","Detail du besoin":"تفاصيل الطلب","Description":"الوصف","Localisation":"الموقع","Zone":"المنطقة","Details":"التفاصيل","Budget min":"الميزانية الدنيا","Budget max":"الميزانية القصوى","Delai":"المهلة","Categorie":"الفئة","Date d'envoi":"تاريخ الإرسال","Refuser le besoin":"رفض الطلب","Indiquez une raison (optionnel) :":"اذكر السبب (اختياري):","Raison du refus...":"سبب الرفض...","Annuler":"إلغاء","Confirmer le refus":"تأكيد الرفض","Brouillon":"مسودة","En attente":"قيد الانتظار","Publie":"منشور","Ferme":"مغلق","Expire":"منتهي الصلاحية","Refuse":"مرفوض","Recherche fournisseur":"البحث عن مورّد","Recherche prestataire":"البحث عن مقدّم خدمات","Achat materiel":"شراء معدات","Vente materiel":"بيع معدات","Liquidation":"تصفية","Partenariat":"شراكة","Opportunite d'affaires":"فرصة أعمال","Autre":"أخرى","Tous":"الكل","Publies":"المنشورة","Refuses":"المرفوضة","Fermes":"المغلقة","Le besoin professionnel a ete valide.":"تم اعتماد الطلب المهني.","Le besoin professionnel a ete refuse.":"تم رفض الطلب المهني.","Oui":"نعم","Non":"لا"};
+  const tr=(fr:string)=>ar?(translations[fr]??fr):fr;
+
   const archive = useAdminArchive('business_needs');
   const [needs, setNeeds] = useState<BusinessNeed[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,7 +143,7 @@ export default function AdminBusinessNeeds() {
       console.error('[AdminBusinessNeeds] approve error:', { err, data });
       showToast(`Erreur : ${getAdminFunctionErrorMessage(err, data)}`, false);
     } else {
-      showToast('Le besoin professionnel a ete valide.');
+      showToast(tr("Le besoin professionnel a ete valide."));
       await fetchAll();
     }
     setActionLoading(null);
@@ -161,7 +167,7 @@ export default function AdminBusinessNeeds() {
       console.error('[AdminBusinessNeeds] reject error:', { err, data });
       showToast(`Erreur : ${getAdminFunctionErrorMessage(err, data)}`, false);
     } else {
-      showToast('Le besoin professionnel a ete refuse.');
+      showToast(tr("Le besoin professionnel a ete refuse."));
       await fetchAll();
     }
     setActionLoading(null);
@@ -172,18 +178,18 @@ export default function AdminBusinessNeeds() {
   const visibleNeeds = needs.filter(n => archive.matches(n.id));
   const filtered = filter === 'all' ? visibleNeeds : visibleNeeds.filter(n => n.status === filter);
 
-  const formatDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const formatDate = (d: string) => new Date(d).toLocaleDateString(ar?'ar-TN':'fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6">
+    <div dir={ar?'rtl':'ltr'} className="min-h-screen bg-gray-50 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-xl md:text-2xl font-bold text-[#4A1D43] flex items-center gap-2">
               <FileText className="w-6 h-6" />
-              Besoins professionnels
+              {tr("Besoins professionnels")}
             </h1>
-            <p className="text-sm text-gray-600 mt-1">{needs.length} besoin(s) au total</p>
+            <p className="text-sm text-gray-600 mt-1">{needs.length} {ar?'طلب إجمالًا':'besoin(s) au total'}</p>
           </div>
           <button
             onClick={fetchAll}
@@ -191,7 +197,7 @@ export default function AdminBusinessNeeds() {
             className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm hover:bg-gray-50 transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualiser
+            {tr("Actualiser")}
           </button>
         </div>
 
@@ -208,7 +214,7 @@ export default function AdminBusinessNeeds() {
                   : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
               }`}
             >
-              {tab.label} ({tab.value === 'all' ? visibleNeeds.length : visibleNeeds.filter(n => n.status === tab.value).length})
+              {tr(tab.label)} ({tab.value === 'all' ? visibleNeeds.length : visibleNeeds.filter(n => n.status === tab.value).length})
             </button>
           ))}
         </div>
@@ -218,7 +224,7 @@ export default function AdminBusinessNeeds() {
           <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-red-800">Erreur Supabase complète</p>
+              <p className="text-sm font-semibold text-red-800">{tr("Erreur Supabase complète")}</p>
               <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-red-700">{error}</pre>
             </div>
           </div>
@@ -228,15 +234,15 @@ export default function AdminBusinessNeeds() {
         {loading ? (
           <div className="text-center py-16">
             <div className="inline-block w-8 h-8 border-2 border-[#D4AF37] border-t-transparent rounded-full animate-spin"></div>
-            <p className="mt-3 text-sm text-gray-600">Chargement...</p>
+            <p className="mt-3 text-sm text-gray-600">{tr("Chargement...")}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-xl border border-gray-100">
             <Clock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
             <p className="text-gray-600">
               {needs.length === 0
-                ? 'Aucun besoin enregistre. Soumettez un formulaire pour commencer.'
-                : 'Aucun besoin dans cette categorie.'}
+                ? tr("Aucun besoin enregistre. Soumettez un formulaire pour commencer.")
+                : tr("Aucun besoin dans cette categorie.")}
             </p>
             <p className="text-xs text-gray-400 mt-2">
               Source: Edge Function admin-business-needs - Lignes recues: {needs.length} - Count serveur: {lastFetchCount ?? 'non disponible'}
@@ -254,15 +260,15 @@ export default function AdminBusinessNeeds() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Date</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Entreprise</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Entreprise liée</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Titre</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Type</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Ville</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Gouvernorat</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Statut</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">Actions</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Date")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Entreprise")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Entreprise liée")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Titre")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Type")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Ville")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Gouvernorat")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Statut")}</th>
+                    <th className="text-start px-4 py-3 font-medium text-gray-600">{tr("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -277,19 +283,19 @@ export default function AdminBusinessNeeds() {
                         <td className="px-4 py-3 text-gray-700 min-w-[190px]">
                           {hasLinkedCompany ? (
                             <div className="space-y-1">
-                              <span className="text-xs font-semibold text-emerald-700">✅ Oui</span>
+                              <span className="text-xs font-semibold text-emerald-700">{tr("✅ Oui")}</span>
                               <div className="text-[11px] leading-relaxed text-gray-600">
-                                <div><span className="font-medium">Nom :</span> {need.company_name}</div>
-                                <div><span className="font-medium">Slug :</span> {need.company_slug || '-'}</div>
-                                <div className="break-all"><span className="font-medium">ID :</span> {need.company_id}</div>
+                                <div><span className="font-medium">{tr("Nom :")}</span> {need.company_name}</div>
+                                <div><span className="font-medium">{tr("Slug :")}</span> {need.company_slug || '-'}</div>
+                                <div className="break-all"><span className="font-medium">{tr("ID :")}</span> {need.company_id}</div>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-xs font-semibold text-red-700">❌ Non</span>
+                            <span className="text-xs font-semibold text-red-700">{tr("❌ Non")}</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-gray-900 max-w-[180px] truncate">{need.title}</td>
-                        <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{TYPE_LABELS[need.type] || need.type}</td>
+                        <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{tr(TYPE_LABELS[need.type] || need.type)}</td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{need.city || '-'}</td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{need.governorate || '-'}</td>
                         <td className="px-4 py-3">
@@ -297,7 +303,7 @@ export default function AdminBusinessNeeds() {
                             className="text-xs font-semibold px-2 py-0.5 rounded-full"
                             style={{ color: st.color, backgroundColor: st.bg }}
                           >
-                            {st.label}
+                            {tr(st.label)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -306,7 +312,7 @@ export default function AdminBusinessNeeds() {
                             <button
                               onClick={() => setDetailItem(need)}
                               className="p-1.5 rounded hover:bg-blue-50 text-blue-600 transition-colors"
-                              title="Voir le detail"
+                              title={tr("Voir le detail")}
                             >
                               <Eye className="w-4 h-4" />
                             </button>
@@ -314,7 +320,7 @@ export default function AdminBusinessNeeds() {
                               onClick={() => approve(need.id)}
                               disabled={!isPending || actionLoading === need.id}
                               className="p-1.5 rounded hover:bg-green-50 text-green-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                              title={isPending ? 'Valider' : 'Action disponible uniquement pour les besoins en attente'}
+                              title={isPending ? tr("Valider") : tr("Action disponible uniquement pour les besoins en attente")}
                             >
                               <Check className="w-4 h-4" />
                             </button>
@@ -322,7 +328,7 @@ export default function AdminBusinessNeeds() {
                               onClick={() => setRejectId(need.id)}
                               disabled={!isPending || actionLoading === need.id}
                               className="p-1.5 rounded hover:bg-red-50 text-red-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                              title={isPending ? 'Refuser' : 'Action disponible uniquement pour les besoins en attente'}
+                              title={isPending ? tr("Refuser") : tr("Action disponible uniquement pour les besoins en attente")}
                             >
                               <X className="w-4 h-4" />
                             </button>
@@ -347,40 +353,40 @@ export default function AdminBusinessNeeds() {
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-start mb-4">
-              <h3 className="text-lg font-bold text-[#4A1D43]">Detail du besoin</h3>
+              <h3 className="text-lg font-bold text-[#4A1D43]">{tr("Detail du besoin")}</h3>
               <button onClick={() => setDetailItem(null)} className="p-1 hover:bg-gray-100 rounded">
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
             <div className="space-y-3 text-sm">
-              <Row label="Titre" value={detailItem.title} />
-              <Row label="Type" value={TYPE_LABELS[detailItem.type] || detailItem.type} />
-              <Row label="Description" value={detailItem.description} multiline />
+              <Row label={tr("Titre")} value={detailItem.title} />
+              <Row label={tr("Type")} value={tr(TYPE_LABELS[detailItem.type] || detailItem.type)} />
+              <Row label={tr("Description")} value={detailItem.description} multiline />
               <div className="border-t pt-3 mt-3">
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Entreprise</p>
-                <Row label="Entreprise" value={detailItem.company_name} />
-                <Row label="Entreprise liee" value={detailItem.company_id ? 'Oui' : 'Non'} />
+                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">{tr("Entreprise")}</p>
+                <Row label={tr("Entreprise")} value={detailItem.company_name} />
+                <Row label={tr("Entreprise liee")} value={detailItem.company_id ? tr("Oui") : tr("Non")} />
                 {detailItem.company_slug && <Row label="Slug" value={detailItem.company_slug} />}
                 {detailItem.company_id && <Row label="ID" value={detailItem.company_id} />}
               </div>
               <div className="border-t pt-3 mt-3">
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Localisation</p>
-                <Row label="Ville" value={detailItem.city} />
-                <Row label="Gouvernorat" value={detailItem.governorate} />
-                {detailItem.zone_intervention && <Row label="Zone" value={detailItem.zone_intervention} />}
+                <p className="text-xs font-semibold text-gray-500 uppercase mb-2">{tr("Localisation")}</p>
+                <Row label={tr("Ville")} value={detailItem.city} />
+                <Row label={tr("Gouvernorat")} value={detailItem.governorate} />
+                {detailItem.zone_intervention && <Row label={tr("Zone")} value={detailItem.zone_intervention} />}
               </div>
               {(detailItem.budget_min || detailItem.budget_max || detailItem.deadline) && (
                 <div className="border-t pt-3 mt-3">
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Details</p>
-                  {detailItem.budget_min && <Row label="Budget min" value={`${detailItem.budget_min} TND`} />}
-                  {detailItem.budget_max && <Row label="Budget max" value={`${detailItem.budget_max} TND`} />}
-                  {detailItem.deadline && <Row label="Delai" value={detailItem.deadline} />}
-                  {detailItem.category && <Row label="Categorie" value={detailItem.category} />}
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">{tr("Details")}</p>
+                  {detailItem.budget_min && <Row label={tr("Budget min")} value={`${detailItem.budget_min} TND`} />}
+                  {detailItem.budget_max && <Row label={tr("Budget max")} value={`${detailItem.budget_max} TND`} />}
+                  {detailItem.deadline && <Row label={tr("Delai")} value={detailItem.deadline} />}
+                  {detailItem.category && <Row label={tr("Categorie")} value={detailItem.category} />}
                 </div>
               )}
               <div className="border-t pt-3 mt-3">
-                <Row label="Date d'envoi" value={formatDate(detailItem.created_at)} />
-                <Row label="Statut" value={STATUS_LABELS[detailItem.status]?.label || detailItem.status} />
+                <Row label={tr("Date d'envoi")} value={formatDate(detailItem.created_at)} />
+                <Row label={tr("Statut")} value={tr(STATUS_LABELS[detailItem.status]?.label || detailItem.status)} />
               </div>
             </div>
           </div>
@@ -395,13 +401,13 @@ export default function AdminBusinessNeeds() {
             className="bg-white rounded-xl shadow-2xl max-w-md w-full relative z-[100000] p-6"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-bold text-[#4A1D43] mb-3">Refuser le besoin</h3>
-            <p className="text-sm text-gray-600 mb-4">Indiquez une raison (optionnel) :</p>
+            <h3 className="text-lg font-bold text-[#4A1D43] mb-3">{tr("Refuser le besoin")}</h3>
+            <p className="text-sm text-gray-600 mb-4">{tr("Indiquez une raison (optionnel) :")}</p>
             <textarea
               value={rejectReason}
               onChange={e => setRejectReason(e.target.value)}
               rows={3}
-              placeholder="Raison du refus..."
+              placeholder={tr("Raison du refus...")}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none resize-y mb-4"
             />
             <div className="flex justify-end gap-3">
@@ -409,14 +415,14 @@ export default function AdminBusinessNeeds() {
                 onClick={() => { setRejectId(null); setRejectReason(''); }}
                 className="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
               >
-                Annuler
+                {tr("Annuler")}
               </button>
               <button
                 onClick={reject}
                 disabled={actionLoading === rejectId}
                 className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
               >
-                Confirmer le refus
+                {tr("Confirmer le refus")}
               </button>
             </div>
           </div>
