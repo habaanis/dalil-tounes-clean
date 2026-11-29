@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 import { useLanguage } from '../context/LanguageContext';
 import { Mail, Phone, MapPin, Clock, Filter } from 'lucide-react';
 
@@ -46,6 +47,7 @@ const formatDate = (iso: string) => {
 };
 
 export default function PartnerRequestsAdmin() {
+  const archive = useAdminArchive('partner_requests');
   const {language}=useLanguage();
   const ar=language==='ar';
   const translations:Record<string,string>={"Demandes partenaires (admin)":"طلبات الشراكة (الإدارة)","Vue interne pour suivre les demandes reçues depuis la page Partenaire / Fournisseur.":"واجهة داخلية لمتابعة الطلبات الواردة من صفحة الشريك / المورّد.","Filtrer par type":"التصفية حسب النوع","Tous":"الكل","Besoins partenaires":"طلبات الشراكة","Prestataires / services":"مقدّمو الخدمات","Chargement des demandes...":"جارٍ تحميل الطلبات...","Aucune demande trouvée pour le moment.":"لا توجد طلبات حاليًا.","Entreprise / profil non renseigné":"المؤسسة / الملف غير محدد","Pas de description fournie.":"لم يُقدّم وصف.","Besoin partenaire / fournisseur":"الحاجة إلى شريك / مورّد","Prestataire de services":"مقدّم خدمات","Type non spécifié":"نوع غير محدد","Erreur de chargement des demandes":"تعذّر تحميل الطلبات"};
@@ -93,7 +95,6 @@ export default function PartnerRequestsAdmin() {
 
         console.log('[PartnerRequestsAdmin] ✅ Demandes chargées:', {
           count: mapped.length,
-          sample: mapped[0],
         });
 
         // 🔎 LOG: Afficher tous les types de request_type présents
@@ -114,6 +115,7 @@ export default function PartnerRequestsAdmin() {
   // 🧮 FILTRAGE DES DEMANDES
   // Applique le filtre sélectionné sur la liste complète
   const filteredRequests = requests.filter((r) => {
+    if (!archive.matches(r.id)) return false;
     if (filterType === 'all') return true;
 
     // Filtre "Besoins partenaires"
@@ -150,6 +152,7 @@ export default function PartnerRequestsAdmin() {
           </span>
         </div>
 
+        <ArchiveControls archive={archive} onSwitch={() => setFilterType('all')} />
         {/* Filtres */}
         <div className="mb-6 bg-white border border-gray-200 rounded-lg p-4 flex flex-wrap items-center gap-3">
           <div className="inline-flex items-center gap-2">
@@ -264,6 +267,7 @@ export default function PartnerRequestsAdmin() {
                   </div>
                 </div>
 
+                <div className="mb-3"><ArchiveButton archive={archive} id={req.id} /></div>
                 <p className="text-sm text-gray-700 mb-3 whitespace-pre-line">
                   {req.description || tr("Pas de description fournie.")}
                 </p>

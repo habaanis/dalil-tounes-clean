@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BUSINESS_SECTORS } from '../lib/businessRegistrationValidation';
+import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 import { buildClientAppUrl } from '../lib/clientAppUrl';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -358,6 +359,7 @@ export default function AdminPremium() {
 }
 
 function AdminRegistrationList() {
+  const archive = useAdminArchive('registrations');
   const { user, loading: authLoading } = useAuth();
   const { language } = useLanguage();
   const c = adminRegistrationCopy[language] || adminRegistrationCopy.fr;
@@ -422,31 +424,36 @@ function AdminRegistrationList() {
     <h1 className="text-xl font-semibold">{c.denied}</h1><Link to="/auth" className="mt-4 inline-block text-[#07543F] underline">{c.login}</Link>
   </main>;
 
-  const filtered = rows.filter(row => filter === 'all' || row.status === filter);
+  const canArchive = (row: Registration) => ['received', 'draft'].includes(row.status) && row.payment_amount === null && !row.payment_confirmed_at && !row.published_at;
+  const visibleRows = rows.filter(row => archive.matches(row.id, canArchive(row)));
+  const filtered = visibleRows.filter(row => filter === 'all' || row.status === filter);
   const countsLabel = {fr:'Dossiers affichés',en:'Requests shown',ar:'الطلبات المعروضة',it:'Richieste visualizzate',ru:'Показано заявок'}[language];
   const resetLabel = {fr:'Effacer les filtres',en:'Clear filters',ar:'مسح الفلاتر',it:'Azzera filtri',ru:'Сбросить фильтры'}[language];
   return <main className="min-h-screen bg-[#fbf8f0] px-4 py-7 text-[#273b30]" dir={language === 'ar' ? 'rtl' : undefined}>
     <div className="mx-auto max-w-4xl space-y-5">
       <header><h1 className="font-serif text-3xl">{c.title}</h1><p className="mt-2 text-sm text-gray-600">{c.intro}</p></header>
+      <ArchiveControls archive={archive} onSwitch={() => { setFilter('all'); setSelectedId(null); }} />
+      <p className="text-xs text-gray-600">{language === 'ar' ? 'يمكن أرشفة الطلبات غير المدفوعة وغير المنشورة فقط. تظل الملفات المدفوعة أو النشطة متاحة.' : 'Seules les demandes non payées et non publiées peuvent être archivées. Les dossiers payés ou actifs restent accessibles.'}</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (!busy) void load(search); }}>
         <label className="min-w-[180px] flex-1 text-sm">{c.search}<input type="search" value={search} disabled={busy} onChange={event => setSearch(event.target.value)} placeholder={c.searchPlaceholder} className={control} /></label>
         <button type="submit" disabled={busy || loading} className={secondary}>{c.search}</button>
         <button type="button" disabled={busy} onClick={() => { setSearch(''); setFilter('all'); setSelectedId(null); void load(''); }} className={secondary} aria-label={resetLabel}>× {resetLabel}</button>
         <button type="button" disabled={busy || loading} onClick={() => void load()} className={secondary}>{c.refresh}</button>
         <select aria-label={c.all} value={filter} disabled={busy} onChange={event => { setFilter(event.target.value as RegistrationStatus | 'all'); setSelectedId(null); }} className="rounded-lg border border-[#d9d6c8] bg-white px-3 py-2 text-sm">
-          <option value="all">{c.all} ({rows.length})</option>{(['received', 'draft', 'paid', 'published', 'active'] as const).map(status => <option key={status} value={status}>{c[status]} ({rows.filter(row => row.status === status).length})</option>)}
+          <option value="all">{c.all} ({visibleRows.length})</option>{(['received', 'draft', 'paid', 'published', 'active'] as const).map(status => <option key={status} value={status}>{c[status]} ({visibleRows.filter(row => row.status === status).length})</option>)}
         </select>
       </form>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {feedback && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-[#07543F]">{feedback}</p>}
       {loading && <p role="status" className="text-sm">{c.loading}</p>}
-      {!loading && !error && <p role="status" className="text-sm">{countsLabel} : {filtered.length} / {rows.length}</p>}
+      {!loading && !error && <p role="status" className="text-sm">{countsLabel} : {filtered.length} / {visibleRows.length}</p>}
       {!loading && !error && filtered.length === 0 && <p className="rounded-xl border border-[#e3ddcc] bg-white p-6 text-sm">{c.empty}</p>}
       <div className="space-y-3">{filtered.map(row => <article key={row.id} className="overflow-hidden rounded-xl border border-[#dfd6c0] bg-white">
         <button type="button" disabled={busy} aria-expanded={selectedId === row.id} aria-label={`${selectedId === row.id ? c.close : c.open} : ${row.name}`} onClick={() => { setSelectedId(selectedId === row.id ? null : row.id); setFeedback(''); }} className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-start disabled:opacity-60">
           <span><strong className="block">{row.name}</strong><span className="text-xs text-gray-600">{row.city || '—'} · {row.confirmed_plan === 'premium' || (!row.confirmed_plan && row.requested_plan === 'premium') ? c.premium : c.artisan}</span></span>
           <span className="rounded-full bg-[#f0f4ec] px-3 py-1 text-xs font-semibold">{c[row.status]}</span>
         </button>
+        {canArchive(row) && <div className="px-4 pb-3"><ArchiveButton archive={archive} id={row.id} disabled={busy} /></div>}
         {selectedId === row.id && <RegistrationDossier key={`${row.id}:${row.version}`} row={row} businesses={businesses} copy={c} onBusy={setBusy} onReload={() => load()}
           onSaved={(saved, message) => {
             if (currentUser.current !== userId) return;
