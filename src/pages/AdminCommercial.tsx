@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
@@ -19,6 +20,8 @@ import {
 // Accessible :
 //  - aux commerciaux (fiche dans `commerciaux`) : vue personnelle (portefeuille, encaissement, versements).
 //  - aux admins (fiche dans `admins`) : vue globale de tous les commerciaux et leurs versements en attente.
+
+const commercialArabic:Record<string,string>={"Vérification des droits d'accès...":"جارٍ التحقق من صلاحيات الدخول...","Espace Commercial":"الفضاء التجاري","Veuillez vous connecter pour accéder à votre portefeuille virtuel.":"سجّل الدخول للوصول إلى محفظتك الافتراضية.","Se connecter":"تسجيل الدخول","Accès commercial réservé":"الدخول مخصص للمندوبين التجاريين","Aucun accès commercial autorisé pour ce compte.":"هذا الحساب غير مخوّل بالدخول إلى الفضاء التجاري.","Réessayer":"إعادة المحاولة","Retour à l’accueil":"العودة إلى الرئيسية","Vue globale des commerciaux de Sfax et Sousse.":"نظرة عامة على مندوبي صفاقس وسوسة.","ADMIN":"الإدارة","Compte bancaire de référence (BIAT)":"الحساب البنكي المرجعي (BIAT)","RIB DE RÉCEPTION":"بيانات حساب الاستلام","Virement bancaire":"تحويل بنكي","Bénéficiaire":"المستفيد","Banque":"البنك","Transfert rapide D17 (La Poste)":"تحويل سريع عبر D17 (البريد)","Numéro D17":"رقم D17","Ce numéro est communiqué aux commerciaux pour les transferts D17.":"يُعطى هذا الرقم للمندوبين لإجراء تحويلات D17.","Portefeuille":"المحفظة","Historique des versements":"سجل التحويلات","Mes commerciaux":"المندوبون التجاريون","Ajouter un commercial":"إضافة مندوب تجاري","Aucun commercial enregistré. Cliquez « Ajouter un commercial » pour en créer un.":"لا يوجد مندوب مسجل. اضغط على «إضافة مندوب تجاري» لإنشاء حساب.","Nom":"الاسم","Zone":"المنطقة","Portefeuille Cash (DT)":"المحفظة النقدية (د.ت)","Total Encaissé (DT)":"إجمالي المبالغ المحصّلة (د.ت)","Versements":"التحويلات","Historique des versements (preuves)":"سجل التحويلات (الإثباتات)","Aucun versement signalé pour l'instant.":"لم يتم الإبلاغ عن أي تحويل حاليًا.","Virement":"تحويل بنكي","Voir reçu":"عرض الإيصال","Confirmer":"تأكيد","Portefeuille virtuel":"المحفظة الافتراضية","Total encaissé (historique)":"إجمالي التحصيل (السجل)","Versements effectués":"التحويلات المنجزة","Encaisser Cash":"تحصيل نقدي","Mes Versements":"تحويلاتي","Chargement…":"جارٍ التحميل…","Encaissements (en attente de versement)":"المبالغ المحصّلة (بانتظار التحويل)","Aucun encaissement en attente.":"لا توجد مبالغ محصّلة قيد الانتظار.","Reçu":"الإيصال","Tier":"الباقة","Date":"التاريخ","Montant":"المبلغ","Encaisser un artisan":"تحصيل مبلغ من مهني","Recherchez l'artisan, choisissez le tier, puis cliquez « Encaisser Cash ».":"ابحث عن المهني واختر الباقة ثم اضغط على «تحصيل نقدي».","Nom, ville ou téléphone…":"الاسم أو المدينة أو الهاتف…","Rechercher":"بحث","Recherche…":"جارٍ البحث…","Instructions de versement":"تعليمات التحويل","Versez l'argent du portefeuille puis envoyez la preuve ci-dessous.":"حوّل مبلغ المحفظة ثم أرسل إثبات التحويل أدناه.","Virement en agence (RIB Convertible)":"تحويل في الفرع (حساب قابل للتحويل)","Transfert rapide La Poste (D17)":"تحويل سريع عبر البريد (D17)","Effectuez le transfert depuis votre application D17 vers ce numéro.":"أجرِ التحويل من تطبيق D17 إلى هذا الرقم.","J'ai versé l'argent":"لقد حوّلت المبلغ","Téléversez la photo du reçu. L'administration recevra immédiatement la notification.":"حمّل صورة الإيصال. ستتلقى الإدارة إشعارًا فورًا.","Méthode":"الطريقة","D17 / La Poste":"D17 / البريد","Montant versé (TND)":"المبلغ المحوّل (د.ت)","Photo du reçu":"صورة الإيصال","J'ai versé l'argent (envoyer la preuve)":"لقد حوّلت المبلغ (إرسال الإثبات)","Aucun versement enregistré.":"لا توجد تحويلات مسجلة.","Fermer":"إغلاق","Nom *":"الاسم *","Ex: Sami Ben Ahmed":"مثال: سامي بن أحمد","Zone *":"المنطقة *","Sfax":"صفاقس","Sousse":"سوسة","Tunis":"تونس","Mahdia":"المهدية","Monastir":"المنستير","Nabeul":"نابل","Autre":"أخرى","Téléphone":"الهاتف","Email":"البريد الإلكتروني","Annuler":"إلغاء","Enregistrer":"حفظ","copié":"تم النسخ","Impossible de vérifier vos droits ou de charger les données. Réessayez.":"تعذّر التحقق من صلاحياتك أو تحميل البيانات. حاول مجددًا.","Confirmer ce versement après vérification de la preuve ?":"هل تؤكد هذا التحويل بعد التحقق من الإثبات؟","Versement non confirmé. Actualisez et vérifiez son état.":"لم يتم تأكيد التحويل. حدّث القائمة وتحقّق من حالته.","Versement confirmé.":"تم تأكيد التحويل.","Choisissez la photo du reçu.":"اختر صورة الإيصال.","Montant invalide.":"المبلغ غير صالح.","Nom et zone sont obligatoires.":"الاسم والمنطقة إلزاميان.","Versement enregistré. L'admin a été notifié avec la preuve.":"تم تسجيل التحويل وإشعار الإدارة بالإثبات.","confirme":"مؤكد","en_attente":"قيد الانتظار","refuse":"مرفوض","decouverte":"اكتشاف","Artisan":"حرفي","Premium":"بريميوم","Elite":"إيليت"};
 
 const BANK_DETAILS = {
   beneficiaire: 'Mr HABA ANIS TAIEB',
@@ -92,6 +95,9 @@ export default function AdminCommercial() {
 }
 
 function AdminCommercialSession() {
+  const {language}=useLanguage();
+  const ar=language==='ar';
+  const tr=(fr:string)=>ar?(commercialArabic[fr]??fr):fr;
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
   const initialTab: Tab = (() => {
@@ -250,7 +256,7 @@ function AdminCommercialSession() {
   };
 
   const confirmerVersement = async (vId: string) => {
-    if (!isAdmin || !window.confirm('Confirmer ce versement après vérification de la preuve ?')) return;
+    if (!isAdmin || !window.confirm(tr('Confirmer ce versement après vérification de la preuve ?'))) return;
     const { data, error } = await supabase
       .from('versements_commerciaux')
       .update({ statut: 'confirme' })
@@ -483,25 +489,25 @@ function AdminCommercialSession() {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-6 h-6 animate-spin text-[#4A1D43]" />
-        <p className="text-sm text-gray-600">Vérification des droits d'accès...</p>
+        <p className="text-sm text-gray-600">{tr("Vérification des droits d'accès...")}</p>
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="py-16 px-4">
+      <div dir={ar?'rtl':'ltr'} className="py-16 px-4">
         <div className="max-w-md mx-auto bg-white border border-gray-200 rounded-2xl p-8 text-center">
           <LogIn className="w-10 h-10 text-[#4A1D43] mx-auto mb-4" />
-          <h1 className="text-xl font-bold text-gray-900 mb-2">Espace Commercial</h1>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">{tr("Espace Commercial")}</h1>
           <p className="text-sm text-gray-600 mb-5">
-            Veuillez vous connecter pour accéder à votre portefeuille virtuel.
+            {tr("Veuillez vous connecter pour accéder à votre portefeuille virtuel.")}
           </p>
           <Link
             to="/connexion"
             className="inline-block px-5 py-2.5 rounded-lg bg-[#4A1D43] text-white text-sm font-semibold hover:bg-[#5A2D53]"
           >
-            Se connecter
+            {tr("Se connecter")}
           </Link>
         </div>
       </div>
@@ -509,30 +515,30 @@ function AdminCommercialSession() {
   }
 
   if (accessError || (!profil && !isAdmin)) return (
-    <main className="mx-auto max-w-lg px-5 py-12 text-center">
-      <h1 className="text-xl font-semibold">Accès commercial réservé</h1>
-      <p className="mt-3 text-sm" role="alert">{accessError || 'Aucun accès commercial autorisé pour ce compte.'}</p>
-      {accessError && <button type="button" onClick={() => void loadAll()} className="mt-4 underline">Réessayer</button>}
-      <Link to="/" className="mt-4 block underline">Retour à l’accueil</Link>
+    <main dir={ar?'rtl':'ltr'} className="mx-auto max-w-lg px-5 py-12 text-center">
+      <h1 className="text-xl font-semibold">{tr("Accès commercial réservé")}</h1>
+      <p className="mt-3 text-sm" role="alert">{tr(accessError || 'Aucun accès commercial autorisé pour ce compte.')}</p>
+      {accessError && <button type="button" onClick={() => void loadAll()} className="mt-4 underline">{tr("Réessayer")}</button>}
+      <Link to="/" className="mt-4 block underline">{tr("Retour à l’accueil")}</Link>
     </main>
   );
 
   return (
-    <div className="py-8 px-4 bg-gray-50 min-h-screen">
+    <div dir={ar?'rtl':'ltr'} className="py-8 px-4 bg-gray-50 min-h-screen">
       <div className="max-w-5xl mx-auto">
         <header className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">
             {profil
-              ? `Espace Commercial — ${profil.nom || user.email}`
-              : `Gestion Terrain — Administrateur`}
+              ? `${tr('Espace Commercial')} — ${profil.nom || user.email}`
+              : ar?'الإدارة الميدانية — المسؤول':'Gestion Terrain — Administrateur'}
           </h1>
           <p className="text-sm text-gray-600">
             {profil ? (
-              <>Zone : <span className="font-semibold">{profil.zone || '—'}</span></>
+              <>{tr('Zone')} : <span className="font-semibold">{profil.zone || '—'}</span></>
             ) : (
-              <>Vue globale des commerciaux de Sfax et Sousse.</>
+              <>{tr("Vue globale des commerciaux de Sfax et Sousse.")}</>
             )}
-            {isAdmin && <span className="ml-2 inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-[#D4AF37] text-[#4A1D43]">ADMIN</span>}
+            {isAdmin && <span className="ms-2 inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-[#D4AF37] text-[#4A1D43]">{tr("ADMIN")}</span>}
           </p>
         </header>
 
@@ -542,19 +548,19 @@ function AdminCommercialSession() {
             <section className="mb-6 bg-gradient-to-br from-[#FFF8E7] via-white to-white border border-[#D4AF37] rounded-xl p-5">
               <div className="flex items-center gap-2 mb-3">
                 <Banknote className="w-5 h-5 text-[#4A1D43]" />
-                <h2 className="font-bold text-gray-900">Compte bancaire de référence (BIAT)</h2>
-                <span className="ml-auto inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-[#D4AF37] text-[#4A1D43]">
-                  RIB DE RÉCEPTION
+                <h2 className="font-bold text-gray-900">{tr("Compte bancaire de référence (BIAT)")}</h2>
+                <span className="ms-auto inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-[#D4AF37] text-[#4A1D43]">
+                  {tr("RIB DE RÉCEPTION")}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-white">
                   <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                    Virement bancaire
+                    {tr("Virement bancaire")}
                   </h3>
                   <dl className="space-y-2 text-sm">
-                    <Row k="Bénéficiaire" v={BANK_DETAILS.beneficiaire} />
-                    <Row k="Banque" v={BANK_DETAILS.banque} />
+                    <Row k={tr("Bénéficiaire")} v={BANK_DETAILS.beneficiaire} />
+                    <Row k={tr("Banque")} v={BANK_DETAILS.banque} />
                     <CopyRow k="RIB" v={BANK_DETAILS.rib} onCopy={() => copy(BANK_DETAILS.rib, 'rib-admin')} copied={copiedField === 'rib-admin'} />
                     <CopyRow k="IBAN" v={BANK_DETAILS.iban} onCopy={() => copy(BANK_DETAILS.iban, 'iban-admin')} copied={copiedField === 'iban-admin'} />
                     <Row k="SWIFT" v={BANK_DETAILS.swift} />
@@ -562,16 +568,16 @@ function AdminCommercialSession() {
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4 bg-white">
                   <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                    Transfert rapide D17 (La Poste)
+                    {tr("Transfert rapide D17 (La Poste)")}
                   </h3>
                   <CopyRow
-                    k="Numéro D17"
+                    k={tr("Numéro D17")}
                     v={D17_PHONE}
                     onCopy={() => copy(D17_PHONE, 'd17-admin')}
                     copied={copiedField === 'd17-admin'}
                   />
                   <p className="text-xs text-gray-500 mt-3">
-                    Ce numéro est communiqué aux commerciaux pour les transferts D17.
+                    {tr("Ce numéro est communiqué aux commerciaux pour les transferts D17.")}
                   </p>
                 </div>
               </div>
@@ -582,12 +588,12 @@ function AdminCommercialSession() {
               <TabButton
                 active={adminTab === 'portefeuille'}
                 onClick={() => setAdminTab('portefeuille')}
-                label="Portefeuille"
+                label={tr("Portefeuille")}
               />
               <TabButton
                 active={adminTab === 'historique'}
                 onClick={() => setAdminTab('historique')}
-                label="Historique des versements"
+                label={tr("Historique des versements")}
               />
             </nav>
 
@@ -600,13 +606,13 @@ function AdminCommercialSession() {
                 }`}
               >
                 {feedback.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {feedback.msg}
+                {tr(feedback.msg)}
               </div>
             )}
 
             {adminTab === 'portefeuille' && (
               <section className="mb-6 bg-white border border-gray-200 rounded-xl p-5">
-                <h2 className="font-bold text-gray-900 mb-3">Mes commerciaux</h2>
+                <h2 className="font-bold text-gray-900 mb-3">{tr("Mes commerciaux")}</h2>
 
                 <div className="mb-4 flex justify-start">
                   <button
@@ -615,24 +621,24 @@ function AdminCommercialSession() {
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#4A1D43] text-white text-sm font-bold hover:bg-[#5A2D53] shadow-sm"
                   >
                     <Users className="w-4 h-4" />
-                    Ajouter un commercial
+                    {tr("Ajouter un commercial")}
                   </button>
                 </div>
 
                 {allCommerciaux.length === 0 ? (
                   <p className="text-sm text-gray-500">
-                    Aucun commercial enregistré. Cliquez « Ajouter un commercial » pour en créer un.
+                    {tr("Aucun commercial enregistré. Cliquez « Ajouter un commercial » pour en créer un.")}
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead className="text-xs uppercase text-gray-500 bg-gray-50">
                         <tr>
-                          <th className="text-left px-3 py-2">Nom</th>
-                          <th className="text-left px-3 py-2">Zone</th>
-                          <th className="text-right px-3 py-2">Portefeuille Cash (DT)</th>
-                          <th className="text-right px-3 py-2">Total Encaissé (DT)</th>
-                          <th className="text-right px-3 py-2">Versements</th>
+                          <th className="text-start px-3 py-2">{tr("Nom")}</th>
+                          <th className="text-start px-3 py-2">{tr("Zone")}</th>
+                          <th className="text-end px-3 py-2">{tr("Portefeuille Cash (DT)")}</th>
+                          <th className="text-end px-3 py-2">{tr("Total Encaissé (DT)")}</th>
+                          <th className="text-end px-3 py-2">{tr("Versements")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -640,13 +646,13 @@ function AdminCommercialSession() {
                           <tr key={c.id}>
                             <td className="px-3 py-2 font-semibold text-gray-900">{c.nom}</td>
                             <td className="px-3 py-2 text-gray-700">{c.zone}</td>
-                            <td className="px-3 py-2 text-right font-bold text-[#4A1D43]">
+                            <td className="px-3 py-2 text-end font-bold text-[#4A1D43]">
                               {Number(c.portefeuille || 0).toFixed(3)}
                             </td>
-                            <td className="px-3 py-2 text-right text-gray-900">
+                            <td className="px-3 py-2 text-end text-gray-900">
                               {Number(c.totalEncaisse || 0).toFixed(3)}
                             </td>
-                            <td className="px-3 py-2 text-right text-gray-700">{c.nbVersements || 0}</td>
+                            <td className="px-3 py-2 text-end text-gray-700">{c.nbVersements || 0}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -658,9 +664,9 @@ function AdminCommercialSession() {
 
             {adminTab === 'historique' && (
               <section className="mb-6 bg-white border border-gray-200 rounded-xl p-5">
-                <h2 className="font-bold text-gray-900 mb-3">Historique des versements (preuves)</h2>
+                <h2 className="font-bold text-gray-900 mb-3">{tr("Historique des versements (preuves)")}</h2>
                 {allVersements.length === 0 ? (
-                  <p className="text-sm text-gray-500">Aucun versement signalé pour l'instant.</p>
+                  <p className="text-sm text-gray-500">{tr("Aucun versement signalé pour l'instant.")}</p>
                 ) : (
                   <ul className="divide-y divide-gray-100">
                     {allVersements.map((v) => (
@@ -668,10 +674,10 @@ function AdminCommercialSession() {
                         <div>
                           <div className="font-semibold text-gray-900">
                             {v.commercial_nom || '—'} · {Number(v.montant || 0).toFixed(3)} TND ·{' '}
-                            {v.methode === 'd17' ? 'D17' : 'Virement'}
+                            {v.methode === 'd17' ? 'D17' : tr('Virement')}
                           </div>
                           <div className="text-xs text-gray-500">
-                            {new Date(v.created_at).toLocaleString('fr-FR')} · statut :{' '}
+                            {new Date(v.created_at).toLocaleString(ar?'ar-TN':'fr-FR')} · {tr('statut') === 'statut' ? (ar?'الحالة:':'statut :') : tr('statut')}{' '}
                             <span className={`font-semibold ${v.statut === 'confirme' ? 'text-green-600' : 'text-amber-600'}`}>
                               {v.statut}
                             </span>
@@ -685,7 +691,7 @@ function AdminCommercialSession() {
                               rel="noopener noreferrer"
                               className="text-xs text-[#4A1D43] font-semibold hover:underline"
                             >
-                              Voir reçu
+                              {tr("Voir reçu")}
                             </a>
                           )}
                           {v.statut !== 'confirme' && (
@@ -693,7 +699,7 @@ function AdminCommercialSession() {
                               onClick={() => confirmerVersement(v.id)}
                               className="px-3 py-1 rounded-md bg-[#059669] text-white text-xs font-bold hover:bg-[#047857]"
                             >
-                              Confirmer
+                              {tr("Confirmer")}
                             </button>
                           )}
                         </div>
@@ -710,26 +716,26 @@ function AdminCommercialSession() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
           <StatCard
             icon={<Wallet className="w-5 h-5" />}
-            label="Portefeuille virtuel"
+            label={tr("Portefeuille virtuel")}
             value={`${portefeuille.toFixed(3)} TND`}
             accent
           />
           <StatCard
             icon={<Receipt className="w-5 h-5" />}
-            label="Total encaissé (historique)"
+            label={tr("Total encaissé (historique)")}
             value={`${totalEncaisse.toFixed(3)} TND`}
           />
           <StatCard
             icon={<Banknote className="w-5 h-5" />}
-            label="Versements effectués"
+            label={tr("Versements effectués")}
             value={`${versements.length}`}
           />
         </div>
 
         <nav className="flex gap-2 mb-5 border-b border-gray-200">
-          <TabButton active={tab === 'wallet'} onClick={() => setTab('wallet')} label="Portefeuille" />
-          <TabButton active={tab === 'encaisser'} onClick={() => setTab('encaisser')} label="Encaisser Cash" />
-          <TabButton active={tab === 'versements'} onClick={() => setTab('versements')} label="Mes Versements" />
+          <TabButton active={tab === 'wallet'} onClick={() => setTab('wallet')} label={tr("Portefeuille")} />
+          <TabButton active={tab === 'encaisser'} onClick={() => setTab('encaisser')} label={tr("Encaisser Cash")} />
+          <TabButton active={tab === 'versements'} onClick={() => setTab('versements')} label={tr("Mes Versements")} />
         </nav>
 
         {feedback && (
@@ -741,30 +747,30 @@ function AdminCommercialSession() {
             }`}
           >
             {feedback.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-            {feedback.msg}
+            {tr(feedback.msg)}
           </div>
         )}
 
         {loading && (
           <div className="py-10 text-center text-gray-500">
             <Loader2 className="w-5 h-5 animate-spin inline-block mr-2" />
-            Chargement…
+            {tr("Chargement…")}
           </div>
         )}
 
         {!loading && tab === 'wallet' && (
           <section className="bg-white border border-gray-200 rounded-xl p-5">
-            <h2 className="font-bold text-gray-900 mb-4">Encaissements (en attente de versement)</h2>
+            <h2 className="font-bold text-gray-900 mb-4">{tr("Encaissements (en attente de versement)")}</h2>
             {encaissements.filter((e) => !e.verse).length === 0 ? (
-              <p className="text-sm text-gray-500">Aucun encaissement en attente.</p>
+              <p className="text-sm text-gray-500">{tr("Aucun encaissement en attente.")}</p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="text-xs uppercase text-gray-500">
                   <tr>
-                    <th className="text-left py-2">Reçu</th>
-                    <th className="text-left py-2">Tier</th>
-                    <th className="text-left py-2">Date</th>
-                    <th className="text-right py-2">Montant</th>
+                    <th className="text-start py-2">{tr("Reçu")}</th>
+                    <th className="text-start py-2">{tr("Tier")}</th>
+                    <th className="text-start py-2">{tr("Date")}</th>
+                    <th className="text-end py-2">{tr("Montant")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -773,11 +779,11 @@ function AdminCommercialSession() {
                     .map((e) => (
                       <tr key={e.id}>
                         <td className="py-2 font-mono text-xs">{e.recu_numero}</td>
-                        <td className="py-2">{TIER_LABELS[e.tier] || e.tier}</td>
+                        <td className="py-2">{tr(TIER_LABELS[e.tier] || e.tier)}</td>
                         <td className="py-2 text-gray-600 text-xs">
-                          {new Date(e.created_at).toLocaleString('fr-FR')}
+                          {new Date(e.created_at).toLocaleString(ar?'ar-TN':'fr-FR')}
                         </td>
-                        <td className="py-2 text-right font-semibold">
+                        <td className="py-2 text-end font-semibold">
                           {Number(e.montant).toFixed(3)} TND
                         </td>
                       </tr>
@@ -790,9 +796,9 @@ function AdminCommercialSession() {
 
         {!loading && tab === 'encaisser' && (
           <section className="bg-white border border-gray-200 rounded-xl p-5">
-            <h2 className="font-bold text-gray-900 mb-1">Encaisser un artisan</h2>
+            <h2 className="font-bold text-gray-900 mb-1">{tr("Encaisser un artisan")}</h2>
             <p className="text-xs text-gray-500 mb-4">
-              Recherchez l'artisan, choisissez le tier, puis cliquez « Encaisser Cash ».
+              {tr("Recherchez l'artisan, choisissez le tier, puis cliquez « Encaisser Cash ».")}
             </p>
 
             <div className="flex flex-wrap gap-2 mb-4">
@@ -806,7 +812,7 @@ function AdminCommercialSession() {
                       : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                   }`}
                 >
-                  {TIER_LABELS[t]} — {TIER_AMOUNTS[t]} TND
+                  {tr(TIER_LABELS[t])} — {TIER_AMOUNTS[t]} TND
                 </button>
               ))}
             </div>
@@ -817,21 +823,21 @@ function AdminCommercialSession() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && doSearchArtisan()}
-                placeholder="Nom, ville ou téléphone…"
+                placeholder={tr("Nom, ville ou téléphone…")}
                 className="flex-1 px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
               />
               <button
                 onClick={doSearchArtisan}
                 className="px-4 py-2 rounded-lg bg-[#4A1D43] text-white text-sm font-semibold hover:bg-[#5A2D53]"
               >
-                Rechercher
+                {tr("Rechercher")}
               </button>
             </div>
 
             {searchingArt && (
               <div className="text-sm text-gray-500">
                 <Loader2 className="w-4 h-4 inline animate-spin mr-1" />
-                Recherche…
+                {tr("Recherche…")}
               </div>
             )}
 
@@ -844,8 +850,8 @@ function AdminCommercialSession() {
                   <div>
                     <div className="font-semibold text-gray-900">{a.nom}</div>
                     <div className="text-xs text-gray-500">
-                      {a.ville || '—'} · {a.telephone || '—'} · Tier actuel :{' '}
-                      <span className="font-semibold">{a.subscription_tier || 'decouverte'}</span>
+                      {a.ville || '—'} · {a.telephone || '—'} · {ar?'الباقة الحالية:':'Tier actuel :'}{' '}
+                      <span className="font-semibold">{tr(a.subscription_tier || 'decouverte')}</span>
                     </div>
                   </div>
                   <button
@@ -858,7 +864,7 @@ function AdminCommercialSession() {
                     ) : (
                       <Banknote className="w-4 h-4" />
                     )}
-                    Encaisser Cash ({TIER_AMOUNTS[chosenTier]} TND)
+                    {tr('Encaisser Cash')} ({TIER_AMOUNTS[chosenTier]} TND)
                   </button>
                 </div>
               ))}
@@ -869,19 +875,19 @@ function AdminCommercialSession() {
         {!loading && tab === 'versements' && (
           <section className="space-y-5">
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="font-bold text-gray-900 mb-1">Instructions de versement</h2>
+              <h2 className="font-bold text-gray-900 mb-1">{tr("Instructions de versement")}</h2>
               <p className="text-xs text-gray-500 mb-4">
-                Versez l'argent du portefeuille puis envoyez la preuve ci-dessous.
+                {tr("Versez l'argent du portefeuille puis envoyez la preuve ci-dessous.")}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
                   <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                    Virement en agence (RIB Convertible)
+                    {tr("Virement en agence (RIB Convertible)")}
                   </h3>
                   <dl className="space-y-2 text-sm">
-                    <Row k="Bénéficiaire" v={BANK_DETAILS.beneficiaire} />
-                    <Row k="Banque" v={BANK_DETAILS.banque} />
+                    <Row k={tr("Bénéficiaire")} v={BANK_DETAILS.beneficiaire} />
+                    <Row k={tr("Banque")} v={BANK_DETAILS.banque} />
                     <CopyRow k="RIB" v={BANK_DETAILS.rib} onCopy={() => copy(BANK_DETAILS.rib, 'rib')} copied={copiedField === 'rib'} />
                     <CopyRow k="IBAN" v={BANK_DETAILS.iban} onCopy={() => copy(BANK_DETAILS.iban, 'iban')} copied={copiedField === 'iban'} />
                     <Row k="SWIFT" v={BANK_DETAILS.swift} />
@@ -890,41 +896,41 @@ function AdminCommercialSession() {
 
                 <div className="border border-gray-200 rounded-lg p-4 bg-gradient-to-br from-[#FFF8E7] to-white">
                   <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                    Transfert rapide La Poste (D17)
+                    {tr("Transfert rapide La Poste (D17)")}
                   </h3>
                   <CopyRow
-                    k="Numéro D17"
+                    k={tr("Numéro D17")}
                     v={D17_PHONE}
                     onCopy={() => copy(D17_PHONE, 'd17')}
                     copied={copiedField === 'd17'}
                   />
                   <p className="text-xs text-gray-500 mt-3">
-                    Effectuez le transfert depuis votre application D17 vers ce numéro.
+                    {tr("Effectuez le transfert depuis votre application D17 vers ce numéro.")}
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="font-bold text-gray-900 mb-1">J'ai versé l'argent</h2>
+              <h2 className="font-bold text-gray-900 mb-1">{tr("J'ai versé l'argent")}</h2>
               <p className="text-xs text-gray-500 mb-4">
-                Téléversez la photo du reçu. L'administration recevra immédiatement la notification.
+                {tr("Téléversez la photo du reçu. L'administration recevra immédiatement la notification.")}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Méthode</label>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Méthode")}</label>
                   <select
                     value={methode}
                     onChange={(e) => setMethode(e.target.value as 'virement' | 'd17')}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                   >
-                    <option value="virement">Virement bancaire</option>
-                    <option value="d17">D17 / La Poste</option>
+                    <option value="virement">{tr("Virement bancaire")}</option>
+                    <option value="d17">{tr("D17 / La Poste")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Montant versé (TND)</label>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Montant versé (TND)")}</label>
                   <input
                     type="number"
                     step="0.001"
@@ -936,7 +942,7 @@ function AdminCommercialSession() {
                 </div>
               </div>
 
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Photo du reçu</label>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Photo du reçu")}</label>
               <input
                 type="file"
                 accept="image/*,application/pdf"
@@ -950,25 +956,25 @@ function AdminCommercialSession() {
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#25D366] text-white text-sm font-bold hover:bg-[#1EBE5D] disabled:opacity-60"
               >
                 {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                J'ai versé l'argent (envoyer la preuve)
+                {tr("J'ai versé l'argent (envoyer la preuve)")}
               </button>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-xl p-5">
-              <h2 className="font-bold text-gray-900 mb-3">Historique des versements</h2>
+              <h2 className="font-bold text-gray-900 mb-3">{tr("Historique des versements")}</h2>
               {versements.length === 0 ? (
-                <p className="text-sm text-gray-500">Aucun versement enregistré.</p>
+                <p className="text-sm text-gray-500">{tr("Aucun versement enregistré.")}</p>
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {versements.map((v) => (
                     <li key={v.id} className="py-2 flex justify-between items-center text-sm">
                       <div>
                         <div className="font-semibold">
-                          {Number(v.montant).toFixed(3)} TND · {v.methode === 'd17' ? 'D17' : 'Virement'}
+                          {Number(v.montant).toFixed(3)} TND · {v.methode === 'd17' ? 'D17' : tr('Virement')}
                         </div>
                         <div className="text-xs text-gray-500">
-                          {new Date(v.created_at).toLocaleString('fr-FR')} · statut :{' '}
-                          <span className="font-semibold">{v.statut}</span>
+                          {new Date(v.created_at).toLocaleString(ar?'ar-TN':'fr-FR')} · {tr('statut') === 'statut' ? (ar?'الحالة:':'statut :') : tr('statut')}{' '}
+                          <span className="font-semibold">{tr(v.statut)}</span>
                         </div>
                       </div>
                       {v.preuve_url && (
@@ -978,7 +984,7 @@ function AdminCommercialSession() {
                           rel="noopener noreferrer"
                           className="text-xs text-[#4A1D43] font-semibold hover:underline"
                         >
-                          Voir reçu
+                          {tr("Voir reçu")}
                         </a>
                       )}
                     </li>
@@ -1001,12 +1007,12 @@ function AdminCommercialSession() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">Ajouter un commercial</h3>
+              <h3 className="text-lg font-bold text-gray-900">{tr("Ajouter un commercial")}</h3>
               <button
                 type="button"
                 onClick={() => !addingComm && setShowAddForm(false)}
                 className="text-gray-400 hover:text-gray-700"
-                aria-label="Fermer"
+                aria-label={tr("Fermer")}
               >
                 <XCircle className="w-5 h-5" />
               </button>
@@ -1014,33 +1020,33 @@ function AdminCommercialSession() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Nom *</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Nom *")}</label>
                 <input
                   type="text"
                   value={newComm.nom}
                   onChange={(e) => setNewComm({ ...newComm, nom: e.target.value })}
-                  placeholder="Ex: Sami Ben Ahmed"
+                  placeholder={tr("Ex: Sami Ben Ahmed")}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Zone *</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Zone *")}</label>
                 <select
                   value={newComm.zone}
                   onChange={(e) => setNewComm({ ...newComm, zone: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"
                 >
-                  <option value="Sfax">Sfax</option>
-                  <option value="Sousse">Sousse</option>
-                  <option value="Tunis">Tunis</option>
-                  <option value="Mahdia">Mahdia</option>
-                  <option value="Monastir">Monastir</option>
-                  <option value="Nabeul">Nabeul</option>
-                  <option value="Autre">Autre</option>
+                  <option value="Sfax">{tr("Sfax")}</option>
+                  <option value="Sousse">{tr("Sousse")}</option>
+                  <option value="Tunis">{tr("Tunis")}</option>
+                  <option value="Mahdia">{tr("Mahdia")}</option>
+                  <option value="Monastir">{tr("Monastir")}</option>
+                  <option value="Nabeul">{tr("Nabeul")}</option>
+                  <option value="Autre">{tr("Autre")}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Téléphone</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Téléphone")}</label>
                 <input
                   type="tel"
                   value={newComm.telephone}
@@ -1050,7 +1056,7 @@ function AdminCommercialSession() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Email</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">{tr("Email")}</label>
                 <input
                   type="email"
                   value={newComm.email}
@@ -1068,7 +1074,7 @@ function AdminCommercialSession() {
                 disabled={addingComm}
                 className="flex-1 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50"
               >
-                Annuler
+                {tr("Annuler")}
               </button>
               <button
                 type="button"
@@ -1077,7 +1083,7 @@ function AdminCommercialSession() {
                 className="flex-1 px-4 py-2 rounded-lg bg-[#059669] text-white text-sm font-bold hover:bg-[#047857] disabled:opacity-60 inline-flex items-center justify-center gap-2"
               >
                 {addingComm ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                Enregistrer
+                {tr("Enregistrer")}
               </button>
             </div>
           </div>
@@ -1120,21 +1126,23 @@ function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between items-center gap-3">
       <dt className="text-gray-600">{k}</dt>
-      <dd className="font-semibold text-gray-900 text-right">{v}</dd>
+      <dd className="font-semibold text-gray-900 text-end">{v}</dd>
     </div>
   );
 }
 
 function CopyRow({ k, v, onCopy, copied }: { k: string; v: string; onCopy: () => void; copied: boolean }) {
+  const {language}=useLanguage();
+  const tr=(fr:string)=>language==='ar'?(commercialArabic[fr]??fr):fr;
   return (
     <div className="flex justify-between items-center gap-3">
       <dt className="text-gray-600">{k}</dt>
       <dd className="flex items-center gap-2">
         <span className="font-mono font-semibold text-gray-900 text-xs">{v}</span>
-        <button onClick={onCopy} className="text-[#4A1D43] hover:text-[#D4AF37]" aria-label={`Copier ${k}`}>
+        <button onClick={onCopy} className="text-[#4A1D43] hover:text-[#D4AF37]" aria-label={`${language==='ar'?'نسخ':'Copier'} ${k}`}>
           <Copy className="w-4 h-4" />
         </button>
-        {copied && <span className="text-[10px] text-green-600 font-semibold">copié</span>}
+        {copied && <span className="text-[10px] text-green-600 font-semibold">{tr("copié")}</span>}
       </dd>
     </div>
   );
