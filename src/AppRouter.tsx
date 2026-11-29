@@ -165,37 +165,7 @@ function RootSlugRoute() {
 }
 
 const PageLoader = () => (
-  <div className="min-h-screen bg-white" aria-hidden="true">
-    <div className="py-4 px-4">
-      <div className="max-w-3xl mx-auto">
-        <div
-          className="relative overflow-hidden rounded-3xl border border-[#D4AF37]"
-          style={{ aspectRatio: '3 / 1', minHeight: 180, background: '#1a0a18' }}
-        >
-          <img
-            src="/images/drapeau-tunisie.webp?v=1"
-            alt="Drapeau de la Tunisie"
-            className="absolute inset-0 w-full h-full object-cover"
-            width={1200}
-            height={400}
-            {...{ fetchpriority: 'high' }}
-            decoding="async"
-            loading="eager"
-          />
-          <div className="absolute inset-0 bg-black/30" />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6">
-            <div className="h-6 w-56 rounded-lg bg-white/10 animate-pulse" />
-            <div className="h-4 w-80 rounded-lg bg-white/10 animate-pulse" />
-          </div>
-        </div>
-      </div>
-    </div>
-    <div className="px-4 pb-4">
-      <div className="max-w-6xl mx-auto">
-        <div className="h-12 rounded-xl bg-gray-100 animate-pulse" />
-      </div>
-    </div>
-  </div>
+  <div className="min-h-[130px] bg-[#FAF9F6]" aria-hidden="true" />
 );
 
 const ClientPageLoader = () => (
