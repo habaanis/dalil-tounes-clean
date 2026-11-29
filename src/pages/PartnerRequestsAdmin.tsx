@@ -46,6 +46,11 @@ const formatDate = (iso: string) => {
 };
 
 export default function PartnerRequestsAdmin() {
+  const {language}=useLanguage();
+  const ar=language==='ar';
+  const translations:Record<string,string>={"Demandes partenaires (admin)":"طلبات الشراكة (الإدارة)","Vue interne pour suivre les demandes reçues depuis la page Partenaire / Fournisseur.":"واجهة داخلية لمتابعة الطلبات الواردة من صفحة الشريك / المورّد.","Filtrer par type":"التصفية حسب النوع","Tous":"الكل","Besoins partenaires":"طلبات الشراكة","Prestataires / services":"مقدّمو الخدمات","Chargement des demandes...":"جارٍ تحميل الطلبات...","Aucune demande trouvée pour le moment.":"لا توجد طلبات حاليًا.","Entreprise / profil non renseigné":"المؤسسة / الملف غير محدد","Pas de description fournie.":"لم يُقدّم وصف.","Besoin partenaire / fournisseur":"الحاجة إلى شريك / مورّد","Prestataire de services":"مقدّم خدمات","Type non spécifié":"نوع غير محدد","Erreur de chargement des demandes":"تعذّر تحميل الطلبات"};
+  const tr=(fr:string)=>ar?(translations[fr]??fr):fr;
+
   const [requests, setRequests] = useState<PartnerRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +102,7 @@ export default function PartnerRequestsAdmin() {
 
         setRequests(mapped);
       } catch (e: any) {
-        setError(e.message || 'Erreur de chargement des demandes');
+        setError(e.message || tr("Erreur de chargement des demandes"));
       } finally {
         setLoading(false);
       }
@@ -129,19 +134,19 @@ export default function PartnerRequestsAdmin() {
   console.log('[PartnerRequestsAdmin] ✅ Nombre de demandes affichées:', filteredRequests.length);
 
   return (
-    <div className="py-8 px-4">
+    <div dir={ar?'rtl':'ltr'} className="py-8 px-4">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-light text-gray-900">
-              Demandes partenaires (admin)
+              {tr("Demandes partenaires (admin)")}
             </h1>
             <p className="text-sm text-gray-500 mt-1">
-              Vue interne pour suivre les demandes reçues depuis la page Partenaire / Fournisseur.
+              {tr("Vue interne pour suivre les demandes reçues depuis la page Partenaire / Fournisseur.")}
             </p>
           </div>
           <span className="inline-flex items-center px-3 py-1 rounded-full bg-gray-100 text-xs text-gray-700">
-            Total : {requests.length}
+            {ar?'المجموع:':'Total :'} {requests.length}
           </span>
         </div>
 
@@ -149,7 +154,7 @@ export default function PartnerRequestsAdmin() {
         <div className="mb-6 bg-white border border-gray-200 rounded-lg p-4 flex flex-wrap items-center gap-3">
           <div className="inline-flex items-center gap-2">
             <Filter className="w-4 h-4 text-gray-500" />
-            <span className="text-sm font-medium text-gray-700">Filtrer par type</span>
+            <span className="text-sm font-medium text-gray-700">{tr("Filtrer par type")}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -161,7 +166,7 @@ export default function PartnerRequestsAdmin() {
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Tous
+              {tr("Tous")}
             </button>
             <button
               type="button"
@@ -172,7 +177,7 @@ export default function PartnerRequestsAdmin() {
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Besoins partenaires
+              {tr("Besoins partenaires")}
             </button>
             <button
               type="button"
@@ -183,7 +188,7 @@ export default function PartnerRequestsAdmin() {
                   : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
               }`}
             >
-              Prestataires / services
+              {tr("Prestataires / services")}
             </button>
           </div>
         </div>
@@ -191,7 +196,7 @@ export default function PartnerRequestsAdmin() {
         {loading && (
           <div className="text-center py-16">
             <div className="inline-block w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-            <p className="mt-3 text-sm text-gray-600">Chargement des demandes...</p>
+            <p className="mt-3 text-sm text-gray-600">{tr("Chargement des demandes...")}</p>
           </div>
         )}
 
@@ -204,7 +209,7 @@ export default function PartnerRequestsAdmin() {
         {!loading && !error && filteredRequests.length === 0 && (
           <div className="text-center py-12 border border-dashed border-gray-200 rounded-lg bg-gray-50">
             <p className="text-sm text-gray-600">
-              Aucune demande trouvée pour le moment.
+              {tr("Aucune demande trouvée pour le moment.")}
             </p>
           </div>
         )}
@@ -219,7 +224,7 @@ export default function PartnerRequestsAdmin() {
                 <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                   <div>
                     <h2 className="text-sm font-medium text-gray-900">
-                      {req.company_name || 'Entreprise / profil non renseigné'}
+                      {req.company_name || tr("Entreprise / profil non renseigné")}
                     </h2>
                     <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-gray-500">
                       {req.sector && (
@@ -240,7 +245,7 @@ export default function PartnerRequestsAdmin() {
                       )}
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span
                       className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-medium ${
                         req.request_type === 'offer' || req.request_type === 'service_provider'
@@ -250,7 +255,7 @@ export default function PartnerRequestsAdmin() {
                           : 'bg-gray-50 text-gray-700 border border-gray-100'
                       }`}
                     >
-                      {formatRequestType(req.request_type)}
+                      {tr(formatRequestType(req.request_type))}
                     </span>
                     <div className="flex items-center gap-1 text-[11px] text-gray-500 mt-1 justify-end">
                       <Clock className="w-3 h-3" />
@@ -260,7 +265,7 @@ export default function PartnerRequestsAdmin() {
                 </div>
 
                 <p className="text-sm text-gray-700 mb-3 whitespace-pre-line">
-                  {req.description || 'Pas de description fournie.'}
+                  {req.description || tr("Pas de description fournie.")}
                 </p>
 
                 <div className="flex flex-wrap gap-4 text-xs text-gray-600 border-t pt-3 mt-2">
