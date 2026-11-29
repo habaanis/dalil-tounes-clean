@@ -46,7 +46,7 @@ export default function Auth({ onNavigate }: AuthProps) {
     }
     const candidateEmail = emailHint || user?.email;
     if (isAdminEmail(candidateEmail)) {
-      navigate('/admin/commercial', { replace: true });
+      navigate('/admin', { replace: true });
       return;
     }
     if (typeof onNavigate === 'function') {
