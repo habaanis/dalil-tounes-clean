@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Briefcase, Users, Building2, Settings, LogOut } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import {supabase} from '../lib/supabaseClient';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
@@ -11,6 +12,9 @@ interface CompanyDashboardProps {
 
 export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) {
   const { user, signOut } = useAuth();
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings'>('jobs');
   const [accounts,setAccounts]=useState<string[]>([]);
   const [accountError,setAccountError]=useState(false);
@@ -41,7 +45,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-gray-50">
       {showWelcome && (
         <div className="fixed top-4 right-4 z-50 bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-4 rounded-lg shadow-2xl animate-slide-in-right">
           <div className="flex items-center gap-3">
@@ -49,8 +53,8 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
               <span className="text-2xl">🎉</span>
             </div>
             <div>
-              <div className="font-bold text-lg">Bienvenue sur Dalil Tounes !</div>
-              <div className="text-sm text-orange-100">Votre compte entreprise a été créé avec succès</div>
+              <div className="font-bold text-lg">{tr("Bienvenue sur Dalil Tounes !", "مرحبًا بك في دليل تونس!")}</div>
+              <div className="text-sm text-orange-100">{tr("Votre compte entreprise a été créé avec succès", "تم إنشاء حساب مؤسستك بنجاح")}</div>
             </div>
           </div>
         </div>
@@ -65,7 +69,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900">
-                  Tableau de bord Entreprise
+                  {tr("Tableau de bord Entreprise", "لوحة تحكم المؤسسة")}
                 </h1>
                 <p className="text-sm text-gray-500">{user?.email}</p>
               </div>
@@ -75,7 +79,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
               className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"
             >
               <LogOut className="w-5 h-5" />
-              <span>Déconnexion</span>
+              <span>{tr("Déconnexion", "تسجيل الخروج")}</span>
             </button>
           </div>
         </div>
@@ -84,8 +88,8 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex gap-6">
           <div className="w-64 flex-shrink-0">
-            {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">Mes informations et ma vitrine{accounts.length>1?' · '+id:''}</a>)}
-            {accountError&&<p role="alert">Impossible de charger les accès professionnels.</p>}
+            {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
+            {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               <button
                 onClick={() => setActiveTab('jobs')}
@@ -96,7 +100,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                 }`}
               >
                 <Briefcase className="w-5 h-5" />
-                <span className="font-medium">Mes offres</span>
+                <span className="font-medium">{tr("Mes offres", "عروضي")}</span>
               </button>
               <button
                 onClick={() => setActiveTab('candidates')}
@@ -107,7 +111,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                 }`}
               >
                 <Users className="w-5 h-5" />
-                <span className="font-medium">Candidats</span>
+                <span className="font-medium">{tr("Candidats", "المترشحون")}</span>
               </button>
               <button
                 onClick={() => setActiveTab('settings')}
@@ -118,7 +122,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                 }`}
               >
                 <Settings className="w-5 h-5" />
-                <span className="font-medium">Paramètres</span>
+                <span className="font-medium">{tr("Paramètres", "الإعدادات")}</span>
               </button>
             </nav>
           </div>
@@ -127,22 +131,22 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             <div className="bg-white rounded-lg shadow-sm p-6">
               {activeTab === 'jobs' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Publier une offre d'emploi</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr("Publier une offre d'emploi", "نشر عرض عمل")}</h2>
                   {user && <JobPostForm userId={user.id} />}
                 </div>
               )}
 
               {activeTab === 'candidates' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Candidats disponibles</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr("Candidats disponibles", "المترشحون المتاحون")}</h2>
                   <div className="text-center py-12 text-gray-500">
                     <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <p>Aucun candidat pour le moment</p>
+                    <p>{tr("Aucun candidat pour le moment", "لا يوجد مترشحون حاليًا")}</p>
                     <button
                       onClick={() => onNavigate('candidateList')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
                     >
-                      Voir les candidats
+                      {tr("Voir les candidats", "عرض المترشحين")}
                     </button>
                   </div>
                 </div>
@@ -150,15 +154,15 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
               {activeTab === 'settings' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Paramètres</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr("Paramètres", "الإعدادات")}</h2>
                   <div className="space-y-4">
                     <div className="border-b pb-4">
-                      <h3 className="font-semibold text-gray-900 mb-2">Email</h3>
+                      <h3 className="font-semibold text-gray-900 mb-2">{tr("Email", "البريد الإلكتروني")}</h3>
                       <p className="text-gray-600">{user?.email}</p>
                     </div>
                     <div className="border-b pb-4">
-                      <h3 className="font-semibold text-gray-900 mb-2">Type de compte</h3>
-                      <p className="text-gray-600">Entreprise</p>
+                      <h3 className="font-semibold text-gray-900 mb-2">{tr("Type de compte", "نوع الحساب")}</h3>
+                      <p className="text-gray-600">{tr("Entreprise", "مؤسسة")}</p>
                     </div>
                   </div>
                 </div>
