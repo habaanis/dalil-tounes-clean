@@ -1,9 +1,14 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+
+const archiveArabic:Record<string,string>={"Archives indisponibles. Aucune fiche n’a été supprimée.":"الأرشيف غير متاح. لم يتم حذف أي سجل.","Restaurer cette fiche dans la liste active ?":"هل تريد استعادة هذا السجل إلى القائمة النشطة؟","Archiver cette fiche dans votre administration ? Les données et la publication restent inchangées.":"هل تريد أرشفة هذا السجل في لوحة الإدارة؟ تبقى البيانات والنشر دون تغيير.","Action non confirmée. Actualisez les archives puis réessayez.":"لم يتم تأكيد الإجراء. حدّث الأرشيف ثم حاول مجددًا.","Fiches actives":"السجلات النشطة","Archives":"الأرشيف","Actualiser les archives":"تحديث الأرشيف","Archivage interne uniquement. Les données, statuts et publications restent inchangés.":"أرشفة داخلية فقط. تبقى البيانات والحالات والمنشورات دون تغيير.","Vérification des archives…":"جارٍ التحقق من الأرشيف…","Enregistrement…":"جارٍ الحفظ…","Restaurer":"استعادة","Archiver":"أرشفة"};
 
 export type ArchiveSource = 'partner_requests' | 'inscriptions_loisirs' | 'business_needs' | 'registrations';
 
 export function useAdminArchive(source: ArchiveSource) {
+  const {language}=useLanguage();
+  const tr=(fr:string)=>language==='ar'?(archiveArabic[fr]??fr):fr;
   const [ids, setIds] = useState<Set<string>>(new Set());
   const [showArchived, setShowArchived] = useState(false);
   const [ready, setReady] = useState(false);
@@ -29,7 +34,7 @@ export function useAdminArchive(source: ArchiveSource) {
       }
       if (current === generation.current) { setIds(next); setReady(true); }
     } catch {
-      if (current === generation.current) { setReady(false); setError('Archives indisponibles. Aucune fiche n’a été supprimée.'); }
+      if (current === generation.current) { setReady(false); setError(tr("Archives indisponibles. Aucune fiche n’a été supprimée.")); }
     } finally { if (current === generation.current) setLoading(false); }
   }, [source]);
 
@@ -41,7 +46,7 @@ export function useAdminArchive(source: ArchiveSource) {
 
   const change = async (id: string, restore: boolean) => {
     if (!ready || loading || pending.current || !id) return;
-    if (!window.confirm(restore ? 'Restaurer cette fiche dans la liste active ?' : 'Archiver cette fiche dans votre administration ? Les données et la publication restent inchangées.')) return;
+    if (!window.confirm(restore ? tr("Restaurer cette fiche dans la liste active ?") : tr("Archiver cette fiche dans votre administration ? Les données et la publication restent inchangées."))) return;
     pending.current = true; setBusy(id); setError('');
     try {
       const result = restore
@@ -49,7 +54,7 @@ export function useAdminArchive(source: ArchiveSource) {
         : await supabase.from('dalil_admin_archives').insert({ source, record_id: id }).select('record_id').maybeSingle();
       if (result.error || result.data?.record_id !== id) throw new Error('archive_not_confirmed');
       setIds(previous => { const next = new Set(previous); if (restore) next.delete(id); else next.add(id); return next; });
-    } catch { setError('Action non confirmée. Actualisez les archives puis réessayez.'); }
+    } catch { setError(tr("Action non confirmée. Actualisez les archives puis réessayez.")); }
     finally { pending.current = false; setBusy(null); }
   };
 
@@ -62,21 +67,25 @@ export function useAdminArchive(source: ArchiveSource) {
 export type AdminArchive = ReturnType<typeof useAdminArchive>;
 
 export function ArchiveControls({ archive, onSwitch }: { archive: AdminArchive; onSwitch?: () => void }) {
+  const {language}=useLanguage();
+  const tr=(fr:string)=>language==='ar'?(archiveArabic[fr]??fr):fr;
   const choose = (value: boolean) => { archive.setShowArchived(value); onSwitch?.(); };
-  return <div className="my-3 rounded-lg border border-[#dfd6c0] bg-white p-3 text-sm text-[#292725]">
+  return <div dir={language==='ar'?'rtl':'ltr'} className="my-3 rounded-lg border border-[#dfd6c0] bg-white p-3 text-sm text-[#292725]">
     <div className="flex flex-wrap gap-2">
-      <button type="button" aria-pressed={!archive.showArchived} disabled={archive.busy !== null} onClick={() => choose(false)} className={'rounded-lg border px-3 py-2 ' + (!archive.showArchived ? 'bg-[#292725] text-white' : '')}>Fiches actives</button>
-      <button type="button" aria-pressed={archive.showArchived} disabled={!archive.ready || archive.loading || archive.busy !== null} onClick={() => choose(true)} className={'rounded-lg border px-3 py-2 disabled:opacity-50 ' + (archive.showArchived ? 'bg-[#292725] text-white' : '')}>Archives</button>
-      <button type="button" disabled={archive.loading || archive.busy !== null} className="rounded-lg border px-3 py-2 disabled:opacity-50" onClick={() => void archive.reload()}>Actualiser les archives</button>
+      <button type="button" aria-pressed={!archive.showArchived} disabled={archive.busy !== null} onClick={() => choose(false)} className={'rounded-lg border px-3 py-2 ' + (!archive.showArchived ? 'bg-[#292725] text-white' : '')}>{tr("Fiches actives")}</button>
+      <button type="button" aria-pressed={archive.showArchived} disabled={!archive.ready || archive.loading || archive.busy !== null} onClick={() => choose(true)} className={'rounded-lg border px-3 py-2 disabled:opacity-50 ' + (archive.showArchived ? 'bg-[#292725] text-white' : '')}>{tr("Archives")}</button>
+      <button type="button" disabled={archive.loading || archive.busy !== null} className="rounded-lg border px-3 py-2 disabled:opacity-50" onClick={() => void archive.reload()}>{tr("Actualiser les archives")}</button>
     </div>
-    <p className="mt-2 text-xs text-gray-600">Archivage interne uniquement. Les données, statuts et publications restent inchangés.</p>
-    {archive.loading && <p role="status" className="mt-1 text-xs">Vérification des archives…</p>}
-    {archive.error && <p role="alert" className="mt-1 text-red-700">{archive.error}</p>}
+    <p className="mt-2 text-xs text-gray-600">{tr("Archivage interne uniquement. Les données, statuts et publications restent inchangés.")}</p>
+    {archive.loading && <p role="status" className="mt-1 text-xs">{tr("Vérification des archives…")}</p>}
+    {archive.error && <p role="alert" className="mt-1 text-red-700">{tr(archive.error)}</p>}
   </div>;
 }
 
 export function ArchiveButton({ archive, id, disabled = false, eligible = true }: { archive: AdminArchive; id: string; disabled?: boolean; eligible?: boolean }) {
+  const {language}=useLanguage();
+  const tr=(fr:string)=>language==='ar'?(archiveArabic[fr]??fr):fr;
   if (!eligible) return null;
   const archived = archive.isArchived(id);
-  return <button type="button" disabled={disabled || !archive.ready || archive.loading || archive.busy !== null} onClick={() => void archive.change(id, archived)} className="rounded-lg border border-[#dfd6c0] bg-white px-3 py-2 text-xs font-medium text-[#292725] disabled:opacity-50">{archive.busy === id ? 'Enregistrement…' : archived ? 'Restaurer' : 'Archiver'}</button>;
+  return <button type="button" disabled={disabled || !archive.ready || archive.loading || archive.busy !== null} onClick={() => void archive.change(id, archived)} className="rounded-lg border border-[#dfd6c0] bg-white px-3 py-2 text-xs font-medium text-[#292725] disabled:opacity-50">{archive.busy === id ? tr("Enregistrement…") : archived ? tr("Restaurer") : tr("Archiver")}</button>;
 }
