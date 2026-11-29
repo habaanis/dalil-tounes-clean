@@ -315,6 +315,9 @@ function RegistrationDossier({ row, businesses, copy: c, onSaved, onBusy, onRelo
 type MiniAppClient = { id: string; nom: string | null; ville: string | null; slug: string | null; slug_court: string | null };
 
 function AdminMiniApps() {
+  const { language } = useLanguage();
+  const ar = language === 'ar';
+  const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const [clients, setClients] = useState<MiniAppClient[]>([]);
   const [search, setSearch] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -335,17 +338,17 @@ function AdminMiniApps() {
   }, [revision]);
   const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const filtered = clients.filter(client => normalized([client.nom, client.ville].filter(Boolean).join(' ')).includes(normalized(search.trim())));
-  return <main className="min-h-screen bg-[#fbf8f0] px-4 py-6 text-[#273b30]">
+  return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] px-4 py-6 text-[#273b30]">
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="font-serif text-2xl">Mini-applis clients</h1>
-      <p className="text-sm text-gray-600">Mini-applis publiées et approuvées. Ouvrez-les dans un nouvel onglet pour conserver votre administration.</p>
-      <div className="flex flex-wrap gap-2"><input type="search" aria-label="Rechercher une mini-appli" placeholder="Nom ou ville" value={search} onChange={event => setSearch(event.target.value)} className={control + ' flex-1 min-w-[180px]'} /><button type="button" className={secondary} onClick={() => setSearch('')}>Effacer</button><button type="button" className={secondary} onClick={() => setRevision(n => n + 1)}>Actualiser</button></div>
-      {state === 'loading' && <p role="status">Chargement…</p>}
-      {state === 'error' && <p role="alert" className="text-red-700">Lecture impossible. Actualisez pour réessayer.</p>}
-      {state === 'ready' && <><p className="text-sm" role="status">{filtered.length} mini-appli(s)</p>
-        <div className="space-y-2">{filtered.map(client => <article key={client.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfd6c0] bg-white p-3"><div><strong>{client.nom || 'Sans nom'}</strong><p className="text-xs text-gray-600">{client.ville || '—'}</p></div><a href={buildClientAppUrl(client)} target="_blank" rel="noopener noreferrer" className={primary}>Ouvrir la mini-appli</a></article>)}</div>
-        {!filtered.length && <p>Aucune mini-appli correspondante.</p>}</>}
-      <Link to="/admin/abonnements" className="text-sm underline">Professionnels et abonnements</Link>
+      <h1 className="font-serif text-2xl">{tr("Mini-applis clients","التطبيقات المصغّرة للعملاء")}</h1>
+      <p className="text-sm text-gray-600">{tr("Mini-applis publiées et approuvées. Ouvrez-les dans un nouvel onglet pour conserver votre administration.","التطبيقات المصغّرة المنشورة والمعتمدة. افتحها في علامة تبويب جديدة للبقاء في لوحة الإدارة.")}</p>
+      <div className="flex flex-wrap gap-2"><input type="search" aria-label={tr("Rechercher une mini-appli","البحث عن تطبيق مصغّر")} placeholder={tr("Nom ou ville","الاسم أو المدينة")} value={search} onChange={event => setSearch(event.target.value)} className={control + ' flex-1 min-w-[180px]'} /><button type="button" className={secondary} onClick={() => setSearch('')}>{tr("Effacer","مسح")}</button><button type="button" className={secondary} onClick={() => setRevision(n => n + 1)}>{tr("Actualiser","تحديث")}</button></div>
+      {state === 'loading' && <p role="status">{tr("Chargement…","جارٍ التحميل…")}</p>}
+      {state === 'error' && <p role="alert" className="text-red-700">{tr("Lecture impossible. Actualisez pour réessayer.","تعذّر تحميل البيانات. حدّث الصفحة للمحاولة مجددًا.")}</p>}
+      {state === 'ready' && <><p className="text-sm" role="status">{filtered.length} {tr('mini-appli(s)', 'تطبيق مصغّر')}</p>
+        <div className="space-y-2">{filtered.map(client => <article key={client.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dfd6c0] bg-white p-3"><div><strong>{client.nom || tr("Sans nom","دون اسم")}</strong><p className="text-xs text-gray-600">{client.ville || '—'}</p></div><a href={buildClientAppUrl(client)} target="_blank" rel="noopener noreferrer" className={primary}>{tr("Ouvrir la mini-appli","فتح التطبيق المصغّر")}</a></article>)}</div>
+        {!filtered.length && <p>{tr("Aucune mini-appli correspondante.","لا توجد تطبيقات مصغّرة مطابقة.")}</p>}</>}
+      <Link to="/admin/abonnements" className="text-sm underline">{tr("Professionnels et abonnements","المهنيون والاشتراكات")}</Link>
     </div>
   </main>;
 }
@@ -430,7 +433,7 @@ function AdminRegistrationList() {
     <div className="mx-auto max-w-4xl space-y-5">
       <header><h1 className="font-serif text-3xl">{c.title}</h1><p className="mt-2 text-sm text-gray-600">{c.intro}</p></header>
       <ArchiveControls archive={archive} onSwitch={() => { setFilter('all'); setSelectedId(null); }} />
-      <p className="text-xs text-gray-600">Seules les demandes non payées et non publiées peuvent être archivées. Les dossiers payés ou actifs restent accessibles.</p>
+      <p className="text-xs text-gray-600">{language === 'ar' ? 'يمكن أرشفة الطلبات غير المدفوعة وغير المنشورة فقط. تظل الملفات المدفوعة أو النشطة متاحة.' : 'Seules les demandes non payées et non publiées peuvent être archivées. Les dossiers payés ou actifs restent accessibles.'}</p>
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (!busy) void load(search); }}>
         <label className="min-w-[180px] flex-1 text-sm">{c.search}<input type="search" value={search} disabled={busy} onChange={event => setSearch(event.target.value)} placeholder={c.searchPlaceholder} className={control} /></label>
         <button type="submit" disabled={busy || loading} className={secondary}>{c.search}</button>
