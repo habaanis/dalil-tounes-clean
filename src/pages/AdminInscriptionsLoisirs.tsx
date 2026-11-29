@@ -2,6 +2,7 @@ import { useLanguage } from '../context/LanguageContext';
 import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, DollarSign, User, Phone, Clock, CheckCircle, XCircle, MessageCircle, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 import { Layout } from '../components/Layout';
 import { Toast } from '../components/Toast';
 
@@ -31,6 +32,7 @@ function safeHttpUrl(value: string | null | undefined): string | null {
 }
 
 const AdminInscriptionsLoisirs: React.FC = () => {
+  const archive = useAdminArchive('inscriptions_loisirs');
   const {language}=useLanguage();
   const ar=language==='ar';
   const translations:Record<string,string>={"Gestion des Inscriptions Loisirs":"إدارة التسجيل في الأنشطة الترفيهية","Chargement des inscriptions...":"جارٍ تحميل التسجيلات...","Filtrer par statut:":"التصفية حسب الحالة:","Tous":"الكل","Non renseigné":"غير محدد","En attente":"قيد الانتظار","Validé":"معتمد","Refusé":"مرفوض","Aucune inscription trouvée":"لم يتم العثور على تسجيلات","Proposé par:":"مقدّم من:","WhatsApp:":"واتساب:","Organisateur:":"المنظّم:","Ville:":"المدينة:","Date:":"التاريخ:","Prix:":"السعر:","Reçu le:":"تاريخ الاستلام:","Description:":"الوصف:","Événement Multi-jours":"فعالية متعددة الأيام","Lien de Billetterie:":"رابط التذاكر:","Lien Billetterie:":"رابط التذاكر:","Enregistrer":"حفظ","Contacter sur WhatsApp":"التواصل عبر واتساب","Valider":"اعتماد","Refuser":"رفض","Remettre en attente":"إعادة إلى قيد الانتظار","Non spécifiée":"غير محدد","Erreur lors de la mise à jour du statut":"تعذّر تحديث الحالة","Lien de billetterie mis à jour":"تم تحديث رابط التذاكر","Erreur lors de la mise à jour du lien de billetterie":"تعذّر تحديث رابط التذاكر"};
@@ -132,9 +134,10 @@ const AdminInscriptionsLoisirs: React.FC = () => {
     } finally { setSavingId(null); }
   };
 
+  const visibleInscriptions = inscriptions.filter(ins => archive.matches(ins.id));
   const filteredInscriptions = filterStatut === 'all'
-    ? inscriptions
-    : inscriptions.filter(ins => filterStatut === 'unset' ? !ins.statut : ins.statut === filterStatut);
+    ? visibleInscriptions
+    : visibleInscriptions.filter(ins => filterStatut === 'unset' ? !ins.statut : ins.statut === filterStatut);
 
   const getStatutBadge = (statut: string | null) => {
     const styles = {
@@ -182,6 +185,7 @@ const AdminInscriptionsLoisirs: React.FC = () => {
               </p>
             </div>
 
+            <div className="px-6"><ArchiveControls archive={archive} onSwitch={() => setFilterStatut('all')} /></div>
             <div className="p-6 border-b border-gray-200 bg-gray-50">
               <div className="flex items-center gap-3">
                 <Filter className="w-5 h-5 text-gray-600" />
@@ -326,6 +330,7 @@ const AdminInscriptionsLoisirs: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap gap-3">
+                      <ArchiveButton archive={archive} id={inscription.id} disabled={savingId !== null} />
                       {safeHttpUrl(inscription.lien_contact_whatsapp) && <a
                         href={safeHttpUrl(inscription.lien_contact_whatsapp) || undefined}
                         target="_blank"

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Check, X, Clock, Eye, RefreshCw, AlertTriangle, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 
 interface BusinessNeed {
   id: string;
@@ -69,6 +70,7 @@ const FILTER_TABS: { value: FilterStatus; label: string }[] = [
 ];
 
 export default function AdminBusinessNeeds() {
+  const archive = useAdminArchive('business_needs');
   const [needs, setNeeds] = useState<BusinessNeed[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterStatus>('all');
@@ -167,7 +169,8 @@ export default function AdminBusinessNeeds() {
     setRejectReason('');
   };
 
-  const filtered = filter === 'all' ? needs : needs.filter(n => n.status === filter);
+  const visibleNeeds = needs.filter(n => archive.matches(n.id));
+  const filtered = filter === 'all' ? visibleNeeds : visibleNeeds.filter(n => n.status === filter);
 
   const formatDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -192,6 +195,7 @@ export default function AdminBusinessNeeds() {
           </button>
         </div>
 
+        <ArchiveControls archive={archive} onSwitch={() => { setFilter('all'); setDetailItem(null); }} />
         {/* Filters */}
         <div className="flex flex-wrap gap-2 mb-5">
           {FILTER_TABS.map(tab => (
@@ -204,7 +208,7 @@ export default function AdminBusinessNeeds() {
                   : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
               }`}
             >
-              {tab.label} ({counts[tab.value] || 0})
+              {tab.label} ({tab.value === 'all' ? visibleNeeds.length : visibleNeeds.filter(n => n.status === tab.value).length})
             </button>
           ))}
         </div>
@@ -297,7 +301,8 @@ export default function AdminBusinessNeeds() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <ArchiveButton archive={archive} id={need.id} disabled={actionLoading !== null} />
                             <button
                               onClick={() => setDetailItem(need)}
                               className="p-1.5 rounded hover:bg-blue-50 text-blue-600 transition-colors"
