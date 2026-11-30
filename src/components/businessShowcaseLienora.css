@@ -992,18 +992,3 @@
 }
 .dt-review-summary-action .dt-review-summary-copy b { font-size: 10px; }
 .dt-review-summary-action .dt-review-summary-copy small { font-size: 9px; font-weight: 600; color: var(--dt-copy); }
-
-/* Professional mini-app: on Portfolio -> QR return, use an instant frame swap.
-   Chromium's default view-transition crossfade briefly exposes the bare green
-   document background between two valid views. Scope strictly to this return. */
-html.dt-client-qr-return::view-transition-old(root) {
-  animation: none;
-  opacity: 1;
-}
-html.dt-client-qr-return::view-transition-new(root) {
-  animation: none;
-  opacity: 1;
-}
-html.dt-client-qr-return::view-transition-group(root) {
-  animation-duration: 0s;
-}

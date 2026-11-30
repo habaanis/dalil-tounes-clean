@@ -9,6 +9,7 @@ import { HERO_IMAGE_URL } from '../constants/images';
 import { CvBusinessQrVisual } from '../components/CvBusinessProductVisuals';
 import { getMultilingualField } from '../lib/databaseI18n';
 import { getCvPaletteTheme } from '../lib/cvPalette';
+import { cachedShowcaseRecord, rememberShowcaseRecord } from '../lib/showcaseRecordCache';
 import ClientOpeningSplash, { ClientOpeningAuto, type ClientOpeningStyle } from '../components/ClientOpeningSplash';
 import {
   buildClientAppUrl,
@@ -44,6 +45,10 @@ interface BusinessQrRecord {
 // A background request still refreshes the record each time the QR is opened.
 const qrReturnCache = new Map<string, { record: BusinessQrRecord; expires: number }>();
 const getCachedQr = (identifier: string): BusinessQrRecord | null => {
+  if (isDedicatedClientHostname(window.location.hostname)) {
+    const showcase = cachedShowcaseRecord(identifier) as BusinessQrRecord | null;
+    if (showcase) return showcase;
+  }
   const entry = qrReturnCache.get(identifier.toLowerCase());
   if (!entry || entry.expires < Date.now()) return null;
   return entry.record;
@@ -183,6 +188,7 @@ function getCoverUrl(value?: string | null): string {
 export default function BusinessQr() {
   const { id, slug } = useParams<{ id?: string; slug?: string }>();
   const identifier = id || slug || '';
+  const isClientApp = isDedicatedClientHostname(window.location.hostname);
   const navigate = useNavigate();
   const { language } = useLanguage();
   const text = COPY[language as keyof typeof COPY] || COPY.fr;
@@ -229,7 +235,7 @@ export default function BusinessQr() {
       }
       const selectBusiness = () => supabase
         .from('entreprise')
-        .select('id, nom, slug, slug_court, ville, categorie, name_ar, name_en, name_it, name_ru, categorie_ar, image_url, logo_url, statut_abonnement, cv_business_status, modele_cv, palette_cv, palette_cv_user_selected, statut_carte, opening_style');
+        .select(isClientApp ? '*' : 'id, nom, slug, slug_court, ville, categorie, name_ar, name_en, name_it, name_ru, categorie_ar, image_url, logo_url, statut_abonnement, cv_business_status, modele_cv, palette_cv, palette_cv_user_selected, statut_carte, opening_style');
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(identifier);
       let data: BusinessQrRecord | null = null;
 
@@ -253,7 +259,7 @@ export default function BusinessQr() {
     };
     void load();
     return () => { cancelled = true; };
-  }, [identifier, reloadKey]);
+  }, [identifier, isClientApp, reloadKey]);
 
   useEffect(() => {
     let active = true;
@@ -333,7 +339,7 @@ export default function BusinessQr() {
     rememberedReturnModel==='portfolio'||rememberedReturnModel==='business' ? rememberedReturnModel :
     cvModel;
   // Preserve the selected published model when entering the professional account.
-  const accountHref = (isDedicatedClientHostname(window.location.hostname)
+  const accountHref = (isClientApp
     ? '/' + encodeURIComponent(clientIdentifier) + '/compte'
     : buildClientAppUrl(business || identifier, language).split('?')[0] + '/compte')
     + '?cv=' + accountReturnModel;
@@ -533,6 +539,11 @@ export default function BusinessQr() {
         poweredText={text.powered}
         openHref={browserCvUrl}
         accountHref={ownerAccountVisible ? accountHref : undefined}
+        internalNavigation={isClientApp}
+        onOpen={isClientApp ? () => {
+          // Both CV routes can render immediately from the full record shown by the QR.
+          rememberShowcaseRecord({ ...business });
+        } : undefined}
         model={cvModel}
         onShare={shareBusiness}
         onDownload={downloadPng}

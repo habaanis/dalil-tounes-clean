@@ -13,7 +13,6 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { flushSync } from 'react-dom';
 import {
   ArrowLeft,
   Briefcase,
@@ -1393,36 +1392,17 @@ export default function BusinessShowcaseLienoraDetail({
     }, 50);
   };
 
+  const clientQrUrl = buildClientAppUrl(business, language);
+  const rememberClientQrRecord = () => {
+    if (isDedicatedClientHostname(window.location.hostname)) {
+      rememberShowcaseRecord(business);
+    }
+  };
   const handleBack = () => {
     if (isDedicatedClientRoute) {
-      const clientAppUrl = new URL(buildClientAppUrl(business, language));
-      const destination = `${clientAppUrl.pathname}${clientAppUrl.search}`;
-      // On Android Chromium, preserve the last painted Portfolio frame until
-      // the QR route has committed. This avoids revealing the green app shell
-      // during the route switch (the QR itself remains Vert Prestige).
-      const transitionDocument = document as Document & {
-        startViewTransition?: (update: () => void) => { finished: Promise<unknown> };
-      };
-      if (typeof transitionDocument.startViewTransition === 'function') {
-        // The default browser crossfade makes the underlying Vert Prestige
-        // page visible for a split second. Hold the old screenshot until the
-        // new QR frame is ready, then swap instantly instead of blending.
-        document.documentElement.classList.add('dt-client-qr-return');
-        try {
-          const transition = transitionDocument.startViewTransition(() => {
-            flushSync(() => navigate(destination));
-          });
-          void transition.finished.then(
-            () => document.documentElement.classList.remove('dt-client-qr-return'),
-            () => document.documentElement.classList.remove('dt-client-qr-return'),
-          );
-        } catch {
-          document.documentElement.classList.remove('dt-client-qr-return');
-          navigate(destination);
-        }
-      } else {
-        navigate(destination);
-      }
+      rememberClientQrRecord();
+      const { pathname, search } = new URL(clientQrUrl);
+      navigate({ pathname, search });
       return;
     }
     if (window.history.length > 1) navigate(-1);
@@ -1545,10 +1525,10 @@ export default function BusinessShowcaseLienoraDetail({
       </div>
       <div className="dt-qr-actions">
         {capabilities.variant === 'premium' && (
-          <a className="dt-qr-action" href={buildClientAppUrl(business, language)}>
+          <Link className="dt-qr-action" to={clientQrUrl} onClick={rememberClientQrRecord}>
             <QrCode aria-hidden="true" />
             {language === 'ar' ? 'تثبيت أو عرض CV Business' : language === 'en' ? 'Install / present my Business CV' : language === 'it' ? 'Installa / mostra il mio CV Business' : language === 'ru' ? 'Установить / показать Business CV' : 'Installer / présenter mon CV Business'}
-          </a>
+          </Link>
         )}
         <button type="button" className="dt-qr-action" onClick={() => void share()}>
           <Share2 aria-hidden="true" />{text.share}

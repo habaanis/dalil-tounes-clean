@@ -1,6 +1,7 @@
 import { ChevronDown, CreditCard, Truck, Store, Monitor, FileText, Package, Download, ExternalLink, Home, Share2, UserRound } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { BusinessCardPreviewLanguage } from './BusinessCardPreviewBase';
 import { getCvPaletteTheme, type CvPaletteId } from '../lib/cvPalette';
 import { isDedicatedClientHostname } from '../lib/clientAppUrl';
@@ -139,6 +140,8 @@ export type CvBusinessQrVisualProps = {
   productLabel?: string;
   openHref?: string;
   accountHref?: string;
+  internalNavigation?: boolean;
+  onOpen?: () => void;
   model?: 'business' | 'portfolio';
   onModelChange?: (model: 'business' | 'portfolio') => void;
   onShare?: () => void;
@@ -153,7 +156,7 @@ export type CvBusinessQrVisualProps = {
 export function CvBusinessQrVisual({
   language = 'fr', name, category, coverImage = AUX_SAVEURS_COVER, logo = AUX_SAVEURS_LOGO,
   qrValue = DEMO_URL, shareLabel, downloadLabel, addLabel, openLabel, scanText, poweredText,
-  openHref, accountHref, model, onModelChange, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
+  openHref, accountHref, internalNavigation = false, onOpen, model, onModelChange, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
 }: CvBusinessQrVisualProps) {
   const t = copy[language] ?? copy.fr;
   const [embeddedLogo, setEmbeddedLogo] = useState<{source:string; data:string}|null>(null);
@@ -222,11 +225,11 @@ export function CvBusinessQrVisual({
         {showClientLanguageSelector && <LanguageSelector clientApp />}
       </div>}
       {openHref && (
-        <a href={openHref}
+        <Link to={openHref} reloadDocument={!internalNavigation} onClick={onOpen}
           className="mx-auto mt-2.5 flex min-h-10 w-full max-w-[225px] items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[12px] font-semibold no-underline"
           style={{ borderColor: theme.border, backgroundColor: theme.border, color: theme.surface }}>
           <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" />{openLabel || t.open}
-        </a>
+        </Link>
       )}
       <div className="mx-auto mt-[9px] w-[200px] rounded-[14px] p-[6px] shadow-[0_7px_18px_rgba(0,0,0,0.14)]" style={{ backgroundColor: theme.qrBackground }}>
         <div className="relative mx-auto h-[188px] w-[188px]">
@@ -246,9 +249,9 @@ export function CvBusinessQrVisual({
 
       {showUsage && <QrBusinessUsage language={language} />}
       {accountHref && <div className="mx-auto mt-3 max-w-[285px] border-t pt-3" style={{borderColor: theme.border}}>
-        <a href={accountHref} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-2 py-2 text-center text-[12px] font-semibold" style={{borderColor:theme.border,color:theme.text,backgroundColor:theme.surfaceAlt}}>
+        <Link to={accountHref} reloadDocument={!internalNavigation} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-2 py-2 text-center text-[12px] font-semibold" style={{borderColor:theme.border,color:theme.text,backgroundColor:theme.surfaceAlt}}>
           <UserRound size={17} aria-hidden="true" />{({fr:'Accéder à mon compte professionnel',ar:'الدخول إلى حسابي المهني',en:'Access my professional account',it:'Accedi al mio account professionale',ru:'Войти в профессиональный аккаунт'})[language]}
-        </a>
+        </Link>
       </div>}
 
       <p className="mb-0 mt-[12px] text-center text-[10px] font-normal" style={{ color: theme.muted }}>
