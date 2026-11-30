@@ -40,6 +40,18 @@ interface BusinessQrRecord {
   opening_style?: 'photo' | 'framed' | null;
 }
 
+// Keep the public QR data across QR -> CV -> QR transitions in this browser tab.
+// A background request still refreshes the record each time the QR is opened.
+const qrReturnCache = new Map<string, { record: BusinessQrRecord; expires: number }>();
+const getCachedQr = (identifier: string): BusinessQrRecord | null => {
+  const entry = qrReturnCache.get(identifier.toLowerCase());
+  if (!entry || entry.expires < Date.now()) return null;
+  return entry.record;
+};
+const rememberQr = (identifier: string, record: BusinessQrRecord) => {
+  qrReturnCache.set(identifier.toLowerCase(), { record, expires: Date.now() + 30 * 60 * 1000 });
+};
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
@@ -174,8 +186,8 @@ export default function BusinessQr() {
   const navigate = useNavigate();
   const { language } = useLanguage();
   const text = COPY[language as keyof typeof COPY] || COPY.fr;
-  const [business, setBusiness] = useState<BusinessQrRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [business, setBusiness] = useState<BusinessQrRecord | null>(() => getCachedQr(identifier));
+  const [loading, setLoading] = useState(() => !getCachedQr(identifier));
   const [reloadKey, setReloadKey] = useState(0);
   const [loadingFailed, setLoadingFailed] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
@@ -208,6 +220,9 @@ export default function BusinessQr() {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
+      const cached = getCachedQr(identifier);
+      setBusiness(cached);
+      setLoading(!cached);
       if (!identifier) {
         setLoading(false);
         return;
@@ -230,6 +245,7 @@ export default function BusinessQr() {
         }
       }
       if (!cancelled) {
+        if (data) rememberQr(identifier, data);
         setBusiness(data);
         setLoadingFailed(!data);
         setLoading(false);
@@ -444,7 +460,7 @@ export default function BusinessQr() {
   };
 
   if (loading) {
-    return <div className="fixed inset-0 z-[10000] grid place-items-center" style={{ backgroundColor: paletteTheme.page, color: paletteTheme.text }}></div>;
+    return <div className="fixed inset-0 z-[10000] flex items-start justify-center px-4 pt-12" style={{ backgroundColor: paletteTheme.page, color: paletteTheme.text }}><div className="w-full max-w-[354px] rounded-3xl border p-6 text-center" style={{ borderColor: paletteTheme.border, backgroundColor: paletteTheme.surface, color: paletteTheme.text }}>{text.loading}</div></div>;
   }
 
   if (!business || !qrAccess) {
