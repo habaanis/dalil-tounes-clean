@@ -1401,12 +1401,25 @@ export default function BusinessShowcaseLienoraDetail({
       // the QR route has committed. This avoids revealing the green app shell
       // during the route switch (the QR itself remains Vert Prestige).
       const transitionDocument = document as Document & {
-        startViewTransition?: (update: () => void) => unknown;
+        startViewTransition?: (update: () => void) => { finished: Promise<unknown> };
       };
       if (typeof transitionDocument.startViewTransition === 'function') {
-        transitionDocument.startViewTransition(() => {
-          flushSync(() => navigate(destination));
-        });
+        // The default browser crossfade makes the underlying Vert Prestige
+        // page visible for a split second. Hold the old screenshot until the
+        // new QR frame is ready, then swap instantly instead of blending.
+        document.documentElement.classList.add('dt-client-qr-return');
+        try {
+          const transition = transitionDocument.startViewTransition(() => {
+            flushSync(() => navigate(destination));
+          });
+          void transition.finished.then(
+            () => document.documentElement.classList.remove('dt-client-qr-return'),
+            () => document.documentElement.classList.remove('dt-client-qr-return'),
+          );
+        } catch {
+          document.documentElement.classList.remove('dt-client-qr-return');
+          navigate(destination);
+        }
       } else {
         navigate(destination);
       }
