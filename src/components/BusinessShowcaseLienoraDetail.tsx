@@ -878,8 +878,12 @@ export default function BusinessShowcaseLienoraDetail({
     || window.matchMedia('(display-mode: standalone)').matches
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-  const [business, setBusiness] = useState<BusinessRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [business, setBusiness] = useState<BusinessRecord | null>(
+    () => cachedShowcaseRecord(routeParams.id || routeParams.slug) as BusinessRecord | null,
+  );
+  const [loading, setLoading] = useState(
+    () => !cachedShowcaseRecord(routeParams.id || routeParams.slug),
+  );
   const [failed, setFailed] = useState(false);
   const [presentationOpen, setPresentationOpen] = useState(false);
   const [expandedIntro, setExpandedIntro] = useState(false);
@@ -923,11 +927,17 @@ export default function BusinessShowcaseLienoraDetail({
     };
 
     const loadBusiness = async () => {
-      setLoading(true);
+      const previous = cachedShowcaseRecord(urlId || urlSlug) as BusinessRecord | null;
+      if (previous) {
+        setBusiness(previous);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setFailed(false);
 
       try {
-        let record: BusinessRecord | null = cachedShowcaseRecord(urlId || urlSlug) as BusinessRecord | null;
+        let record: BusinessRecord | null = previous;
         const fullUuid = urlId || urlSlug?.match(
           /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
         )?.[0];
