@@ -377,10 +377,21 @@ export default function BusinessQr() {
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!meta) return;
+    if (isClientApp) {
+      if (!business?.id || !qrAccess) return;
+      document.documentElement.style.setProperty('--client-app-bg', paletteTheme.page);
+      meta.content = paletteTheme.page;
+      if (!previewPalette) {
+        try {
+          localStorage.setItem('dalil-client-palette:' + clientIdentifier.toLowerCase(), paletteTheme.id);
+        } catch { /* Storage can be unavailable in private browsers. */ }
+      }
+      return;
+    }
     const previous = meta.content;
     meta.content = paletteTheme.page;
     return () => { meta.content = previous; };
-  }, [paletteTheme.page]);
+  }, [business?.id, clientIdentifier, isClientApp, paletteTheme.id, paletteTheme.page, previewPalette, qrAccess]);
 
   const downloadPng = () => {
     const svg = document.getElementById('dt-business-qr');
@@ -466,6 +477,15 @@ export default function BusinessQr() {
   };
 
   if (loading) {
+    if (isClientApp) {
+      return (
+        <div className="fixed inset-0 z-[10000] flex items-start justify-center px-4 pt-12" style={{ backgroundColor: 'var(--client-app-bg, #FAF9F6)' }}>
+          <div className="w-full max-w-[354px] rounded-3xl border border-[#D6AA43]/60 bg-[#FFF9EC] p-6 text-center text-[#17392F]" role="status">
+            {text.loading}
+          </div>
+        </div>
+      );
+    }
     return <div className="fixed inset-0 z-[10000] flex items-start justify-center px-4 pt-12" style={{ backgroundColor: paletteTheme.page, color: paletteTheme.text }}><div className="w-full max-w-[354px] rounded-3xl border p-6 text-center" style={{ borderColor: paletteTheme.border, backgroundColor: paletteTheme.surface, color: paletteTheme.text }}>{text.loading}</div></div>;
   }
 
