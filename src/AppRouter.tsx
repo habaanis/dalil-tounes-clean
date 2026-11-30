@@ -168,12 +168,12 @@ const PageLoader = () => (
   <div className="min-h-[130px] bg-[#FAF9F6]" aria-hidden="true" />
 );
 
+// A full-viewport green fallback used to flash on every lazy QR / CV transition.
+// Keep a small, readable loading affordance on first load instead of blanking the app.
 const ClientPageLoader = () => (
-  <div
-    className="fixed inset-0 z-[10000]"
-    aria-hidden="true"
-    style={{ backgroundColor: 'var(--client-app-bg, #032D21)' }}
-  />
+  <div className="mx-auto mt-10 w-[min(90%,354px)] rounded-2xl border border-[#D6AA43]/60 bg-[#FFF9EC] px-4 py-3 text-center text-sm text-[#17392F]" role="status" aria-live="polite">
+    Chargement de votre mini-appli…
+  </div>
 );
 
 class RouteLoadBoundary extends Component<{ children: React.ReactNode; routeKey: string }, { failed: boolean }> {
@@ -211,6 +211,17 @@ function AppRouter() {
   const location = useLocation();
   const isClientAppRoute = isDedicatedClientHostname(window.location.hostname)
     && window.location.pathname !== '/';
+
+  // Load both client routes as soon as the mini-app is open, so the first
+  // QR ↔ CV navigation doesn't suspend and reveal the old green route fallback.
+  useEffect(() => {
+    if (!isClientAppRoute) return;
+    void Promise.all([
+      import('./pages/BusinessQr'),
+      import('./components/BusinessShowcaseDetail'),
+      import('./components/BusinessShowcaseLienoraDetail'),
+    ]).catch(() => { /* Online fallback remains usable if preloading fails. */ });
+  }, [isClientAppRoute]);
 
   return (
     <Layout>

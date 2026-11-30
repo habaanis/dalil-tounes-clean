@@ -89,8 +89,10 @@ export default function BusinessShowcaseDetail() {
   const { language } = useLanguage();
   const text = getPublicComponentTranslations(language);
 
-  const [business, setBusiness] = useState<BusinessRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [business, setBusiness] = useState<BusinessRecord | null>(
+    () => cachedShowcaseRecord(urlId || urlSlug) as BusinessRecord | null,
+  );
+  const [loading, setLoading] = useState(() => !cachedShowcaseRecord(urlId || urlSlug));
   const [failed, setFailed] = useState(false);
 
   const tier = useMemo(
@@ -110,11 +112,17 @@ export default function BusinessShowcaseDetail() {
     };
 
     const loadBusiness = async () => {
-      setLoading(true);
+      const cached = cachedShowcaseRecord(urlId || urlSlug) as BusinessRecord | null;
+      if (cached) {
+        setBusiness(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setFailed(false);
 
       try {
-        let record: BusinessRecord | null = cachedShowcaseRecord(urlId || urlSlug) as BusinessRecord | null;
+        let record: BusinessRecord | null = cached;
         const isClientAppPath = location.pathname.startsWith('/qr-business/')
           || isDedicatedClientHostname(window.location.hostname);
         const fullUuid = urlId || urlSlug?.match(
