@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { flushSync } from 'react-dom';
 import {
   ArrowLeft,
   Briefcase,
@@ -1395,7 +1396,20 @@ export default function BusinessShowcaseLienoraDetail({
   const handleBack = () => {
     if (isDedicatedClientRoute) {
       const clientAppUrl = new URL(buildClientAppUrl(business, language));
-      navigate(`${clientAppUrl.pathname}${clientAppUrl.search}`);
+      const destination = `${clientAppUrl.pathname}${clientAppUrl.search}`;
+      // On Android Chromium, preserve the last painted Portfolio frame until
+      // the QR route has committed. This avoids revealing the green app shell
+      // during the route switch (the QR itself remains Vert Prestige).
+      const transitionDocument = document as Document & {
+        startViewTransition?: (update: () => void) => unknown;
+      };
+      if (typeof transitionDocument.startViewTransition === 'function') {
+        transitionDocument.startViewTransition(() => {
+          flushSync(() => navigate(destination));
+        });
+      } else {
+        navigate(destination);
+      }
       return;
     }
     if (window.history.length > 1) navigate(-1);
