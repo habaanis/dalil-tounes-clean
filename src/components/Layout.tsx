@@ -8,6 +8,7 @@ import { useVerifiedAdmin } from '../lib/useVerifiedAdmin';
 import { useTranslation } from '../lib/i18n';
 import { useTranslationExtended } from '../lib/useTranslationExtended';
 import AdminNotifications from './AdminNotifications';
+import PlatformShareDialog, { platformShareLabel } from './PlatformShareDialog';
 
 import { Menu, X, ChevronDown, ChevronRight, Download, Share } from 'lucide-react';
 import LanguageSelector from './LanguageSelector';
@@ -124,7 +125,7 @@ export const Layout = ({ children }: LayoutProps) => {
     setShowInstallGuide(platform === 'android' ? 'android' : 'desktop');
   };
 
-  const showAdminLink = isAdmin;
+  const [shareOpen, setShareOpen] = useState(false);
 
   const tx = t as any;
   const te = useTranslationExtended(language);
@@ -356,6 +357,7 @@ export const Layout = ({ children }: LayoutProps) => {
                             {child.label}
                           </Link>
                         ))}
+                        {isAdmin && navItem.path === '/admin' && <AdminNotifications variant="mobile" onNavigate={() => { setOpenMenu(null); }} />}
                       </div>
                     </div>
                   )}
@@ -365,9 +367,7 @@ export const Layout = ({ children }: LayoutProps) => {
               <LanguageSelector />
               <Suspense fallback={null}><SocialBar /></Suspense>
 
-              {showAdminLink && (
-                <AdminNotifications variant="desktop" />
-              )}
+              <button type="button" onClick={() => setShareOpen(true)} className="text-sm text-gray-600 hover:text-gray-900">{platformShareLabel(language)}</button>
             </div>
 
             <div className="ml-auto mr-2 hidden sm:block 2xl:hidden">
@@ -444,40 +444,13 @@ export const Layout = ({ children }: LayoutProps) => {
                             {child.label}
                           </Link>
                         ))}
+                        {isAdmin && navItem.path === '/admin' && <AdminNotifications variant="mobile" onNavigate={() => { setShowMobileMenu(false); setMobileExpandedMenu(null); }} />}
                       </div>
                     )}
                   </div>
                 ))}
 
-                {showAdminLink && (
-                  <div>
-                    <button
-                      onClick={() => {
-                        setMobileExpandedMenu(mobileExpandedMenu === 'Admin' ? null : 'Admin');
-                      }}
-                      className="w-full text-left px-4 py-2 rounded-lg transition-all flex items-center justify-between text-gray-700 hover:bg-orange-50"
-                    >
-                      <span>{tx.navExtra?.admin || 'Admin'}</span>
-                      <ChevronRight
-                        className={`w-4 h-4 transition-transform ${
-                          mobileExpandedMenu === 'Admin' ? 'rotate-90' : ''
-                        }`}
-                      />
-                    </button>
-
-                    {mobileExpandedMenu === 'Admin' && (
-                      <div className="ml-4 mt-1">
-                        <AdminNotifications
-                          variant="mobile"
-                          onNavigate={() => {
-                            setShowMobileMenu(false);
-                            setMobileExpandedMenu(null);
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                <button type="button" onClick={() => { setShowMobileMenu(false); setShareOpen(true); }} className="w-full text-start px-4 py-2 rounded-lg text-gray-700 hover:bg-orange-50">{platformShareLabel(language)}</button>
 
                 <div className="2xl:hidden border-t border-gray-200 mt-2 px-4 pt-3">
                   <Suspense fallback={null}><SocialBar mobile /></Suspense>
@@ -490,6 +463,7 @@ export const Layout = ({ children }: LayoutProps) => {
           )}
         </div>
       </nav>
+      {shareOpen && <PlatformShareDialog onClose={() => setShareOpen(false)} />}
 
       <Suspense fallback={null}>
         <PageHeader />
