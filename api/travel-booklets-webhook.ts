@@ -1,2 +1,2 @@
-import { handleTravelBookletWebhook } from '../server/travelBooklets';
+import { handleTravelBookletWebhook } from '../server/travelBooklets.js';
 export default handleTravelBookletWebhook;
