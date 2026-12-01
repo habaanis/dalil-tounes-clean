@@ -173,6 +173,19 @@ const sousCategories = parseSousCategories();
 const secteurs = parseEntries(extractArrayBlock('SEO_SECTEURS', 'const SECTEUR_LABEL_TO_SLUG'), true);
 const gouvernorats = parseEntries(extractArrayBlock('SEO_GOUVERNORATS', 'export const SEO_'), true);
 
+// Carnets : pages publiques de présentation uniquement. Indexation bloquée jusqu'à validation.
+writePage('/carnets-de-voyage', {
+  title: 'Carnets de voyage en Tunisie | Dalil Tounes',
+  description: 'Découvrez la Tunisie autrement avec les carnets interactifs Dalil Tounes : patrimoine, itinéraires et bonnes adresses.',
+  canonical: `${ORIGIN}/carnets-de-voyage`,
+  robots: 'noindex, nofollow',
+});
+writePage('/carnets-de-voyage/route-des-ksour', {
+  title: 'La route des ksour en 2 jours | Carnet de voyage Dalil Tounes',
+  description: 'Un guide interactif pour découvrir Ksar Hadada et Tataouine : patrimoine, hébergements, transports, budget et conseils.',
+  canonical: `${ORIGIN}/carnets-de-voyage/route-des-ksour`,
+  robots: 'noindex, nofollow',
+});
 writePage('/subscription', {
   title: 'Espace professionnel | CV Business et CV Portfolio | Dalil Tounes',
   description: 'Inscrivez gratuitement votre activité avec la Présence Essentielle. Découvrez notre concept, les modèles CV Business et CV Portfolio et les tarifs existants.',
