@@ -1,16 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/sitemap.xml",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
-      "destination": "/sitemap-client.xml"
-    },
-    {
-      "source": "/robots.txt",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
-      "destination": "/robots-client.txt"
-    },
-    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -269,6 +259,16 @@
   ],
   "headers": [
     {
+      "source": "/:clientSlug([a-z0-9-]+)",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+    },
+    {
+      "source": "/qr-business/:id",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+    },
+    {
       "source": "/",
       "headers": [
         {
@@ -380,6 +380,18 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/sitemap.xml",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "destination": "/sitemap-client.xml",
+      "permanent": true
+    },
+    {
+      "source": "/robots.txt",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "destination": "/robots-client.txt",
+      "permanent": true
+    },
     {
       "source": "/",
       "has": [

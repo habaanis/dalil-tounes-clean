@@ -183,7 +183,7 @@ fs.writeFileSync(path.join(distDir, 'robots-client.txt'), [
   'Allow: /',
   'Disallow: /*/compte',
   'Disallow: /*/connexion',
-  'Sitemap: https://app.dalil-tounes.com/sitemap.xml',
+  `Sitemap: ${clientAppOrigin}/sitemap-client.xml`,
   '',
 ].join('\n'));
 console.log(`Sitemap mini-applis : ${clientCvEntries.size} CV professionnels publiés.`);
