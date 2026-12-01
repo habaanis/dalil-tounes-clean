@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { supabase, supabaseUrl } from '../lib/supabaseClient';
+import { useVerifiedAdmin } from '../lib/useVerifiedAdmin';
 import { useLanguage } from '../context/LanguageContext';
 import { SEOHead } from './SEOHead';
 import { BookOpen, Download, FileText, Lock, CreditCard, Landmark } from 'lucide-react';
@@ -242,7 +244,7 @@ const panel = 'rounded-xl border border-[#D9C9A4] bg-[#FFFCF7] p-3 sm:p-4 shadow
 const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#B68C3B] bg-[#D6B86D] px-3 py-2 text-sm font-semibold text-[#292725] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#967132]';
 const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#D9C9A4] bg-white px-3 py-2 text-sm font-medium text-[#785920] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#967132]';
 type SimState = 'empty' | 'waiting' | 'paid';
-export default function TravelBookletAccount({ checkout = false }: { checkout?: boolean }) {
+function DemoTravelBookletAccount({ checkout = false }: { checkout?: boolean }) {
   const { language } = useLanguage();
   const t = bookletLabels(language);
   const { user, loading } = useAuth();
@@ -306,4 +308,298 @@ export default function TravelBookletAccount({ checkout = false }: { checkout?: 
       <Link to={DETAIL} className={secondary+' w-full'}>{t.read}</Link>
     </div>
   </div>;
+}
+
+
+const LIVE = {
+  "fr": [
+    "Vérification de la disponibilité…",
+    "Action impossible. Vérifiez la connexion et réessayez.",
+    "Ventes non ouvertes. Consultez la présentation gratuite.",
+    "Carnet acheté",
+    "Commande annulée",
+    "Remboursé",
+    "Paiement contesté",
+    "Mises à jour incluses jusqu’au",
+    "Votre édition achetée reste acquise.",
+    "Actualiser",
+    "Recevoir un lien de connexion par e-mail",
+    "Votre e-mail",
+    "Vérifiez votre boîte e-mail et les indésirables.",
+    "Utilisez votre compte Dalil Tounes, sans profil professionnel.",
+    "Référence du virement",
+    "Bénéficiaire",
+    "Banque",
+    "RIB",
+    "Ne répétez pas le virement. Attendez la confirmation.",
+    "Continuer",
+    "Fermer la lecture",
+    "Administration des virements",
+    "Afficher les virements en attente",
+    "Aucun virement en attente.",
+    "Référence bancaire réelle du crédit reçu",
+    "Je confirme avoir reçu 9,90 DT pour cette commande.",
+    "Valider le virement",
+    "Téléchargement préparé. Retrouvez le fichier dans vos téléchargements.",
+    "Les préférences du lecteur intégré peuvent ne pas être enregistrées.",
+    "Environnement de validation. Aucun paiement réel.",
+    "Ce moyen de paiement est indisponible.",
+    "Le retour de Stripe ne confirme pas à lui seul un achat. Actualisez vos achats."
+  ],
+  "ar": [
+    "جار التحقق من التوفر…",
+    "تعذر إتمام العملية. تحقق من الاتصال وأعد المحاولة.",
+    "البيع غير مفتوح بعد. اطلع على التقديم المجاني.",
+    "دفتر مشترى",
+    "طلب ملغى",
+    "تم رد المبلغ",
+    "دفع محل نزاع",
+    "التحديثات مشمولة إلى",
+    "تحتفظ بالنسخة المشتراة.",
+    "تحديث",
+    "إرسال رابط الدخول بالبريد",
+    "بريدك الإلكتروني",
+    "تحقق من بريدك والرسائل غير المرغوب فيها.",
+    "استعمل حساب دليل تونس دون ملف مهني.",
+    "مرجع التحويل",
+    "المستفيد",
+    "البنك",
+    "رقم الحساب",
+    "لا تكرر التحويل. انتظر التأكيد.",
+    "متابعة",
+    "إغلاق القراءة",
+    "إدارة التحويلات",
+    "عرض التحويلات المنتظرة",
+    "لا تحويلات منتظرة.",
+    "المرجع البنكي الفعلي للتحويل المستلم",
+    "أؤكد استلام 9,90 د.ت لهذا الطلب.",
+    "تأكيد التحويل",
+    "تم إعداد التحميل. ابحث عن الملف في التنزيلات.",
+    "قد لا تحفظ القراءة المدمجة إعداداتك.",
+    "بيئة تجريبية. لا دفع حقيقي.",
+    "طريقة الدفع غير متاحة.",
+    "العودة من Stripe لا تؤكد الشراء وحدها. حدّث مشترياتك."
+  ],
+  "en": [
+    "Checking availability…",
+    "Unable to complete the action. Check your connection and try again.",
+    "Sales are not open. View the free presentation.",
+    "Purchased notebook",
+    "Order cancelled",
+    "Refunded",
+    "Payment disputed",
+    "Updates included until",
+    "You keep the purchased edition.",
+    "Refresh",
+    "Receive a sign-in link by email",
+    "Your email",
+    "Check your inbox and spam folder.",
+    "Use your Dalil Tounes account, no business profile required.",
+    "Transfer reference",
+    "Beneficiary",
+    "Bank",
+    "Bank account",
+    "Do not repeat the transfer. Wait for confirmation.",
+    "Continue",
+    "Close reader",
+    "Bank transfer administration",
+    "Show pending transfers",
+    "No pending transfers.",
+    "Actual bank reference for the received credit",
+    "I confirm receiving 9.90 TND for this order.",
+    "Confirm transfer",
+    "Download prepared. Find the file in Downloads.",
+    "The embedded reader may not save your preferences.",
+    "Validation environment. No live payments.",
+    "This payment method is unavailable.",
+    "Returning from Stripe alone does not confirm purchase. Refresh purchases."
+  ],
+  "it": [
+    "Verifica della disponibilità…",
+    "Operazione non riuscita. Controlla la connessione e riprova.",
+    "Vendite non aperte. Consulta la presentazione gratuita.",
+    "Diario acquistato",
+    "Ordine annullato",
+    "Rimborsato",
+    "Pagamento contestato",
+    "Aggiornamenti inclusi fino al",
+    "Conservi l’edizione acquistata.",
+    "Aggiorna",
+    "Ricevi il link di accesso per e-mail",
+    "La tua e-mail",
+    "Controlla la posta e lo spam.",
+    "Usa l’account Dalil Tounes senza profilo aziendale.",
+    "Riferimento bonifico",
+    "Beneficiario",
+    "Banca",
+    "Coordinate bancarie",
+    "Non ripetere il bonifico. Attendi la conferma.",
+    "Continua",
+    "Chiudi lettura",
+    "Gestione bonifici",
+    "Mostra bonifici in attesa",
+    "Nessun bonifico in attesa.",
+    "Riferimento bancario reale del credito ricevuto",
+    "Confermo di aver ricevuto 9,90 TND per questo ordine.",
+    "Conferma bonifico",
+    "Download preparato. Cerca il file nei download.",
+    "La lettura integrata potrebbe non salvare le preferenze.",
+    "Ambiente di prova. Nessun pagamento reale.",
+    "Metodo di pagamento non disponibile.",
+    "Il ritorno da Stripe non conferma da solo l’acquisto. Aggiorna."
+  ],
+  "ru": [
+    "Проверка доступности…",
+    "Действие не выполнено. Проверьте соединение и повторите.",
+    "Продажи не открыты. Доступно бесплатное описание.",
+    "Путеводитель куплен",
+    "Заказ отменён",
+    "Возврат средств",
+    "Платёж оспорен",
+    "Обновления включены до",
+    "Купленное издание сохраняется.",
+    "Обновить",
+    "Получить ссылку для входа по почте",
+    "Электронная почта",
+    "Проверьте почту и спам.",
+    "Используйте аккаунт Dalil Tounes без профиля компании.",
+    "Назначение перевода",
+    "Получатель",
+    "Банк",
+    "Реквизиты",
+    "Не повторяйте перевод. Дождитесь подтверждения.",
+    "Продолжить",
+    "Закрыть чтение",
+    "Управление переводами",
+    "Показать ожидаемые переводы",
+    "Нет ожидаемых переводов.",
+    "Фактический банковский номер поступившего перевода",
+    "Подтверждаю получение 9,90 TND по этому заказу.",
+    "Подтвердить перевод",
+    "Загрузка подготовлена. Найдите файл в загрузках.",
+    "Встроенное чтение может не сохранять настройки.",
+    "Тестовая среда. Реальные платежи запрещены.",
+    "Способ оплаты недоступен.",
+    "Возврат из Stripe сам по себе не подтверждает покупку. Обновите список."
+  ]
+} as const;
+function liveWords(language:string){
+ return LIVE[Object.prototype.hasOwnProperty.call(LIVE,language)?language as Lang:'fr'];
+}
+type Readiness={backend:boolean,stripe:boolean,transfer:boolean,testMode?:boolean,authOrigin?:string};
+type Order={id:string,method:'stripe'|'transfer',slug:string,currency:string,amount:number,status:'pending'|'paid'|'cancelled'|'refunded'|'disputed',created_at:string,paid_at:string|null,updates_until:string|null};
+type Bank={beneficiary:string,bank:string,rib:string};
+const API='/api/travel-booklets';
+const OFF:Readiness={backend:false,stripe:false,transfer:false};
+async function callApi(name:string,token:string,body?:unknown,signal?:AbortSignal,extra=''){
+ const r=await fetch(API+'?action='+encodeURIComponent(name)+extra,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal});
+ if(!r.ok)throw new Error('request_failed');
+ return r;
+}
+export default function TravelBookletAccount({checkout=false}:{checkout?:boolean}){
+ const {language}=useLanguage();const t=bookletLabels(language),w=liveWords(language);
+ const {user,session,loading}=useAuth();
+ const [ready,setReady]=useState<Readiness|null>(null);
+ useEffect(()=>{const c=new AbortController();let alive=true;
+  fetch(API+'?action=config',{cache:'no-store',signal:c.signal}).then(async r=>{if(!r.ok)throw new Error('not_ready');const x=await r.json();return x&&typeof x.backend==='boolean'&&typeof x.stripe==='boolean'&&typeof x.transfer==='boolean'?x:OFF;}).then(x=>{if(alive)setReady(x)}).catch(()=>{if(alive)setReady(OFF)});
+  return()=>{alive=false;c.abort()};
+ },[]);
+ if(ready===null)return <div className="mx-auto max-w-xl p-4 text-sm" role="status">{w[0]}</div>;
+ const host=window.location.hostname;
+ const demoHost=(host==='localhost'||host.endsWith('.vercel.app'))&&!['dalil-tounes-pwa.vercel.app','dalil-tounes-clean.vercel.app','dalil-tounes-pwa-haba-anis-projects.vercel.app','dalil-tounes-clean-haba-anis-projects.vercel.app'].includes(host);
+ // Never send a production account token, or create an account, on a mismatched test backend.
+ if(!ready.backend||ready.authOrigin!==supabaseUrl){
+   if(demoHost)return <DemoTravelBookletAccount checkout={checkout}/>;
+   return <div dir={language==='ar'?'rtl':'ltr'} className="bg-[#FAF6EB] px-3 py-5"><SEOHead title={t.mine+' | Dalil Tounes'} description={w[2]} currentPath={checkout?BOOKLET_CHECKOUT:MY_BOOKLETS} noindex={true}/><div className="mx-auto max-w-xl space-y-3"><h1 className="font-serif text-2xl">{checkout?t.buy:t.mine}</h1><p className={panel}>{w[2]}</p><Link to={DETAIL} className={secondary}>{t.read}</Link></div></div>;
+ }
+ if(loading)return <div className="mx-auto max-w-xl p-4 text-sm" role="status">{w[0]}</div>;
+ if(!user||!session?.access_token)return <TravelBookletSignIn checkout={checkout} testMode={ready.testMode===true}/>;
+ return <LiveTravelBooklets key={user.id} checkout={checkout} readiness={ready} token={session.access_token}/>;
+}
+function TravelBookletSignIn({checkout,testMode}:{checkout:boolean,testMode:boolean}){
+ const {language}=useLanguage();const t=bookletLabels(language),w=liveWords(language);
+ const [email,setEmail]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const path=checkout?BOOKLET_CHECKOUT:MY_BOOKLETS;
+ const send=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setMessage('');
+ try{
+  const {error}=await supabase.auth.signInWithOtp({email:email.trim(),options:{shouldCreateUser:true,emailRedirectTo:new URL(path,window.location.origin).toString(),data:{travel_booklet_user:true}}});
+  if(error)throw error;setMessage(w[12]);
+ }catch{setMessage(w[1])}finally{setBusy(false)}
+ };
+ return <div dir={language==='ar'?'rtl':'ltr'} className="bg-[#FAF6EB] px-3 py-5"><SEOHead title={t.mine+' | Dalil Tounes'} description={w[13]} currentPath={path} noindex={true}/><div className="mx-auto max-w-xl space-y-3"><Link to={CATALOG} className={secondary}>{t.back}</Link><h1 className="font-serif text-2xl">{t.mine}</h1>{testMode&&<p className="text-xs font-semibold">{w[29]}</p>}<section className={panel}><p className="text-sm">{w[13]}</p><Link to="/login" state={{from:path}} className={action+' mt-3 w-full'}>{t.connect}</Link></section><form onSubmit={send} className={panel}><label className="block text-sm">{w[11]}<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={180} className="mt-1 w-full rounded-lg border border-[#D9C9A4] bg-white p-3"/></label><button type="submit" disabled={busy} className={action+' mt-3 w-full disabled:opacity-50'}>{w[10]}</button>{message&&<p role="status" className="mt-2 text-xs">{message}</p>}</form></div></div>;
+}
+function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readiness:Readiness,token:string}){
+ const {language}=useLanguage();const t=bookletLabels(language),w=liveWords(language);
+ const isAdmin=useVerifiedAdmin();
+ const [orders,setOrders]=useState<Order[]>([]);
+ const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [method,setMethod]=useState<'stripe'|'transfer'>(readiness.stripe?'stripe':'transfer');
+ const [bank,setBank]=useState<{details:Bank,reference:string}|null>(null),[reader,setReader]=useState<string|null>(null);
+ const [adminOrders,setAdminOrders]=useState<Order[]|null>(null),[adminBusy,setAdminBusy]=useState(false);
+ const path=checkout?BOOKLET_CHECKOUT:MY_BOOKLETS;
+ const paid=orders.find(o=>o.slug==='route-des-ksour'&&o.status==='paid');
+ const pending=orders.find(o=>o.slug==='route-des-ksour'&&o.status==='pending');
+ const statuses={pending:t.waiting,paid:w[3],cancelled:w[4],refunded:w[5],disputed:w[6]};
+ const date=(v:string|null)=>v?new Date(v).toLocaleDateString(language==='ar'?'ar-TN':language==='fr'?'fr-FR':language):'—';
+ async function load(signal?:AbortSignal){
+  setLoading(true);setError('');
+  try{const r=await callApi('list',token,undefined,signal);const d=await r.json();if(!Array.isArray(d.orders))throw new Error('invalid_orders');if(!signal?.aborted){setOrders(d.orders);if(!d.orders.some((o:Order)=>o.status==='paid'))setReader(null);}}
+  catch{if(!signal?.aborted){setOrders([]);setReader(null);setError(w[1])}}finally{if(!signal?.aborted)setLoading(false)}
+ }
+ useEffect(()=>{const c=new AbortController();setOrders([]);setReader(null);setBank(null);setAdminOrders(null);void load(c.signal);return()=>c.abort();},[token]);
+ async function start(){
+  if(!readiness[method]||busy)return;
+  setBusy(true);setError('');setNotice('');
+  try{const d=await (await callApi('checkout',token,{method})).json();
+   if(d.url){const url=new URL(d.url);if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('invalid_checkout_url');window.location.assign(url.href);return;}
+   if(d.bank&&typeof d.reference==='string')setBank({details:d.bank,reference:d.reference});
+   if(d.awaitingConfirmation)setNotice(w[31]);
+   await load();
+  }catch{setError(w[1])}finally{setBusy(false)}
+ }
+ async function getFile(format:'html'|'pdf',read=false){
+  if(!paid||busy)return;
+  setBusy(true);setError('');setNotice('');
+  try{const r=await callApi('file',token,undefined,undefined,'&format='+format);
+   if(read)setReader(await r.text());
+   else{const bytes=await r.arrayBuffer(),blob=new Blob([bytes],{type:format==='pdf'?'application/pdf':'text/html;charset=utf-8'}),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Dalil-Tounes-route-des-ksour.'+format;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);setNotice(w[27]);}
+  }catch{setError(w[1])}finally{setBusy(false)}
+ }
+ async function loadAdmin(){
+  setAdminBusy(true);setError('');
+  try{const d=await(await callApi('admin-list',token)).json();if(!Array.isArray(d.orders))throw new Error('invalid_orders');setAdminOrders(d.orders);}
+  catch{setError(w[1])}finally{setAdminBusy(false)}
+ }
+ async function approve(orderId:string,bankReference:string,confirmedReceived:boolean){
+  if(!isAdmin||!confirmedReceived||adminBusy)return;
+  setAdminBusy(true);setError('');
+  try{await callApi('admin-confirm',token,{orderId,bankReference,confirmedReceived,amount:9900});await loadAdmin();await load();}
+  catch{setError(w[1])}finally{setAdminBusy(false)}
+ }
+ return <div dir={language==='ar'?'rtl':'ltr'} className="bg-[#FAF6EB] px-3 py-4 pb-8 text-[#292725]"><SEOHead title={(checkout?t.buy:t.mine)+' | Dalil Tounes'} description={t.intro} currentPath={path} noindex={true}/>
+ <div className="mx-auto max-w-xl space-y-3">
+  <Link to={CATALOG} className="inline-flex min-h-11 items-center text-xs font-medium text-[#785920] underline">{t.back}</Link>
+  <h1 className="font-serif text-2xl">{checkout?t.buy:t.mine}</h1>
+  {readiness.testMode&&<p className="rounded-lg border border-[#D9C9A4] p-2 text-xs font-semibold text-[#785920]">{w[29]}</p>}
+  {error&&<p role="alert" className="rounded-lg border border-red-200 bg-white p-3 text-sm text-red-800">{error}</p>}
+  {notice&&<p role="status" className="rounded-lg border border-[#D9C9A4] p-3 text-sm">{notice}</p>}
+  {checkout&&!paid&&<section className={panel}><h2 className="font-serif text-lg">La route des ksour</h2>
+   <fieldset className="mt-3 space-y-2"><legend className="text-sm font-semibold">{t.choose}</legend>{([{id:'stripe',title:t.eur,amount:'4,90 €'},{id:'transfer',title:t.tnd,amount:'9,90 DT'}] as const).map(x=><label key={x.id} className={'flex min-h-14 items-center gap-2 rounded-xl border p-3 '+(method===x.id?'border-[#B68C3B] bg-[#FAF1DD]':'border-[#D9C9A4] bg-white')+(!readiness[x.id]?' opacity-60':'')}><input type="radio" name="live-method" disabled={!readiness[x.id]||busy} checked={method===x.id} onChange={()=>{setMethod(x.id);setBank(null)}}/><span className="flex-1 text-sm font-medium">{x.title}{!readiness[x.id]&&<small className="block text-xs">{w[30]}</small>}</span><strong className="text-sm">{x.amount}</strong></label>)}</fieldset>
+   {!readiness.stripe&&!readiness.transfer?<p className="mt-3 text-sm">{w[2]}</p>:<button type="button" disabled={busy||!readiness[method]} onClick={start} className={action+' mt-3 w-full disabled:opacity-50'}>{w[19]}</button>}
+   <p className="mt-2 text-xs text-gray-600">{w[31]}</p>
+   {bank&&<div className="mt-3 rounded-xl border border-[#D9C9A4] bg-white p-3 text-sm"><p><b>{w[15]} :</b> {bank.details.beneficiary}</p><p><b>{w[16]} :</b> {bank.details.bank}</p><p className="break-all"><b>{w[17]} :</b> {bank.details.rib}</p><p className="break-all"><b>{w[14]} :</b> {bank.reference}</p><p className="mt-2 text-xs">{w[18]}</p></div>}
+   <Link to={MY_BOOKLETS} className={secondary+' mt-2 w-full'}>{t.mine}</Link>
+  </section>}
+  <section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-serif text-lg">{t.mine}</h2><button type="button" disabled={loading||busy} onClick={()=>void load()} className={secondary+' text-xs disabled:opacity-50'}>{w[9]}</button></div>
+  {loading?<p role="status" className="mt-2 text-xs">{w[0]}</p>:orders.length===0?<p className="mt-3 text-sm">{t.emptyText}</p>:<div className="mt-2 space-y-2">{orders.map(o=><div key={o.id} className="rounded-lg border border-[#D9C9A4] bg-white p-3"><p className="text-sm font-semibold">La route des ksour</p><p className="text-xs text-[#785920]">{statuses[o.status]} · {o.currency==='tnd'?'9,90 DT':'4,90 €'}</p><p className="mt-1 text-xs text-gray-600">{date(o.paid_at||o.created_at)}</p>{o.status==='paid'&&<p className="mt-1 text-xs">{w[7]} {date(o.updates_until)}. {w[8]}</p>}{o.status==='pending'&&o.method==='transfer'&&<p className="mt-1 break-all text-xs">{w[14]} : {o.id}</p>}</div>)}</div>}
+  {paid?<div className="mt-3 grid gap-2"><button type="button" disabled={busy} className={action+' w-full disabled:opacity-50'} onClick={()=>void getFile('html',true)}><BookOpen className="h-4 w-4"/>{t.app}</button><button type="button" disabled={busy} className={secondary+' w-full disabled:opacity-50'} onClick={()=>void getFile('html')}><Download className="h-4 w-4"/>{t.offline}</button><button type="button" disabled={busy} className={secondary+' w-full disabled:opacity-50'} onClick={()=>void getFile('pdf')}><FileText className="h-4 w-4"/>{t.pdf}</button></div>:<><p className="mt-2 flex items-center gap-2 text-xs text-gray-600"><Lock className="h-4 w-4"/>{pending?t.waitText:t.locked}</p>{!checkout&&<Link to={BOOKLET_CHECKOUT} className={action+' mt-3 w-full'}>{t.buy}</Link>}</>}
+  </section>
+  {reader&&paid&&<section className={panel}><button type="button" className={secondary+' mb-2 text-xs'} onClick={()=>setReader(null)}>{w[20]}</button><p className="mb-2 text-xs text-gray-600">{w[28]}</p><iframe title={t.app} srcDoc={reader} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" className="h-[75vh] w-full rounded-lg border border-[#D9C9A4] bg-white"/></section>}
+  {isAdmin&&<section className={panel}><h2 className="font-serif text-lg">{w[21]}</h2><button type="button" disabled={adminBusy} className={secondary+' mt-2'} onClick={()=>void loadAdmin()}>{w[22]}</button>{adminOrders&&adminOrders.length===0&&<p className="mt-2 text-xs">{w[23]}</p>}{adminOrders?.map(o=><TransferReview key={o.id} order={o} busy={adminBusy} words={w} onApprove={approve}/>)}</section>}
+  <Link to={DETAIL} className={secondary+' w-full'}>{t.read}</Link>
+ </div></div>;
+}
+function TransferReview({order,busy,words:w,onApprove}:{order:Order,busy:boolean,words:ReturnType<typeof liveWords>,onApprove:(id:string,reference:string,confirmed:boolean)=>Promise<void>}){
+ const [reference,setReference]=useState(''),[confirmed,setConfirmed]=useState(false);
+ return <form className="mt-3 rounded-lg border border-[#D9C9A4] bg-white p-3" onSubmit={e=>{e.preventDefault();void onApprove(order.id,reference,confirmed)}}><p className="break-all text-xs"><b>{w[14]}</b> : {order.id}</p><p className="mt-1 text-sm font-semibold">9,90 DT</p><label className="mt-2 block text-xs">{w[24]}<input className="mt-1 w-full rounded-lg border border-[#D9C9A4] p-2" value={reference} onChange={e=>setReference(e.target.value)} required minLength={6} maxLength={120}/></label><label className="mt-2 flex items-start gap-2 text-xs"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} required/>{w[25]}</label><button type="submit" disabled={busy||!confirmed||reference.trim().length<6} className={action+' mt-2 w-full disabled:opacity-50'}>{w[26]}</button></form>
 }

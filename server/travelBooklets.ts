@@ -63,7 +63,7 @@ async function readiness(){
   const taxMode=E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE;
   const stripe=!!(open&&c.stripe_enabled&&c.stripe_price_id&&stripeConfig()&&['inclusive_automatic','confirmed_manual'].includes(taxMode||''));
   const transfer=!!(open&&c.transfer_enabled&&bankConfig()&&E.VERCEL_ENV==='production');
-  return {backend:true,stripe,transfer,testMode:E.VERCEL_ENV!=='production'};
+  return {backend:true,stripe,transfer,testMode:E.VERCEL_ENV!=='production',authOrigin:dbConfig().url};
 }
 async function stripeFetch(path:string,body?:URLSearchParams,idempotencyKey?:string){
   const s=stripeConfig();if(!s)fail(503,'stripe_closed');
