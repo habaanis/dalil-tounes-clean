@@ -1,2 +1,2 @@
-import { handleTravelBooklets } from '../server/travelBooklets';
+import { handleTravelBooklets } from '../server/travelBooklets.js';
 export default handleTravelBooklets;
