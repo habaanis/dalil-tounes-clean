@@ -8,7 +8,11 @@ export type ClientAppBusinessIdentity = {
 
 export function getClientAppIdentifier(business: string | ClientAppBusinessIdentity): string {
   if (typeof business === 'string') return business.trim();
-  return String(business.slug_court || business.slug || business.id).trim();
+  // The client host serves only ASCII slugs. Keep the stable ID when a
+  // published business has a legacy slug with punctuation or accented letters.
+  return [business.slug_court, business.slug, business.id]
+    .map(value => value?.trim())
+    .find(value => value && /^[a-z0-9-]+$/i.test(value)) || '';
 }
 
 export function isDedicatedClientHostname(hostname: string): boolean {

@@ -107,7 +107,7 @@ async function fetchBusinesses() {
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const endpoint = new URL(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/entreprise`);
-    endpoint.searchParams.set('select', 'slug,slug_court,nom,ville,updated_at,is_premium,statut_abonnement');
+    endpoint.searchParams.set('select', 'id,slug,slug_court,nom,ville,updated_at,is_premium,statut_abonnement');
     endpoint.searchParams.set('approved', 'eq.true');
     endpoint.searchParams.set('statut_publication', 'eq.Publié');
     endpoint.searchParams.set('order', 'updated_at.desc.nullslast');
@@ -145,8 +145,10 @@ try {
     const route = villeSlug ? `/entreprise/${villeSlug}/${businessSlug}` : `/entreprise/${businessSlug}`;
     const lastmod = business.updated_at ? new Date(business.updated_at).toISOString().split('T')[0] : TODAY;
     add(route, business.is_premium ? '0.9' : '0.7', 'weekly', lastmod);
-    const clientSlug = String(business.slug_court || business.slug || '').trim();
-    if ((business.is_premium || professionalTier.test(String(business.statut_abonnement || ''))) && /^[a-z0-9-]+$/i.test(clientSlug)) {
+    const clientSlug = [business.slug_court, business.slug, business.id]
+      .map(value => value?.trim())
+      .find(value => value && /^[a-z0-9-]+$/i.test(value));
+    if (clientSlug && (business.is_premium || professionalTier.test(String(business.statut_abonnement || '')))) {
       clientCvEntries.set(`/${clientSlug}/cv`, lastmod);
     }
     businessCount += 1;

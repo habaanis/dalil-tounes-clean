@@ -381,6 +381,18 @@
   ],
   "redirects": [
     {
+      "source": "/kim:apostrophe(%[Ee]2%80%99|’)s-table",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "destination": "/095d7cd7-48e6-46f7-a4d8-214c069a7e33",
+      "permanent": true
+    },
+    {
+      "source": "/kim:apostrophe(%[Ee]2%80%99|’)s-table/cv",
+      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "destination": "/095d7cd7-48e6-46f7-a4d8-214c069a7e33/cv",
+      "permanent": true
+    },
+    {
       "source": "/sitemap.xml",
       "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
       "destination": "/sitemap-client.xml",

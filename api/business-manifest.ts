@@ -1,3 +1,5 @@
+import { getClientAppIdentifier } from '../src/lib/clientAppUrl';
+
 const DALIL_ICONS = [
   { src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
   { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
@@ -167,8 +169,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
   const palette = getPalette(requestedPalette || business?.palette_cv || null);
   const model = getModel(requestedModel || business?.modele_cv || null);
 
-  const resolvedAppSlug = requestedAppSlug
-    || safeId(business?.slug_court || business?.slug || (!isUuid ? id : null));
+  const resolvedAppSlug = requestedAppSlug || (business
+    ? getClientAppIdentifier({ ...business, id: business.id || id })
+    : (!isUuid ? id : null));
   const appPath = resolvedAppSlug
     ? `/${encodeURIComponent(resolvedAppSlug)}`
     : `/qr-business/${encodeURIComponent(id)}`;
