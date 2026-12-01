@@ -68,6 +68,7 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
     { label: copy.events, to: '/citizens/leisure' },
     { label: copy.partners, to: '/devenir-partenaire' },
     { label: copy.blog, to: '/blog' },
+    { label: ({fr:'Mes carnets',ar:'دفاتر سفري',en:'My travel notebooks',it:'I miei diari',ru:'Мои путеводители'})[lang], to: '/carnets-de-voyage/mes-carnets' },
     { label: copy.contact, to: '/contact' },
     { label: copy.faq, to: '/#faq' },
     { label: language === 'ar' ? 'اقتراحاتكم' : 'Vos suggestions', to: '/#suggestions' },

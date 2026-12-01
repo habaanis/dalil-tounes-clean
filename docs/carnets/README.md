@@ -21,3 +21,11 @@ Les fichiers complets doivent être téléversés dans le bucket privé dalil-tr
 
 ## Tests locaux
 node scripts/test-carnets-policy.mjs vérifie les règles pures. SQL et webhooks réels exigent une base et un compte Stripe sandbox. Les tests de politique ne constituent pas une recette de bout en bout.
+
+## Interface raccordée
+- GET config ferme les achats réels par défaut ; le simulateur n'est jamais une source de droits.
+- Le serveur renvoie l'origine Auth publique ; l'interface refuse d'utiliser le compte lorsque les projets diffèrent. Actuellement, le client Supabase global est ancré à la production : pour une recette UI réelle en staging, prévoir un client Auth de test isolé ou une configuration spécifique de recette. Ne pas modifier le client global ni envoyer un jeton de production au staging. Les tests de politique et de SQL doivent précéder ce changement.
+- L'accès réel utilise le compte existant ou un lien de connexion/inscription OTP par e-mail (aucun rôle professionnel attribué). Tester les redirections Auth et la navigation des voyageurs avant ouverture.
+- Le serveur refuse explicitement le projet de production dans une preview, et aucun RIB réel n'est affiché dans les previews. Une clé Stripe test n'est jamais utilisée pour vendre en production et une clé live n'est jamais utilisée en preview.
+- Les commandes, téléchargements et confirmations administratives passent par le serveur. Le lecteur est isolé dans une iframe sandboxée ; les copies HTML/PDF téléchargées sont autonomes. Le statut payé est relu du serveur.
+- 03-business-tests.sql ajoute des cas de montant incorrect, de doublon, d'accès inter-comptes, de fenêtre expirée et de révocation avant confirmation. Ces tests SQL n'ont pas encore été exécutés.
