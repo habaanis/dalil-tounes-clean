@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, ChevronDown } from 'lucide-react';
 import { SEOHead } from './SEOHead';
 import { useLanguage } from '../context/LanguageContext';
+import { bookletLabels, MY_BOOKLETS, BOOKLET_CHECKOUT } from './TravelBookletAccount';
 
 type Lang = 'fr' | 'ar' | 'en' | 'it' | 'ru';
 const COPY = {
@@ -253,6 +254,7 @@ export default function TravelBooklets({ detail = false }: { detail?: boolean })
       <nav className="flex flex-wrap gap-3 text-xs font-medium text-[#785920]" aria-label={t.collection}>
         <Link to="/">{t.homeBack}</Link><span aria-hidden="true">/</span><Link to="/citizens/tourism">{t.tourism}</Link>
         {detail && <><span aria-hidden="true">/</span><Link to={CATALOG}>{t.collection}</Link></>}
+        <Link to={MY_BOOKLETS} className="font-semibold underline underline-offset-4">{bookletLabels(language).mine}</Link>
       </nav>
       <div className={detail ? "flex items-center gap-3 border-b border-[#D9C9A4] pb-3" : "flex items-center gap-2 border-b border-[#D9C9A4] pb-2"}>
         <img src="/icons/dalil-logo-emblem-2026.png" alt="Dalil Tounes" className={detail ? "h-11 w-11 object-contain" : "h-8 w-8 object-contain"} />
@@ -302,7 +304,8 @@ export default function TravelBooklets({ detail = false }: { detail?: boolean })
           <p className="mt-1 font-serif text-3xl">9,90 DT <span className="text-sm text-gray-500">/</span> 4,90 €</p>
           <p className="mt-2 text-sm font-medium">{t.includes}</p>
           <p className="mt-3 text-sm leading-relaxed text-gray-600">{t.payment}</p>
-          <p className="mt-3 rounded-lg border border-[#D9C9A4] px-3 py-2 text-center text-xs text-gray-600">{t.pending}</p>
+          <Link to={BOOKLET_CHECKOUT} className={action + " mt-3 w-full"}>{bookletLabels(language).buy}</Link>
+          <p className="mt-2 rounded-lg border border-[#D9C9A4] px-3 py-2 text-center text-xs text-gray-600">{t.pending}</p>
         </section>
         <Link to={CATALOG} className="inline-flex min-h-11 items-center text-sm font-medium text-[#785920] underline">{t.back}</Link>
       </>}

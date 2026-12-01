@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/carnets-de-voyage/mes-carnets",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/carnets-de-voyage/achat",
+      "destination": "/index.html"
+    },
+    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -266,6 +274,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/preview/carnet-ksour-extrait.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
     {
       "source": "/carnets-de-voyage/:path*",
       "headers": [
