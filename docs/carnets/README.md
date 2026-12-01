@@ -1,0 +1,23 @@
+# Carnets — protection serveur (branche de validation)
+
+## Statut
+Le code serveur est livré derrière des interrupteurs désactivés par défaut. Le SQL est un brouillon reproductible, volontairement hors supabase/migrations, et n'a PAS été exécuté. Aucun changement de la base réelle, aucun encaissement. Le compte Stripe français déclaré et la société tunisienne doivent être rapprochés ; le code fiscal du produit doit être confirmé dans Stripe. Ne pas créer de produit à taux fictif.
+
+## Configuration privée (aucune valeur dans Git)
+TRAVEL_BOOKLETS_BACKEND_ENABLED, TRAVEL_BOOKLETS_SUPABASE_URL, TRAVEL_BOOKLETS_SUPABASE_ANON_KEY, TRAVEL_BOOKLETS_SUPABASE_SERVICE_ROLE_KEY : projet de validation isolé, jamais de service-role dans VITE_.
+TRAVEL_BOOKLETS_SALES_ENABLED, TRAVEL_BOOKLETS_PREVIEW_TEST_ENABLED (test Stripe uniquement hors production), TRAVEL_BOOKLETS_LIVE_APPROVED, TRAVEL_BOOKLETS_TAX_CONFIRMED.
+TRAVEL_BOOKLETS_STRIPE_MODE (test/live), TRAVEL_BOOKLETS_STRIPE_SECRET_KEY, TRAVEL_BOOKLETS_STRIPE_WEBHOOK_SECRET, TRAVEL_BOOKLETS_STRIPE_ACCOUNT_ID, TRAVEL_BOOKLETS_STRIPE_TAX_MODE (inclusive_automatic ou confirmed_manual, après validation comptable), TRAVEL_BOOKLETS_RETURN_ORIGIN.
+TRAVEL_BOOKLETS_BANK_BENEFICIARY, TRAVEL_BOOKLETS_BANK_NAME, TRAVEL_BOOKLETS_BANK_RIB (coordonnées validées).
+Le webhook dédié /api/travel-booklets-webhook reçoit checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired, charge.refunded, charge.dispute.created. Ne pas réutiliser le secret d'un autre webhook.
+Les fichiers complets doivent être téléversés dans le bucket privé dalil-travel-booklets, avec cacheControl court, version immuable et type MIME vérifié. Exemple de chemins: route-des-ksour/2026-12.html et route-des-ksour/2026-12.pdf. Aucun fichier complet dans public/. Le fichier HTML de la preview historique doit être retiré du partage public avant vente; il reste uniquement un prototype.
+
+## Mise en route (après validation)
+1. Disposer d'une base de test séparée. Vérifier les migrations/roles, exécuter 01-schema.sql puis 02-security-tests.sql, compléter par tests RLS inter-comptes, concurrence, paiement, remboursement/dispute et livraison, exécuter les advisors. Générer la migration selon le workflow Supabase après réussite.
+2. Enregistrer les fichiers privés et une édition disponible, vérifier leurs empreintes et le contenu de sécurité. Vérifier que le catalogue reste fermé. Tester téléchargement et lecture sur Android/iOS.
+3. Vérifier l'entité du vendeur, la fiscalité et les coordonnées bancaires. Créer le produit Stripe 4,90 EUR en achat unique, prix final inclusif si applicable, configurer webhook/sandbox. Ne jamais collecter un vrai paiement de test par erreur. Les modes Stripe et virement sont séparés.
+4. Recette réelle en sandbox : client A / B, utilisateur anonyme, paiement en attente, événements falsifiés, duplicata, expiration, remboursement, édition acquise après 12 mois. Vérifier le refus de téléchargement direct par Storage, les en-têtes no-store et l'absence de cache API (déjà exclu par le service worker).
+5. Activer le catalogue et les flags uniquement après autorisation de mise en production. L'édition achetée est permanente, seuls les nouveaux millésimes hors fenêtre sont exclus. Un remboursement/dispute suspend les accès serveur, sans prétendre effacer les fichiers déjà téléchargés.
+6. Rendre les pages publiques indexables, inclure au sitemap et soumettre via Search Console. Mes carnets/achat/administration restent noindex.
+
+## Tests locaux
+node scripts/test-carnets-policy.mjs vérifie les règles pures. SQL et webhooks réels exigent une base et un compte Stripe sandbox. Les tests de politique ne constituent pas une recette de bout en bout.
