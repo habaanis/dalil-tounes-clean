@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TourismCircuitPanel } from '../pages/TourismGuideTopic';
+import { TravelBookletPromo } from './TravelBooklets';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -241,6 +242,7 @@ export default function PlatformAppSectionHub({ kind }: { kind: Hub }) {
         </div>
         {circuitsOpen && <TourismCircuitPanel lang={lang} embedded />}
       </details>
+      <TravelBookletPromo lang={lang} placement="tourism" />
       <details className="group rounded-2xl border border-[#D4AF37]/45 bg-white p-3">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-1 font-medium text-[#45243A] [&::-webkit-details-marker]:hidden">
           <span>{copy.settle}</span><ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[#A17D36] transition-transform group-open:rotate-180" />

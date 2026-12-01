@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/carnets-de-voyage",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/carnets-de-voyage/route-des-ksour",
+      "destination": "/index.html"
+    },
+    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -238,6 +246,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/carnets-de-voyage/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
     {
       "source": "/",
       "headers": [

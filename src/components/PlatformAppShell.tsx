@@ -57,7 +57,7 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
     { label: copy.home, to: '/', icon: Home, active: location.pathname === '/' },
     { label: copy.search, to: '/entreprises', icon: Search, active: /^\/(entreprises|businesses|recherche)(?:\/|$)/.test(location.pathname) },
     { label: copy.citizens, to: '/citizens', icon: Users, active: /^\/citizens(?:\/|$)/.test(location.pathname) && !/^\/citizens\/tourism(?:\/|$)/.test(location.pathname) },
-    { label: copy.discover, to: '/citizens/tourism', icon: Compass, active: /^\/citizens\/tourism(?:\/|$)/.test(location.pathname) },
+    { label: copy.discover, to: '/citizens/tourism', icon: Compass, active: /^\/(?:citizens\/tourism|carnets-de-voyage)(?:\/|$)/.test(location.pathname) },
     { label: copy.pros, to: '/subscription', icon: Building2, active: /^\/(subscription|cv-business|inscription-entreprise|abonnement)(?:\/|$)/.test(location.pathname) },
   ];
 
