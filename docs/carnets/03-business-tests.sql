@@ -1,0 +1,42 @@
+-- Only execute in an isolated test project after the schema and grant tests.
+begin;
+insert into auth.users(id,aud,role,email,created_at,updated_at)
+values ('19000000-0000-4000-8000-000000000001','authenticated','authenticated','booklet-fixture-a@example.invalid',now(),now()),
+       ('19000000-0000-4000-8000-000000000002','authenticated','authenticated','booklet-fixture-b@example.invalid',now(),now());
+insert into public.dalil_booklet_editions(slug,version,published_at,available,html_path,pdf_path)
+values ('route-des-ksour','fixture-1',now()-interval '2 days',true,'route-des-ksour/fixture-1.html','route-des-ksour/fixture-1.pdf');
+update public.dalil_booklet_catalog set sales_enabled=true,stripe_enabled=true,stripe_price_id='price_fixture' where slug='route-des-ksour';
+do $$
+declare o public.dalil_booklet_orders%rowtype; a uuid:='19000000-0000-4000-8000-000000000001'; b uuid:='19000000-0000-4000-8000-000000000002'; v text; p timestamptz;
+begin
+ o:=public.dalil_booklet_create_order(a,'route-des-ksour','stripe');
+ if o.amount<>490 or o.currency<>'eur' or o.status<>'pending' then raise exception 'wrong initial order'; end if;
+ if exists(select 1 from public.dalil_booklet_eligible_file(a,'route-des-ksour')) then raise exception 'pending entitlement leaked'; end if;
+ begin
+  perform public.dalil_booklet_mark_paid(o.id,'stripe',491,'eur','cs_fixture','pi_fixture',null,now(),'evt_fixture_wrong');
+  raise exception 'wrong amount accepted';
+ exception when others then if sqlerrm='wrong amount accepted' then raise; end if; end;
+ o:=public.dalil_booklet_attach_stripe(o.id,'cs_fixture');
+ o:=public.dalil_booklet_mark_paid(o.id,'stripe',490,'eur','cs_fixture','pi_fixture',null,now(),'evt_fixture_paid');
+ if o.status<>'paid' or o.updates_until<>o.paid_at+interval '12 months' then raise exception 'wrong purchase'; end if;
+ p:=o.paid_at;
+ o:=public.dalil_booklet_mark_paid(o.id,'stripe',490,'eur','cs_fixture','pi_fixture',null,now(),'evt_fixture_repeat');
+ if o.paid_at<>p then raise exception 'duplicate extended rights'; end if;
+ select version into v from public.dalil_booklet_eligible_file(a,'route-des-ksour');
+ if v is distinct from 'fixture-1' then raise exception 'owner denied'; end if;
+ if exists(select 1 from public.dalil_booklet_eligible_file(b,'route-des-ksour')) then raise exception 'cross-account entitlement leaked'; end if;
+ update public.dalil_booklet_editions set published_at=now()-interval '24 months' where version='fixture-1';
+ update public.dalil_booklet_orders set created_at=now()-interval '23 months',paid_at=now()-interval '23 months',updates_until=now()-interval '11 months' where id=o.id;
+ insert into public.dalil_booklet_editions(slug,version,published_at,available,html_path,pdf_path)
+ values ('route-des-ksour','fixture-2',now()-interval '15 months',true,'route-des-ksour/fixture-2.html','route-des-ksour/fixture-2.pdf'),
+ ('route-des-ksour','fixture-3',now()-interval '2 months',true,'route-des-ksour/fixture-3.html','route-des-ksour/fixture-3.pdf');
+ select version into v from public.dalil_booklet_eligible_file(a,'route-des-ksour');
+ if v is distinct from 'fixture-2' then raise exception 'expired updates lost original or leaked new version'; end if;
+ perform public.dalil_booklet_revoke_stripe('pi_fixture','refunded','evt_fixture_refund');
+ if exists(select 1 from public.dalil_booklet_eligible_file(a,'route-des-ksour')) then raise exception 'refund entitlement leaked'; end if;
+ o:=public.dalil_booklet_create_order(b,'route-des-ksour','stripe');
+ perform public.dalil_booklet_revoke_stripe('pi_fixture_early','disputed','evt_fixture_early');
+ o:=public.dalil_booklet_mark_paid(o.id,'stripe',490,'eur','cs_fixture_early','pi_fixture_early',null,now(),'evt_fixture_early_paid');
+ if o.status<>'disputed' or exists(select 1 from public.dalil_booklet_eligible_file(b,'route-des-ksour')) then raise exception 'out-of-order revocation failed'; end if;
+end $$;
+rollback;
