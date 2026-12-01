@@ -72,6 +72,7 @@ const CitizensShops = lazy(() => import('./pages/CitizensShops'));
 const CitizensServices = lazy(() => import('./pages/CitizensServicesLocalized'));
 const CitizensTourism = lazy(() => import('./pages/CitizensTourism'));
 const TravelBooklets = lazy(() => import('./components/TravelBooklets'));
+const TravelBookletAccount = lazy(() => import('./components/TravelBookletAccount'));
 const TourismGuideTopic = lazy(() => import('./pages/TourismGuideTopic'));
 const CultureEvents = lazy(() => import('./pages/CultureEvents'));
 const Jobs = lazy(() => import('./pages/Jobs').then(m => ({ default: m.Jobs })));
@@ -233,6 +234,8 @@ function AppRouter() {
           <Route path="/citizens/tourism" element={<CitizensTourism />} />
           <Route path="/carnets-de-voyage" element={<TravelBooklets />} />
           <Route path="/carnets-de-voyage/route-des-ksour" element={<TravelBooklets detail />} />
+          <Route path="/carnets-de-voyage/mes-carnets" element={<TravelBookletAccount />} />
+          <Route path="/carnets-de-voyage/achat" element={<TravelBookletAccount checkout />} />
           <Route path="/citizens/tourisme" element={<CitizensTourism />} />
           <Route path="/citizens/tourism/guide/:slug" element={<TourismGuideTopic />} />
 
