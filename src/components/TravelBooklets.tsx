@@ -211,19 +211,33 @@ function Cover({ className }: { className: string }) {
 
 export function TravelBookletPromo({ lang, placement = 'home' }: { lang: Lang; placement?: 'home' | 'tourism' }) {
   const t = COPY[lang];
+  if (placement === 'home') {
+    return <section className="mx-auto mt-3 max-w-3xl rounded-xl border border-[#D9C9A4] bg-[#FFFCF7] p-2.5 text-start text-[#292725] shadow-sm sm:p-3" aria-label={t.collection}>
+      <div className="flex items-start gap-2.5 sm:gap-3">
+        <Cover className="h-[68px] w-[68px] shrink-0 rounded-lg object-cover sm:h-[76px] sm:w-24" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#785920]">{t.collection}</p>
+          <h2 className="mt-0.5 font-serif text-base leading-tight sm:text-lg">{t.home}</h2>
+          <p className="mt-1 text-xs leading-4 text-gray-700">{t.homeText}</p>
+          <Link to={CATALOG} className="inline-flex min-h-11 max-w-full items-center gap-1.5 text-start text-xs font-semibold text-[#785920] underline decoration-[#B68C3B] underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#967132]">{t.cta}<ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" /></Link>
+        </div>
+      </div>
+      <p className="text-[10px] leading-4 text-gray-600">{t.pending}</p>
+    </section>;
+  }
   return <section className={card + ' mt-4 text-start'} aria-label={t.collection}>
     <div className="flex items-start gap-3 sm:gap-4">
       <Cover className="h-28 w-24 shrink-0 rounded-xl object-cover sm:h-32 sm:w-40" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#967132]"><BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />{t.collection}</p>
-        <h2 className="mt-1 font-serif text-lg leading-tight sm:text-xl">{placement === 'home' ? t.home : t.book}</h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-gray-700 sm:text-sm">{placement === 'home' ? t.homeText : t.summary}</p>
-        {placement === 'tourism' && <p className="mt-2 text-xs font-medium text-[#785920]">{t.includes}</p>}
+        <h2 className="mt-1 font-serif text-lg leading-tight sm:text-xl">{t.book}</h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-gray-700 sm:text-sm">{t.summary}</p>
+        <p className="mt-2 text-xs font-medium text-[#785920]">{t.includes}</p>
       </div>
     </div>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
       <p className="text-[11px] text-gray-600">{t.pending}</p>
-      <Link to={placement === 'home' ? CATALOG : DETAIL} className={action}>{placement === 'home' ? t.cta : t.detail}<ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" /></Link>
+      <Link to={DETAIL} className={action}>{t.detail}<ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" /></Link>
     </div>
   </section>;
 }
@@ -235,28 +249,36 @@ export default function TravelBooklets({ detail = false }: { detail?: boolean })
   const pathname = detail ? DETAIL : CATALOG;
   return <main dir={lang === 'ar' ? 'rtl' : 'ltr'} className="min-h-screen bg-[#FAF6EB] px-4 py-5 text-[#292725] sm:py-8">
     <SEOHead title={detail ? 'La route des ksour en 2 jours | Carnet de voyage Dalil Tounes' : 'Carnets de voyage en Tunisie | Dalil Tounes'} description={detail ? 'Découvrez le carnet interactif de la route des ksour : Ksar Hadada, Tataouine, patrimoine, transports, hébergements, budget et conseils de préparation.' : 'Découvrez la Tunisie autrement grâce aux carnets de voyage interactifs de Dalil Tounes : itinéraires, découvertes locales et conseils pratiques.'} currentPath={pathname} canonical={'https://dalil-tounes.com' + pathname} noindex={true} />
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className={detail ? "mx-auto max-w-3xl space-y-4" : "mx-auto max-w-3xl space-y-2.5"}>
       <nav className="flex flex-wrap gap-3 text-xs font-medium text-[#785920]" aria-label={t.collection}>
         <Link to="/">{t.homeBack}</Link><span aria-hidden="true">/</span><Link to="/citizens/tourism">{t.tourism}</Link>
         {detail && <><span aria-hidden="true">/</span><Link to={CATALOG}>{t.collection}</Link></>}
       </nav>
-      <div className="flex items-center gap-3 border-b border-[#D9C9A4] pb-3">
-        <img src="/icons/dalil-logo-emblem-2026.png" alt="Dalil Tounes" className="h-11 w-11 object-contain" />
+      <div className={detail ? "flex items-center gap-3 border-b border-[#D9C9A4] pb-3" : "flex items-center gap-2 border-b border-[#D9C9A4] pb-2"}>
+        <img src="/icons/dalil-logo-emblem-2026.png" alt="Dalil Tounes" className={detail ? "h-11 w-11 object-contain" : "h-8 w-8 object-contain"} />
         <div><p className="text-xs font-semibold tracking-widest text-[#967132]">DALIL TOUNES</p><p className="text-sm">{t.collection}</p></div>
       </div>
       <p role="status" className="rounded-xl border border-[#D9C9A4] bg-white/70 px-3 py-2 text-xs text-gray-600">{t.preview} · {t.pending}</p>
       {!detail ? <>
-        <header><h1 className="font-serif text-3xl leading-tight sm:text-4xl">{t.home}</h1><p className="mt-2 text-sm leading-6 text-gray-700">{t.catalogText}</p></header>
-        <article className={card}>
-          <Cover className="aspect-[16/9] w-full rounded-xl object-cover" />
-          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#967132]">{t.tag}</p>
-          <h2 className="mt-1 font-serif text-2xl">{t.book}</h2>
-          <p className="mt-2 text-sm text-gray-700">{t.summary}</p>
-          <p className="mt-2 text-xs text-gray-600">{t.duration} · {t.edition}</p>
-          <p className="mt-3 text-sm font-medium">{t.includes}</p>
-          <p className="mt-2 text-sm text-[#785920]">{t.price} : <strong>9,90 DT / 4,90 €</strong></p>
-          <Link className={action + ' mt-4 w-full sm:w-auto'} to={DETAIL}>{t.detail}<ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /></Link>
-        </article>
+        <header><h1 className="font-serif text-2xl leading-tight sm:text-3xl">{t.home}</h1><p className="mt-1 text-xs leading-5 text-gray-700 sm:text-sm">{t.catalogText}</p></header>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <article className="min-w-0 rounded-xl border border-[#D9C9A4] bg-[#FFFCF7] p-3 text-[#292725] shadow-sm">
+            <div className="flex items-start gap-3">
+              <Cover className="h-24 w-20 shrink-0 rounded-lg object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#785920]">{t.tag}</p>
+                <h2 className="mt-0.5 font-serif text-lg leading-tight">{t.book}</h2>
+                <p className="mt-1 text-xs leading-4 text-gray-700">{t.summary}</p>
+                <p className="mt-1 text-[11px] leading-4 text-gray-600">{t.duration} · {t.edition}</p>
+              </div>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-gray-700">{t.includes}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8DCC2] pt-2">
+              <div className="text-[#785920]"><p className="text-[10px]">{t.price}</p><p className="text-sm font-semibold">9,90 DT / 4,90 €</p></div>
+              <Link className={action + ' !rounded-lg !px-3 !text-xs'} to={DETAIL}>{t.detail}<ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" /></Link>
+            </div>
+          </article>
+        </div>
       </> : <>
         <header className={card}>
           <Cover className="aspect-[16/9] w-full rounded-xl object-cover" />
