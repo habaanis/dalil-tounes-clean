@@ -11,6 +11,8 @@ function config(){
   const url=E.TRAVEL_BOOKLETS_SUPABASE_URL||'';
   const anon=E.TRAVEL_BOOKLETS_SUPABASE_ANON_KEY||'';
   const service=E.TRAVEL_BOOKLETS_SUPABASE_SERVICE_ROLE_KEY||'';
+  // Preview must never connect to the production Dalil Tounes project.
+  if(E.VERCEL_ENV!=='production'&&url==='https://kmvjegbtroksjqaqliyv.supabase.co')return null;
   return E.TRAVEL_BOOKLETS_BACKEND_ENABLED==='true' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && anon && service ? {url,anon,service}:null;
 }
 function dbConfig(){const c=config();if(!c)fail(503,'backend_closed');return c;}
@@ -21,6 +23,7 @@ function stripeConfig(){
   const live=E.TRAVEL_BOOKLETS_STRIPE_MODE==='live';
   if(!['live','test'].includes(E.TRAVEL_BOOKLETS_STRIPE_MODE||'')||!secret.startsWith(live?'sk_live_':'sk_test_')||!webhook.startsWith('whsec_')||!validId(account,'acct_'))return null;
   if(live&&(E.VERCEL_ENV!=='production'||E.TRAVEL_BOOKLETS_LIVE_APPROVED!=='true'))return null;
+  if(!live&&E.VERCEL_ENV==='production')return null;
   return {secret,webhook,account,live};
 }
 function bankConfig(){
@@ -59,8 +62,8 @@ async function readiness(){
   const open=saleEnvironmentAllowed(E)&&c.sales_enabled===true&&editions.length>0;
   const taxMode=E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE;
   const stripe=!!(open&&c.stripe_enabled&&c.stripe_price_id&&stripeConfig()&&['inclusive_automatic','confirmed_manual'].includes(taxMode||''));
-  const transfer=!!(open&&c.transfer_enabled&&bankConfig());
-  return {backend:true,stripe,transfer};
+  const transfer=!!(open&&c.transfer_enabled&&bankConfig()&&E.VERCEL_ENV==='production');
+  return {backend:true,stripe,transfer,testMode:E.VERCEL_ENV!=='production'};
 }
 async function stripeFetch(path:string,body?:URLSearchParams,idempotencyKey?:string){
   const s=stripeConfig();if(!s)fail(503,'stripe_closed');
@@ -91,7 +94,7 @@ async function checkout(req:Request,user:{id:string,email:string}){
   const method=payload?.method;
   if(method!=='stripe'&&method!=='transfer')fail(400,'invalid_method');
   const ready=await readiness();
-  if(!ready[method])fail(503,'sales_closed');
+  if(!(method==='stripe'?ready.stripe:ready.transfer))fail(503,'sales_closed');
   const o=await rpc('dalil_booklet_create_order',{p_user_id:user.id,p_slug:SLUG,p_method:method});
   if(!o||o.user_id!==user.id||o.slug!==SLUG||!isUuid(o.id))fail(503,'invalid_order');
   if(o.status==='paid')return json({order:publicOrder(o)});
@@ -145,7 +148,7 @@ async function file(req:Request,user:{id:string}){
   const r=await fetch(c.url+'/storage/v1/object/authenticated/'+BUCKET+'/'+path.split('/').map(encodeURIComponent).join('/'),{headers:{apikey:c.service,Authorization:'Bearer '+c.service},cache:'no-store'});
   if(!r.ok)fail(503,'file_unavailable');
   const buffer=await r.arrayBuffer();
-  if(buffer.byteLength===0||buffer.byteLength>20971520)fail(503,'invalid_asset');
+  if(buffer.byteLength===0||buffer.byteLength>4000000)fail(503,'invalid_asset');
   if(format==='pdf'&&new TextDecoder().decode(buffer.slice(0,5))!=='%PDF-')fail(503,'invalid_asset');
   if(format==='html'&&!/^\s*(?:<!doctype html>|<html\b)/i.test(new TextDecoder().decode(buffer.slice(0,512))))fail(503,'invalid_asset');
   return new Response(buffer,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="Dalil-Tounes-route-des-ksour.'+format+'"','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'X-Robots-Tag':'noindex, nofollow'}});
@@ -153,7 +156,7 @@ async function file(req:Request,user:{id:string}){
 async function approveTransfer(req:Request,user:{id:string,token:string}){
   await admin(user);
   const b=await req.json().catch(()=>null);
-  if(!b||!isUuid(b.orderId)||b.amount!==9900||typeof b.bankReference!=='string'||!b.confirmedReceived)fail(400,'invalid_confirmation');
+  if(!b||!isUuid(b.orderId)||b.amount!==9900||typeof b.bankReference!=='string'||b.confirmedReceived!==true)fail(400,'invalid_confirmation');
   const reference=b.bankReference.trim().toUpperCase();
   if(reference.length<6||reference.length>120||!/^[A-Z0-9 /_.-]+$/.test(reference))fail(400,'invalid_bank_reference');
   const o=await findOrder(b.orderId);
