@@ -1,14 +1,13 @@
-import { QRCodeSVG } from 'qrcode.react';
+import PlatformShareDialog from './PlatformShareDialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, Compass, Facebook, Home, Instagram, Menu, MessageCircle, Search, Share2, Copy, Users, X } from 'lucide-react';
+import { ArrowLeft, Building2, Compass, Facebook, Home, Instagram, Menu, MessageCircle, Search, Share2, Users, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useVerifiedAdmin } from '../lib/useVerifiedAdmin';
 import LanguageSelector from './LanguageSelector';
 import PlatformAppSectionHub, { getPlatformHub } from './PlatformAppSectionHub';
 
-const APP_SHARE_URL = 'https://appli.dalil-tounes.com/';
 type AppLang = 'fr' | 'ar' | 'en' | 'it' | 'ru';
 const APP_COPY: Record<AppLang, {
   home: string; search: string; citizens: string; discover: string; pros: string;
@@ -47,7 +46,6 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
   const useCompactHub = hub !== null && new URLSearchParams(location.search).get('app-full') !== '1';
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   useEffect(() => {
     if (useCompactHub) window.scrollTo({ top: 0, left: 0 });
@@ -98,41 +96,14 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
               } }}
               className="flex min-h-11 items-center rounded-xl border border-[#C9A65D] px-3 text-sm font-medium text-[#292725]">{item.label}</Link>)}
           </div>
-          <button type="button" onClick={() => { setMenuOpen(false); setCopied(false); setShareOpen(true); }}
+          <button type="button" onClick={() => { setMenuOpen(false); setShareOpen(true); }}
             className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#B99143] bg-[#FFF7E9] px-3 text-sm font-semibold text-[#292725]">
             <Share2 className="h-4 w-4" aria-hidden="true" />{copy.share}
           </button>
         </nav>}
       </header>
 
-      {shareOpen && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={() => setShareOpen(false)}>
-        <section role="dialog" aria-modal="true" aria-label={copy.share} onClick={event => event.stopPropagation()}
-          className="w-full max-w-sm rounded-2xl border-2 border-[#C9A65D] bg-[#FFFCF7] p-4 text-center shadow-xl">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#292725]">{copy.share}</h2>
-            <button type="button" onClick={() => setShareOpen(false)} aria-label={copy.close}
-              className="flex h-11 w-11 items-center justify-center rounded-lg"><X className="h-5 w-5" /></button>
-          </div>
-          <p className="mb-3 text-xs leading-5 text-[#605B54]">{copy.shareHelp}</p>
-          <div className="mx-auto w-fit rounded-xl border border-[#C9A65D] bg-white p-3">
-            <QRCodeSVG value={APP_SHARE_URL} size={192} level="H" includeMargin={false} fgColor="#222222" bgColor="#FFFFFF" />
-          </div>
-          <p dir="ltr" className="my-3 break-all text-xs text-[#605B54]">{APP_SHARE_URL}</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(APP_SHARE_URL); setCopied(true); } catch { window.prompt(copy.copyLink, APP_SHARE_URL); } }}
-              className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-[#C9A65D] bg-white px-2 text-xs font-semibold">
-              <Copy className="h-4 w-4" />{copied ? copy.copied : copy.copyLink}
-            </button>
-            <button type="button" onClick={async () => {
-              if (navigator.share) {
-                try { await navigator.share({ title: 'Dalil Tounes', url: APP_SHARE_URL }); } catch { /* Share dismissed */ }
-              } else { window.open('https://wa.me/?text=' + encodeURIComponent(APP_SHARE_URL), '_blank', 'noopener,noreferrer'); }
-            }} className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[#1C5948] px-2 text-xs font-semibold text-white">
-              <Share2 className="h-4 w-4" />{copy.shareLink}
-            </button>
-          </div>
-        </section>
-      </div>}
+      {shareOpen && <PlatformShareDialog onClose={() => setShareOpen(false)} />}
 
       {location.pathname === '/' && <div aria-label="Réseaux sociaux Dalil Tounes" className="mx-auto flex max-w-xl items-center justify-end gap-2 px-3 pt-2">
         <a href="https://www.facebook.com/daliltounes/" target="_blank" rel="noopener noreferrer"
