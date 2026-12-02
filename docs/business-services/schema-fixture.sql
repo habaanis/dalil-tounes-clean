@@ -65,3 +65,28 @@ END$$;
 RESET ROLE;
 DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_customer_orders)<>2 THEN RAISE EXCEPTION 'History changed'; END IF; END$$;
 \echo 'Business Services disposable database fixture passed'
+
+-- Owner activation authorization: fictional auth session and scoped access.
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+CREATE TABLE public.professional_profile_access(user_id uuid NOT NULL,entreprise_id text NOT NULL REFERENCES public.entreprise(id),PRIMARY KEY(user_id,entreprise_id));
+INSERT INTO public.professional_profile_access VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+
+\ir owner-settings-proposed.sql
+DO $$BEGIN
+ IF has_function_privilege('anon','public.dalil_owner_set_services_enabled(text,boolean)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous activation granted'; END IF;
+END$$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ IF public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true) IS NOT TRUE THEN RAISE EXCEPTION 'Owner activation not confirmed'; END IF;
+ BEGIN PERFORM public.dalil_owner_set_services_enabled('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true); RAISE EXCEPTION 'Other profile activation accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',NULL); RAISE EXCEPTION 'Null preference accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false) IS NOT FALSE THEN RAISE EXCEPTION 'Owner deactivation not confirmed'; END IF;
+END$$;
+SELECT set_config('request.jwt.claim.sub','',false);
+DO $$BEGIN BEGIN PERFORM public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true); RAISE EXCEPTION 'Missing identity accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END$$;
+RESET ROLE;
+
+DO $$BEGIN IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_enabled) THEN RAISE EXCEPTION 'Unexpected settings changes'; END IF; END$$;
+\echo 'Business Services owner settings fixture passed'
