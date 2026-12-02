@@ -130,13 +130,25 @@ try{
   }
   const firstVisitor=await session('visitor',A);
   const visitor=firstVisitor.page;
-  await wait(visitor.locator('.bc-public summary'));
-  await visitor.locator('.bc-public summary').click();
+  await visitor.setViewportSize({width:360,height:420});
+  const share=visitor.getByRole('button',{name:'Transmettre mes coordonnées',exact:true});
+  await wait(share);
+  await share.click();
+  const shareDialog=visitor.getByRole('dialog',{name:'Transmettre mes coordonnées',exact:true});
+  await wait(shareDialog);
+  const mobileSize=await shareDialog.evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,width:el.getBoundingClientRect().width,viewport:innerWidth,visibleHeight:window.visualViewport?.height??innerHeight}));
+  assert.ok(mobileSize.width<=mobileSize.viewport&&mobileSize.height<=mobileSize.visibleHeight,'public share exceeds mobile viewport');
+  assert.ok(mobileSize.scrollHeight>mobileSize.height,'small viewport must allow form scrolling');
+  await shareDialog.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  assert.ok(await shareDialog.evaluate(el=>el.scrollTop>0),'public share cannot scroll');
+  pass('mobile share dialog scrolls within reduced viewport');
   await visitor.getByLabel('Nom et prénom',{exact:true}).fill('Visiteur E2E fictif');
   await visitor.getByLabel('E-mail',{exact:true}).fill('visitor-e2e@example.test');
   const send=visitor.getByRole('button',{name:'Envoyer mes coordonnées',exact:true});
   assert.equal(await send.isDisabled(),true);
   await visitor.locator('.bc-public input[type=checkbox]').check();
+  await send.scrollIntoViewIfNeeded();
+  assert.ok(await send.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height??innerHeight)+1;}),'submit is unreachable');
   await send.click();
   await wait(visitor.getByText('Envoi non confirmé. Veuillez réessayer.',{exact:true}));
   assert.equal((await db(query('inbox',A))).length,1);pass('real write survives lost response');
@@ -145,6 +157,8 @@ try{
   assert.equal(posts.length,2);assert.equal(posts[0].submissionId,posts[1].submissionId);assert.notEqual(posts[0].challenge,posts[1].challenge);
   assert.equal((await db(query('inbox',A))).length,1);pass('fresh challenge retry without duplicate');
   assert.equal((await db(query('contacts',A))).length,0);pass('visitor is not added before professional approval');
+  await shareDialog.getByRole('button',{name:'Fermer',exact:true}).click();
+  assert.equal(await shareDialog.count(),0);pass('mobile share dialog closes');
 
   const other=await session('owner',A,ownerB,tokenB);
   await wait(other.page.getByText('Business Connect n’est pas encore activé pour cet établissement.',{exact:true}));
@@ -169,6 +183,35 @@ try{
   const proof=(await db(query('origins',A)))[0];
   assert.equal(proof.contact_id,accepted.id);assert.equal(proof.request_id,posts[0].submissionId);assert.equal(proof.notice_version,'bc-recontact-v1');
   pass('owner accepts into real contact with minimal provenance');
+  const scan=page.getByRole('button',{name:'Scanner un QR code',exact:true});
+  await scan.click();
+  const scanPanel=page.getByRole('article',{name:'Scanner un QR code',exact:true});
+  const pasted=scanPanel.getByLabel('Coller le contenu du QR ou un lien');
+  const reviewScan=scanPanel.getByRole('button',{name:'Vérifier et ajouter',exact:true});
+  await pasted.fill('javascript:alert(1)');
+  await reviewScan.click();
+  await wait(page.getByText('QR non reconnu. Utilisez une vCard ou un lien Internet.',{exact:true}));
+  await pasted.fill('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Commercial Test\r\nORG:Entreprise Test\r\nTEL;TYPE=CELL:+33600000000\r\nEMAIL:visitor-e2e@example.test\r\nEND:VCARD');
+  await reviewScan.click();
+  const scannedForm=page.getByRole('form',{name:'Ajouter un contact',exact:true});
+  await wait(scannedForm);
+  assert.equal(await scannedForm.getByLabel('Nom et prénom',{exact:true}).inputValue(),'Commercial Test');
+  assert.equal(await scannedForm.getByLabel('Entreprise',{exact:true}).inputValue(),'Entreprise Test');
+  assert.equal(await scannedForm.getByLabel('Téléphone',{exact:true}).inputValue(),'+33600000000');
+  assert.equal(await scannedForm.getByLabel('E-mail',{exact:true}).inputValue(),'visitor-e2e@example.test');
+  assert.equal((await db(query('contacts',A))).length,1,'scan must not save automatically');
+  await scannedForm.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await wait(scannedForm.getByText('Ce numéro ou cet e-mail est déjà utilisé dans votre carnet. Vérifiez le contact existant.',{exact:true}));
+  await scannedForm.getByRole('button',{name:'Annuler',exact:true}).click();
+  await scan.click();
+  await pasted.fill('https://example.test/contact');
+  await reviewScan.click();
+  await wait(scannedForm);
+  assert.equal(await scannedForm.getByLabel('Notes privées',{exact:true}).inputValue(),'https://example.test/contact');
+  assert.equal((await db(query('contacts',A))).length,1);
+  await scannedForm.getByRole('button',{name:'Annuler',exact:true}).click();
+  pass('QR vCard prefill, unsafe scheme rejected, link stays private, explicit confirmation and duplicate check');
+
 
   // Independent browser session: no storage copied from the preceding device.
   const second=await session('owner',A,ownerA,tokenA,true);
