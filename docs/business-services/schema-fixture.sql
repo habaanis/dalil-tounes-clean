@@ -93,12 +93,12 @@ DO $$BEGIN IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_ena
 INSERT INTO public.professional_profile_access VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
-DO $BEGIN
+DO $$BEGIN
  BEGIN PERFORM public.dalil_owner_set_services_enabled('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true); RAISE EXCEPTION 'Unapproved module activated'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END$;
+END$$;
 RESET ROLE;
-DO $BEGIN
+DO $$BEGIN
  IF EXISTS(SELECT 1 FROM public.entreprise WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' AND (business_services_available OR business_services_enabled)) THEN RAISE EXCEPTION 'Non-pilot changed'; END IF;
-END$;
+END$$;
 \echo 'Business Services owner settings fixture passed'
 \echo 'Business Services optional module approval fixture passed'
