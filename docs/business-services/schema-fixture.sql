@@ -10,7 +10,17 @@ CREATE TABLE public.dalil_boutique_products(id uuid PRIMARY KEY, entreprise_id t
 ALTER TABLE public.dalil_boutique_products ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Only approved Dalil products on approved public companies" ON public.dalil_boutique_products FOR SELECT TO anon,authenticated USING
 (status='approved' AND approved_at<=now() AND EXISTS (SELECT 1 FROM public.entreprise b WHERE b.id=dalil_boutique_products.entreprise_id AND b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie'));
-CREATE TABLE public.dalil_boutique_product_requests(id uuid PRIMARY KEY);
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+CREATE TABLE public.professional_profile_access(user_id uuid NOT NULL,entreprise_id text NOT NULL REFERENCES public.entreprise(id),PRIMARY KEY(user_id,entreprise_id));
+GRANT SELECT ON public.professional_profile_access TO authenticated;
+ALTER TABLE public.professional_profile_access ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_access_self ON public.professional_profile_access FOR SELECT TO authenticated USING(user_id=auth.uid());
+CREATE TABLE public.dalil_boutique_product_requests(id uuid PRIMARY KEY,user_id uuid NOT NULL,entreprise_id text NOT NULL,status text NOT NULL DEFAULT 'pending');
+ALTER TABLE public.dalil_boutique_product_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Merchant proposes only for assigned company" ON public.dalil_boutique_product_requests FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid() AND status='pending' AND EXISTS (SELECT 1 FROM public.professional_profile_access a WHERE a.user_id=auth.uid() AND a.entreprise_id=dalil_boutique_product_requests.entreprise_id));
+GRANT INSERT ON public.dalil_boutique_product_requests TO authenticated;
 CREATE TABLE public.dalil_boutique_customer_orders(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, entreprise_id text NOT NULL REFERENCES public.entreprise(id), product_id uuid NOT NULL REFERENCES public.dalil_boutique_products(id), kind text NOT NULL, currency text NOT NULL, unit_price numeric, amount_total numeric);
 ALTER TABLE public.dalil_boutique_customer_orders ENABLE ROW LEVEL SECURITY;
 CREATE TABLE public.fixture_push(id uuid);
@@ -67,9 +77,7 @@ DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_customer_orders)<>2 TH
 \echo 'Business Services disposable database fixture passed'
 
 -- Owner activation authorization: fictional auth session and scoped access.
-CREATE SCHEMA auth;
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-CREATE TABLE public.professional_profile_access(user_id uuid NOT NULL,entreprise_id text NOT NULL REFERENCES public.entreprise(id),PRIMARY KEY(user_id,entreprise_id));
+
 INSERT INTO public.professional_profile_access VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 
 \ir owner-settings-proposed.sql
@@ -102,3 +110,16 @@ DO $$BEGIN
 END$$;
 \echo 'Business Services owner settings fixture passed'
 \echo 'Business Services optional module approval fixture passed'
+
+-- Service proposal insert uses the assigned account and both activation gates.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ INSERT INTO public.dalil_boutique_product_requests(id,user_id,entreprise_id) VALUES('44444444-4444-4444-8444-444444444444','cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ BEGIN INSERT INTO public.dalil_boutique_product_requests(id,user_id,entreprise_id,catalogue_kind) VALUES('55555555-5555-4555-8555-555555555555','cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','service'); RAISE EXCEPTION 'Non-pilot service proposal accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+ INSERT INTO public.dalil_boutique_product_requests(id,user_id,entreprise_id,catalogue_kind) VALUES('66666666-6666-4666-8666-666666666666','cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','service');
+ PERFORM public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+END$$;
+RESET ROLE;
+\echo 'Business Services proposal permission fixture passed'
