@@ -188,6 +188,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
   const shownContactPage=Math.min(contactPage,contactPages-1);
   const start = (contact?: Contact) => {
     if (!writable || busy) return;
+    stopCamera();setScanOpen(false);
     setLiveError(''); setReviewing(null);
     setShare(null);
     setEditing(contact?.id ?? null);
@@ -263,7 +264,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     if (reviewing) setIncoming(current => current.filter(x => x.id !== reviewing));
     setReviewing(null);
     setFilter('all'); setQuery('');
-    setDraft(null); setError(''); setDuplicate(false);
+    setDraft(null); setError(''); setDuplicate(false);setScanMessage('');
   };
   const submitShare = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -363,7 +364,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
       </div>
       <label>{t.note}<textarea maxLength={2000} value={draft.note} onChange={e => change('note', e.target.value)} /></label>
       {error && <p role="alert" className="bc-error">{error}</p>}
-      <div className="bc-row"><button className="bc-primary" type="submit">{duplicate ? t.proceed : t.save}</button><button type="button" onClick={() => { setDraft(null); setReviewing(null); }}>{t.cancel}</button></div>
+      <div className="bc-row"><button className="bc-primary" type="submit">{duplicate ? t.proceed : t.save}</button><button type="button" onClick={() => { setDraft(null); setReviewing(null);setScanMessage(''); }}>{t.cancel}</button></div>
     </form>}
     <div className="bc-row"><label>{t.search}<input type="search" value={query} onChange={e => {setQuery(e.target.value);setContactPage(0);}} /></label></div>
     <div className="bc-row" role="group" aria-label={t.kind}>{(['all', ...kinds] as const).map(k => <button key={k} type="button" aria-pressed={filter === k} onClick={() => {setFilter(k);setContactPage(0);}}>{t[k]} ({k === 'all' ? contacts.length : contacts.filter(c => c.kind === k).length})</button>)}</div>
