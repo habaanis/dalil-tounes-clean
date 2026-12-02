@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {splitBusinessCatalogue,normalizeServiceDraft} from '../src/lib/businessServicesCatalogue.mjs';
+const legacy={id:'legacy'},product={id:'p',kind:'product',published:true},service={id:'s',kind:'service',published:true},draft={id:'d',kind:'service',published:false},unconfirmed={id:'u',kind:'service'},unknown={id:'x',kind:'unknown'};
+const all=[legacy,product,service,draft,unconfirmed,unknown,service];
+assert.deepEqual(splitBusinessCatalogue(all,false),{products:[legacy,product],services:[]});
+assert.deepEqual(splitBusinessCatalogue(all,true),{products:[legacy,product],services:[service]});
+assert.deepEqual(splitBusinessCatalogue(all,'true').services,[]);
+assert.deepEqual(splitBusinessCatalogue([],true),{products:[],services:[]});
+assert.deepEqual(splitBusinessCatalogue([{...service,published:false}],true).services,[]);
+const base={title:' Étude ',description:' Description ',category:' Conseil ',kind:'service',mode:'quote',price:'35'};
+assert.deepEqual(normalizeServiceDraft(base),{title:'Étude',description:'Description',category:'Conseil',kind:'service',mode:'quote'});
+assert.equal(normalizeServiceDraft({...base,mode:'order',price:'35.50'}).price,35.5);
+for(const price of ['','0','-1','1e2','Infinity','NaN','0.001','100001']) assert.equal(normalizeServiceDraft({...base,mode:'order',price}),null);
+for(const patch of [{title:' '},{title:'a'},{title:'a'.repeat(121)},{description:'a'.repeat(1001)},{category:'a'.repeat(61)},{kind:'other'},{mode:'other'}]) assert.equal(normalizeServiceDraft({...base,...patch}),null);
+console.log('Business Services catalogue: visibility, no duplicates, legacy products and validation checks OK.');
