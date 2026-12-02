@@ -277,13 +277,11 @@ export const Jobs = () => {
             </span>
             <h2 className="public-heading mb-2 font-serif text-xl text-[#292725]">{copy.candidateTitle}</h2>
             <p className="mb-3 flex-1 text-sm leading-5 text-[#514B43]">{copy.candidateDescription}</p>
-            <button
-              type="button"
-              onClick={() => setRequestMode('candidate')}
+            <Link to="/candidate-profile"
               className="w-full rounded-lg border border-[#D4AF37] bg-white px-4 py-2.5 text-sm font-semibold text-[#292725] transition hover:bg-[#fcfaf5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
             >
               {copy.candidateButton}
-            </button>
+            </Link>
           </motion.article>
         </div>
       </section>
