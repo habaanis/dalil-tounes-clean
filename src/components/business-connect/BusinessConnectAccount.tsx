@@ -6,7 +6,30 @@ import { createBusinessConnectStore } from '../../lib/businessConnectStore.mjs';
 import type { BusinessConnectStore, ConnectRequest } from '../../lib/businessConnectStore.mjs';
 import type { Contact } from '../../pages/BusinessConnectPreview';
 
-export const businessConnectPilotEnabled = import.meta.env.VITE_BUSINESS_CONNECT_PILOT === 'true';
+// Private pilot only. False remains an explicit emergency build switch.
+// The database pilot row and existing RLS are authoritative.
+export const businessConnectPilotEnabled = import.meta.env.VITE_BUSINESS_CONNECT_PILOT !== 'false';
+export const businessConnectPilotScopeId = '36f84b99-2c37-47d1-91ba-4c35cda8c1af';
+export function useBusinessConnectPilot(ownerId:string|undefined,scopeId:string|undefined,getClient:()=>SupabaseClient|Promise<SupabaseClient>) {
+  const identity=businessConnectPilotEnabled&&ownerId&&scopeId===businessConnectPilotScopeId?ownerId+':'+scopeId:'';
+  const [verified,setVerified]=useState('');
+  useEffect(()=>{
+    let active=true;
+    setVerified('');
+    if(!identity||!ownerId||!scopeId)return;
+    void (async()=>{
+      try{
+        const client=await getClient();
+        const auth=await client.auth.getUser();
+        if(auth.error||auth.data.user?.id!==ownerId||auth.data.user?.is_anonymous===true)return;
+        const result=await client.from('dalil_business_connect_pilots').select('scope_id').eq('scope_id',scopeId).maybeSingle();
+        if(active&&!result.error&&result.data?.scope_id===scopeId)setVerified(identity);
+      }catch{ /* Missing table, offline, or denied: keep the module hidden. */ }
+    })();
+    return()=>{active=false;};
+  },[identity,ownerId,scopeId,getClient]);
+  return Boolean(identity&&verified===identity);
+}
 type Brand = 'Dalil Tounes' | 'Lienora France';
 type Locale = 'fr'|'en'|'ar';
 type Ready = {status:'ready';store:BusinessConnectStore;contacts:Contact[];incoming:ConnectRequest[];writable:boolean};
