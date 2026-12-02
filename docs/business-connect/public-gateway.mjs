@@ -39,7 +39,7 @@ function validInput(value,validScope){
   if(typeof value.challenge!=='string'||value.challenge.length<1||value.challenge.length>2048||!/^[\x21-\x7e]+$/.test(value.challenge))return null;
   return {profileId:value.profileId,requestId:value.submissionId.toLowerCase(),fields,challenge:value.challenge};
 }
-export function createPublicConnectHandler({enabled=false,allowedOrigins=[],validScope=id=>typeof id==='string'&&scopePattern.test(id),available,verify,receive,now=()=>Date.now()}){
+export function createPublicConnectHandler({enabled=false,sitekey='',allowedOrigins=[],validScope=id=>typeof id==='string'&&scopePattern.test(id),available,verify,receive,now=()=>Date.now()}){
   const origins=new Set(allowedOrigins.filter(origin=>{try{const u=new URL(origin);return u.protocol==='https:'&&u.origin===origin&&!u.username&&!u.password;}catch{return false;}}));
   return async req=>{
     const origin=req.headers.get('origin')||'';
@@ -49,7 +49,8 @@ export function createPublicConnectHandler({enabled=false,allowedOrigins=[],vali
     try{
       if(req.method==='GET'){
         const id=new URL(req.url).searchParams.get('profileId');
-        return reply({available:validScope(id)&&await available(id)===true},200,origin);
+        const ready=validScope(id)&&await available(id)===true;
+        return reply(ready&&sitekey?{available:true,sitekey}:{available:ready},200,origin);
       }
       if(req.method!=='POST')return reply({error:'method'},405,origin);
       let body;

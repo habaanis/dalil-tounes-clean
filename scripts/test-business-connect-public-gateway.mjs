@@ -7,10 +7,14 @@ const proof={success:true,hostname:'preview.example.test',action:'business_conne
 let writes=[],available=true,verification=proof,accepted=true,checks=0,verifies=0;
 const opts={enabled:true,allowedOrigins:[origin],now:()=>now,available:async id=>available&&id===scope,verify:async()=>{verifies++;return verification;},receive:async data=>{writes.push(data);return accepted;}};
 const handler=createPublicConnectHandler(opts);
+const configured=createPublicConnectHandler({...opts,sitekey:'public-fixture-key'});
 const post=(body=input,src=origin,headers={})=>new Request(url,{method:'POST',headers:{origin:src,'content-type':'application/json',...headers},body:typeof body==='string'?body:JSON.stringify(body)});
 const expect=async(request,status,body,fn=handler)=>{const response=await fn(request);assert.equal(response.status,status);if(body)assert.deepEqual(await response.json(),body);checks++;return response;};
 await expect(new Request(url+'?profileId='+scope,{headers:{origin}}),200,{available:true});
 await expect(new Request(url+'?profileId=missing',{headers:{origin}}),200,{available:false});
+await expect(new Request(url+'?profileId='+scope,{headers:{origin}}),200,{available:true,sitekey:'public-fixture-key'},configured);
+await expect(new Request(url+'?profileId='+scope,{headers:{origin}}),200,{available:false},createPublicConnectHandler({...opts,enabled:false,sitekey:'public-fixture-key'}));
+await expect(new Request(url+'?profileId=other',{headers:{origin}}),200,{available:false},configured);
 await expect(post(),503,{error:'unavailable'},createPublicConnectHandler({...opts,enabled:false}));
 await expect(post(input,'https://evil.example.test'),403,{error:'forbidden'});
 await expect(post(input,'https://preview.example.test.evil.test'),403,{error:'forbidden'});
@@ -42,3 +46,11 @@ await expect(post({...input,challenge:'renewed-challenge-token'}),200,{accepted:
 await expect(post({...input,submissionId:'87654321-4321-4321-8321-cba987654321'}),200,{accepted:true});assert.notEqual(writes[0].requestId,writes[2].requestId);
 accepted=false;await expect(post(),503,{error:'unavailable'});
 console.log('Business Connect public gateway: '+checks+' HTTP checks passed; no production requests.');
+
+const {pilotConfig,expectedProject,pilotScope,allowedOrigins}=await import('../docs/business-connect/public-pilot-config.mjs');
+const env={SUPABASE_URL:expectedProject,SUPABASE_SERVICE_ROLE_KEY:'fixture-server-value',BUSINESS_CONNECT_TURNSTILE_SITE_KEY:'fixture-real-shape-public',BUSINESS_CONNECT_TURNSTILE_SECRET:'fixture-real-shape-private',BUSINESS_CONNECT_PUBLIC_ENABLED:'true'};
+const cfg=overrides=>pilotConfig(key=>({...env,...overrides})[key]);
+assert.equal(cfg({}).enabled,true);
+for(const overrides of [{BUSINESS_CONNECT_PUBLIC_ENABLED:'false'},{BUSINESS_CONNECT_TURNSTILE_SITE_KEY:''},{BUSINESS_CONNECT_TURNSTILE_SECRET:''},{SUPABASE_URL:'https://foreign.supabase.co'},{BUSINESS_CONNECT_TURNSTILE_SITE_KEY:'1x00000000000000000000AA'},{BUSINESS_CONNECT_TURNSTILE_SECRET:'1x0000000000000000000000000000000AA'}])assert.equal(cfg(overrides).enabled,false);
+assert.ok(pilotScope&&allowedOrigins.every(o=>o.startsWith('https://')&&!o.includes('vercel.app')&&!o.includes('pages.dev')));
+console.log('Business Connect pilot config: disabled/missing/dummy/foreign-project guards passed.');
