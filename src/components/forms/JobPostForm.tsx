@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import TalentContactForm from './TalentContactForm';
 import { CheckCircle } from 'lucide-react';
 import { submitEmploymentRequest } from '../../lib/employmentIntake';
 import { useLanguage } from '../../context/LanguageContext';
@@ -104,6 +106,8 @@ export default function JobPostForm({
     }
   };
 
+  if (mode === 'candidate-contact' && candidateId) return <TalentContactForm candidateId={candidateId} />;
+  if (!isEmployer) return <Link to={mode === 'candidate-contact' ? '/candidats' : '/candidate-profile'} className="block rounded-lg bg-[#292725] p-3 text-center text-white">{copy.candidateButton}</Link>;
   return (
     <form data-public-form="true" onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-[#D4AF37] bg-[#FCF8F0] p-4">
