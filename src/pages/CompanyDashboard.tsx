@@ -1,3 +1,4 @@
+import BusinessConnectAccount, { businessConnectPilotEnabled } from '../components/business-connect/BusinessConnectAccount';
 import { useState, useEffect } from 'react';
 import { Briefcase, Users, Building2, Settings, LogOut } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -5,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import {supabase} from '../lib/supabaseClient';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
 import JobPostForm from '../components/forms/JobPostForm';
+
+const getConnectClient = () => supabase;
 
 interface CompanyDashboardProps {
   onNavigate: (page: any) => void;
@@ -15,7 +18,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
-  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings'>('jobs');
+  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'connect'>('jobs');
   const [accounts,setAccounts]=useState<string[]>([]);
   const [accountError,setAccountError]=useState(false);
   useEffect(()=>{let current=true;setAccounts([]);setAccountError(false);
@@ -91,6 +94,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
             {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
+              {businessConnectPilotEnabled && user && accounts.length>0 && <button type="button" onClick={()=>setActiveTab('connect')} className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50"><Users className="w-5 h-5"/>Business Connect</button>}
               <button
                 onClick={() => setActiveTab('jobs')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
@@ -129,6 +133,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
           <div className="flex-1">
             <div className="bg-white rounded-lg shadow-sm p-6">
+              {businessConnectPilotEnabled && activeTab==='connect' && user && accounts.map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab === 'jobs' && (
                 <div>
                   <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr("Publier une offre d'emploi", "نشر عرض عمل")}</h2>
