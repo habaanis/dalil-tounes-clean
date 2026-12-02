@@ -9,7 +9,9 @@ alter table public.emploi_public_talents add column if not exists availability t
 create or replace function public.dalil_talent_consent_guard()
 returns trigger language plpgsql set search_path = '' as $$
 begin
+  -- Managed profiles are never exposed via the old candidate view.
   if new.talent_publish_requested then
+    new.visibility := 'private';
     if TG_OP = 'INSERT' then new.talent_consent_at := now();
     elsif not old.talent_publish_requested then new.talent_consent_at := now();
     else new.talent_consent_at := old.talent_consent_at;
@@ -29,8 +31,11 @@ drop trigger if exists dalil_talent_consent_guard on public.candidates;
 create trigger dalil_talent_consent_guard before insert or update on public.candidates for each row execute function public.dalil_talent_consent_guard();
 
 -- Existing owner policy and withdrawal trigger remain in place.
+create unique index if not exists dalil_candidates_single_owner on public.candidates(created_by) where created_by is not null;
 create policy dalil_talent_admin_read on public.candidates for select to authenticated using ((select public.dalil_registration_is_admin()));
 grant select on public.emploi_public_talents to anon, authenticated;
+revoke truncate, trigger, references on public.emploi_public_talents from anon, authenticated;
+revoke truncate, trigger, references on public.candidates from anon, authenticated;
 revoke insert, update on public.emploi_public_talents from anon, authenticated;
 -- Administration is deliberately checked in the function; lock the source profile so an edit and approval cannot race.
 create or replace function public.dalil_talent_publish(p_id uuid)
@@ -66,7 +71,7 @@ grant select on public.emploi_talent_contacts to authenticated;
 grant insert(candidate_id,company,email,message) on public.emploi_talent_contacts to authenticated;
 grant update(status) on public.emploi_talent_contacts to authenticated;
 create policy dalil_contacts_create on public.emploi_talent_contacts for insert to authenticated with check (
- recruiter_id=(select auth.uid()) and status='pending' and exists(select 1 from public.emploi_public_talents t where t.id=candidate_id)
+ recruiter_id=(select auth.uid()) and status='pending' and lower(email)=lower(coalesce((select auth.jwt())->>'email','')) and exists(select 1 from public.emploi_public_talents t where t.id=candidate_id)
 );
 create policy dalil_contacts_read on public.emploi_talent_contacts for select to authenticated using (
  recruiter_id=(select auth.uid()) or (select public.dalil_registration_is_admin()) or
@@ -74,6 +79,15 @@ create policy dalil_contacts_read on public.emploi_talent_contacts for select to
 );
 create policy dalil_contacts_admin_update on public.emploi_talent_contacts for update to authenticated using ((select public.dalil_registration_is_admin()) and status='pending') with check ((select public.dalil_registration_is_admin()) and status in ('approved','rejected'));
 create policy dalil_contacts_candidate_update on public.emploi_talent_contacts for update to authenticated using (status='approved' and exists(select 1 from public.candidates c where c.id=candidate_id and c.created_by=(select auth.uid()))) with check (status in ('accepted','declined') and exists(select 1 from public.candidates c where c.id=candidate_id and c.created_by=(select auth.uid())));
+create or replace function public.dalil_talent_contact_transition()
+returns trigger language plpgsql set search_path = '' as $
+begin
+  if old.status='pending' and new.status in ('approved','rejected') and public.dalil_registration_is_admin() then return new; end if;
+  if old.status='approved' and new.status in ('accepted','declined') and exists (select 1 from public.candidates c where c.id=old.candidate_id and c.created_by=(select auth.uid())) then return new; end if;
+  raise exception 'Invalid status transition' using errcode='42501';
+end $;
+revoke all on function public.dalil_talent_contact_transition() from public, anon, authenticated;
+create trigger dalil_talent_contact_transition before update on public.emploi_talent_contacts for each row execute function public.dalil_talent_contact_transition();
 create index emploi_talent_contacts_candidate_idx on public.emploi_talent_contacts(candidate_id);
 create index emploi_talent_contacts_recruiter_idx on public.emploi_talent_contacts(recruiter_id);
 create index emploi_talent_contacts_status_idx on public.emploi_talent_contacts(status);
