@@ -139,7 +139,7 @@ Deno.serve(async req => {
     }
     // The exact merchant and product must still be publicly published.
     const {data:company,error:companyError}=await db.from("entreprise")
-      .select("id,business_services_enabled").eq("id",profileId).eq("approved",true).eq("statut_publication","Publié")
+      .select("id,business_services_available,business_services_enabled").eq("id",profileId).eq("approved",true).eq("statut_publication","Publié")
       .eq("statut_validation","publie").maybeSingle();
     if(companyError)return reply({error:"Business unavailable"},503,origin);
     if(!company)return reply({error:"Business unavailable"},404,origin);
@@ -150,7 +150,7 @@ Deno.serve(async req => {
     if(!product||!product.approved_at||Date.parse(product.approved_at)>Date.now()||
       !["quote","order"].includes(product.mode)||product.currency!=="TND")
       return reply({error:"Product unavailable"},404,origin);
-    if(product.catalogue_kind!=="product"&&(product.catalogue_kind!=="service"||company.business_services_enabled!==true))
+    if(product.catalogue_kind!=="product"&&(product.catalogue_kind!=="service"||company.business_services_available!==true||company.business_services_enabled!==true))
       return reply({error:"Product unavailable"},404,origin);
     const price=product.mode==="order"?Number(product.price):null;
     if(product.mode==="order"&&(!Number.isFinite(price)||price===null||price<=0||price>100000))
