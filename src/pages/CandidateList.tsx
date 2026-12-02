@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Award, Clock, MapPin, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SEOHead } from '../components/SEOHead';
-import JobPostForm from '../components/forms/JobPostForm';
+import TalentContactForm from '../components/forms/TalentContactForm';
+import { educationOptions, educationLabel } from '../components/forms/CandidateForm';
 import { useLanguage } from '../context/LanguageContext';
 import { getCandidateSelectionTranslations } from '../lib/candidateSelectionTranslations';
 import { supabase } from '../lib/supabaseClient';
@@ -16,6 +17,8 @@ interface PublicCandidate {
   languages: string[] | null;
   desired_contracts: string[] | null;
   updated_at: string;
+  education_level: string | null;
+  availability: string | null;
 }
 
 type ExperienceFilter = 'all' | '0-1' | '2-5' | '6+';
@@ -57,6 +60,10 @@ export default function CandidateList() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [experienceFilter, setExperienceFilter] = useState<ExperienceFilter>('all');
+  const [educationFilter, setEducationFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const studyLabel = ({fr:'Niveau d’études',ar:'المستوى الدراسي',en:'Education level',it:'Livello di studi',ru:'Образование'}[language] || 'Niveau d’études');
+  const anyStudy = ({fr:'Tous les niveaux',ar:'كل المستويات',en:'All levels',it:'Tutti i livelli',ru:'Все уровни'}[language] || 'Tous les niveaux');
   const [selectedCandidate, setSelectedCandidate] = useState<PublicCandidate | null>(null);
 
   useEffect(() => {
@@ -65,7 +72,7 @@ export default function CandidateList() {
     const loadCandidates = async () => {
       const { data, error: queryError } = await supabase
         .from('emploi_public_talents')
-        .select('id, city, category, skills, experience_years, languages, desired_contracts, updated_at')
+        .select('id, city, category, skills, experience_years, languages, desired_contracts, updated_at, education_level, availability')
         .order('updated_at', { ascending: false });
 
       if (!active) return;
@@ -113,6 +120,7 @@ export default function CandidateList() {
 
         return (!selectedCity || candidate.city === selectedCity)
           && matchesExperience
+          && (!educationFilter || candidate.education_level === educationFilter)
           && (!query || haystack.includes(query));
       })
       .sort((first, second) => {
@@ -122,8 +130,11 @@ export default function CandidateList() {
         if (experienceDifference) return experienceDifference;
         return new Date(second.updated_at).getTime() - new Date(first.updated_at).getTime();
       });
-  }, [candidates, experienceFilter, searchTerm, selectedCity]);
+  }, [candidates, experienceFilter, searchTerm, selectedCity, educationFilter]);
 
+  useEffect(() => setPage(1), [experienceFilter, searchTerm, selectedCity, educationFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredCandidates.length / 10));
+  const currentPage = Math.min(page, pageCount);
   return (
     <main className="public-surface min-h-screen bg-[#F8F6F2] px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
       <SEOHead
@@ -138,6 +149,7 @@ export default function CandidateList() {
           <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-[#9A7418]">{copy.eyebrow}</p>
           <h1 className="public-title mb-3 font-serif text-3xl text-[#292725] md:text-5xl">{copy.title}</h1>
           <p className="mx-auto max-w-3xl text-sm leading-7 text-gray-700 md:text-base">{copy.subtitle}</p>
+          <Link to="/candidate-profile" className="mt-4 inline-flex rounded-lg bg-[#292725] px-4 py-2 text-sm font-semibold text-white">{copy.submitProfile}</Link>
         </header>
 
         <section className="mb-8 grid gap-4 md:grid-cols-2" aria-label={copy.methodTitle}>
@@ -153,7 +165,7 @@ export default function CandidateList() {
         </section>
 
         <section className="mb-5 rounded-xl border border-[#D4AF37] bg-white p-4 shadow-sm">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-4">
             <label className="md:col-span-1">
               <span className="mb-2 block text-sm font-medium text-[#292725]">{copy.searchLabel}</span>
               <span className="relative block">
@@ -183,6 +195,7 @@ export default function CandidateList() {
                 <option value="6+">{copy.experience6plus}</option>
               </select>
             </label>
+            <label><span className="mb-2 block text-sm font-medium">{studyLabel}</span><select className="w-full rounded-lg border border-[#D4AF37] px-3 py-3 text-sm" value={educationFilter} onChange={event=>setEducationFilter(event.target.value)}><option value="">{anyStudy}</option>{educationOptions.map(o=><option key={o} value={o}>{educationLabel(o,language)}</option>)}</select></label>
           </div>
         </section>
 
@@ -194,7 +207,7 @@ export default function CandidateList() {
             <Sparkles className="mx-auto mb-4 h-10 w-10 text-[#9A7418]" aria-hidden="true" />
             <h2 className="public-heading mb-3 font-serif text-2xl text-[#292725]">{copy.emptyTitle}</h2>
             <p className="mx-auto mb-6 max-w-2xl text-sm leading-6 text-gray-600">{copy.emptyText}</p>
-            <Link to="/jobs" className="inline-flex rounded-lg bg-[#292725] px-5 py-3 text-sm font-semibold text-white hover:bg-[#514B43]">
+            <Link to="/candidate-profile" className="inline-flex rounded-lg bg-[#292725] px-5 py-3 text-sm font-semibold text-white hover:bg-[#514B43]">
               {copy.submitProfile}
             </Link>
           </section>
@@ -202,7 +215,7 @@ export default function CandidateList() {
 
         {!loading && !error && filteredCandidates.length > 0 && (
           <section className="grid gap-5 md:grid-cols-2">
-            {filteredCandidates.map((candidate) => {
+            {filteredCandidates.slice((currentPage-1)*10,currentPage*10).map((candidate) => {
               const score = profileScore(candidate);
               const experience = candidate.experience_years || 0;
               return (
@@ -218,6 +231,8 @@ export default function CandidateList() {
                     <span className="rounded-full bg-[#292725] px-3 py-1 text-xs font-medium text-[#D4AF37]">{score}%</span>
                   </div>
 
+                  {candidate.education_level && <p className="mb-2 text-sm">{educationLabel(candidate.education_level,language)}</p>}
+                  {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {candidate.availability}</p>}
                   {candidate.skills?.length ? (
                     <div className="mb-4 flex flex-wrap gap-2">
                       {candidate.skills.slice(0, 6).map((skill) => <span key={skill} className="rounded-full border border-[#D4AF37] px-2.5 py-1 text-xs text-gray-700">{skill}</span>)}
@@ -234,6 +249,7 @@ export default function CandidateList() {
           </section>
         )}
 
+        {pageCount>1&&<nav aria-label="Pagination" className="mt-4 flex items-center justify-center gap-3"><button aria-label="Previous" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">‹</button><span>{currentPage} / {pageCount}</span><button aria-label="Next" disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">›</button></nav>}
         <div className="mt-8 text-center">
           <Link to="/jobs" className="text-sm font-semibold text-[#292725] underline decoration-[#D4AF37] underline-offset-4">{copy.backToJobs}</Link>
         </div>
@@ -247,7 +263,7 @@ export default function CandidateList() {
               <button type="button" onClick={() => setSelectedCandidate(null)} aria-label={copy.close} className="rounded-full p-2 text-white hover:bg-white/15"><X className="h-6 w-6" aria-hidden="true" /></button>
             </div>
             <div className="max-h-[calc(100vh-8rem)] overflow-y-auto p-4 md:p-7">
-              <JobPostForm mode="candidate-contact" candidateId={selectedCandidate.id} initialTitle={`${selectedCandidate.category || copy.profileFallback} · ${selectedCandidate.city || ''}`} onSuccess={() => setSelectedCandidate(null)} />
+              <TalentContactForm candidateId={selectedCandidate.id} />
             </div>
           </div>
         </div>
