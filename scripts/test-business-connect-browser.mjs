@@ -198,10 +198,13 @@ try{
   pass('real vCard file exports full contact list without private notes');
   const size=await page.locator('.bc-account').evaluate(el=>({width:el.getBoundingClientRect().width,viewport:innerWidth,scroll:document.documentElement.scrollWidth}));
   assert.ok(size.width<=size.viewport&&size.scroll<=size.viewport+2,'horizontal mobile overflow');
-  await page.locator('.bc-preview').getByLabel('Langue',{exact:true}).selectOption('ar');
-  assert.equal(await page.locator('.bc-preview').getAttribute('dir'),'rtl');
+  const languageSelect=page.locator('.bc-preview select').filter({has:page.locator('option[value="ar"]')});
+  assert.equal(await languageSelect.count(),1);
+  await languageSelect.selectOption('ar');
+  await wait(page.locator('.bc-preview[dir="rtl"]'));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'RTL overflow');
-  await page.locator('.bc-preview select').first().selectOption('fr');
+  await languageSelect.selectOption('fr');
+  await wait(page.locator('.bc-preview[dir="ltr"][lang="fr"]'));
   pass('compact mobile layout and RTL');
   await contact.getByRole('button',{name:'Supprimer',exact:true}).click();
   await contact.waitFor({state:'detached',...timeout});
