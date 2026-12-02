@@ -25,7 +25,7 @@ INSERT INTO public.dalil_boutique_products VALUES ('11111111-1111-4111-8111-1111
 \ir schema-proposed.sql
 DO $$BEGIN
  IF (SELECT catalogue_kind FROM public.dalil_boutique_products WHERE id='11111111-1111-4111-8111-111111111111') IS DISTINCT FROM 'product' THEN RAISE EXCEPTION 'Legacy product changed'; END IF;
- IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_enabled) THEN RAISE EXCEPTION 'Unexpected automatic activation'; END IF;
+ IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_enabled OR business_services_available) THEN RAISE EXCEPTION 'Unexpected automatic activation'; END IF;
 END$$;
 INSERT INTO public.dalil_boutique_products(id,entreprise_id,status,approved_at,mode,currency,price,catalogue_kind) VALUES
 ('22222222-2222-4222-8222-222222222222','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approved',now()-interval '1 day','order','TND',40,'service'),
@@ -43,7 +43,7 @@ DO $$BEGIN
  INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','order','TND',20,20);
 END$$;
 RESET ROLE;
-UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+UPDATE public.entreprise SET business_services_available=true,business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 SET ROLE anon;
 DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_products)<>2 THEN RAISE EXCEPTION 'Enabled service not visible or draft leaked'; END IF; END$$;
 RESET ROLE;
@@ -89,4 +89,16 @@ DO $$BEGIN BEGIN PERFORM public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-
 RESET ROLE;
 
 DO $$BEGIN IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_enabled) THEN RAISE EXCEPTION 'Unexpected settings changes'; END IF; END$$;
+-- A second account assignment alone does not grant the optional module.
+INSERT INTO public.professional_profile_access VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $BEGIN
+ BEGIN PERFORM public.dalil_owner_set_services_enabled('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true); RAISE EXCEPTION 'Unapproved module activated'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END$;
+RESET ROLE;
+DO $BEGIN
+ IF EXISTS(SELECT 1 FROM public.entreprise WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' AND (business_services_available OR business_services_enabled)) THEN RAISE EXCEPTION 'Non-pilot changed'; END IF;
+END$;
 \echo 'Business Services owner settings fixture passed'
+\echo 'Business Services optional module approval fixture passed'
