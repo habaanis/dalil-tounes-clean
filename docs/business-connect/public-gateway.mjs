@@ -3,6 +3,7 @@ const action='business_connect';
 const notice='bc-recontact-v1';
 const maxBytes=8192;
 const scopePattern=/^[a-zA-Z0-9_-]{1,100}$/;
+const submissionPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const emailPattern=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern=/^\+?[\d ().-]+$/;
 const reply=(body,status,origin)=>new Response(JSON.stringify(body),{status,headers:{
@@ -25,7 +26,7 @@ async function readJson(req){
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw Error('json');}
 }
 function validInput(value,validScope){
-  if(!value||typeof value!=='object'||Array.isArray(value)||!validScope(value.profileId)||value.consent!==true||value.notice!==notice)return null;
+  if(!value||typeof value!=='object'||Array.isArray(value)||!validScope(value.profileId)||value.consent!==true||value.notice!==notice||typeof value.submissionId!=='string'||!submissionPattern.test(value.submissionId))return null;
   const fields={};
   for(const [key,max] of [['name',150],['company',150],['phone',150],['email',254]]){
     const val=value[key];if(typeof val!=='string'||val.length>max||/[\u0000-\u001f\u007f]/.test(val))return null;
@@ -36,14 +37,7 @@ function validInput(value,validScope){
   const digits=fields.phone.replace(/[^\d+]/g,'').replace(/^00/,'+');
   if(fields.phone&&(!phonePattern.test(fields.phone)||!/^\+?\d{5,18}$/.test(digits)))return null;
   if(typeof value.challenge!=='string'||value.challenge.length<1||value.challenge.length>2048||!/^[\x21-\x7e]+$/.test(value.challenge))return null;
-  return {profileId:value.profileId,fields,challenge:value.challenge};
-}
-async function requestId(token){
-  // Stable UUID for a redeemed challenge. No raw challenge token in the database.
-  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bc-v1:'+token)));
-  hash[6]=(hash[6]&15)|64;hash[8]=(hash[8]&63)|128;
-  const hex=Array.from(hash.slice(0,16),b=>b.toString(16).padStart(2,'0')).join('');
-  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+  return {profileId:value.profileId,requestId:value.submissionId.toLowerCase(),fields,challenge:value.challenge};
 }
 export function createPublicConnectHandler({enabled=false,allowedOrigins=[],validScope=id=>typeof id==='string'&&scopePattern.test(id),available,verify,receive,now=()=>Date.now()}){
   const origins=new Set(allowedOrigins.filter(origin=>{try{const u=new URL(origin);return u.protocol==='https:'&&u.origin===origin&&!u.username&&!u.password;}catch{return false;}}));
@@ -67,8 +61,8 @@ export function createPublicConnectHandler({enabled=false,allowedOrigins=[],vali
       const age=now()-Date.parse(result?.challenge_ts||'');
       if(result?.success!==true||result.hostname!==new URL(origin).hostname||result.action!==action||result.cdata!==input.profileId||!Number.isFinite(age)||age < -10000||age > 300000)
         return reply({error:'verification'},403,origin);
-      const id=await requestId(input.challenge);
-      const accepted=await receive({scopeId:input.profileId,requestId:id,...input.fields,agreed:true,notice});
+      // A retry requires fresh challenge verification, but retains the same receipt ID.
+      const accepted=await receive({scopeId:input.profileId,requestId:input.requestId,...input.fields,agreed:true,notice});
       if(accepted!==true)return reply({error:'unavailable'},503,origin);
       return reply({accepted:true},200,origin);
     }catch{return reply({error:'unavailable'},503,origin);}
