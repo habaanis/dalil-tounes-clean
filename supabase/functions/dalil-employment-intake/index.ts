@@ -45,6 +45,10 @@ Deno.serve(async request => {
     const str = (key: string, max: number) => String(body[key] ?? '').trim().slice(0, max);
     const id = str('requestId', 36);
     const mode = str('mode', 40);
+    // Candidate profiles and introductions now use the private Supabase talent workflow.
+    if (mode === 'candidate' || mode === 'candidate-contact' || mode === 'candidate-info') {
+      return json({ success: false, error: 'Use the talent profile or introduction form', code: 'TALENT_WORKFLOW_MOVED' }, 410, headers);
+    }
     const title = str('title', 180);
     const phone = str('phone', 48);
     const email = str('email', 254);
