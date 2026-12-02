@@ -159,6 +159,7 @@ export interface CvPortfolioPresentationProps {
   hoursBadge?: string;
   practicalContent?: ReactNode;
   boutiqueContent?: ReactNode;
+  contactShareContent?: ReactNode;
   onShare: () => void;
   socialActions?: PortfolioAction[];
   onDownloadContact: () => void;
@@ -187,6 +188,7 @@ export function CvPortfolioPresentation({
   hoursBadge,
   practicalContent,
   boutiqueContent,
+  contactShareContent,
   onShare,
   socialActions = [],
   onDownloadContact,
@@ -463,6 +465,7 @@ export function CvPortfolioPresentation({
                 </section>
               )}
               {activeTab === 'gallery' && galleryBlock}
+              {contactShareContent}
               {notice && <p className="cvp-notice" role="status">{notice}</p>}
             </div>
           </div>
