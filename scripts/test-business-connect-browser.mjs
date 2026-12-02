@@ -130,13 +130,25 @@ try{
   }
   const firstVisitor=await session('visitor',A);
   const visitor=firstVisitor.page;
-  await wait(visitor.locator('.bc-public summary'));
-  await visitor.locator('.bc-public summary').click();
+  await visitor.setViewportSize({width:360,height:420});
+  const share=visitor.getByRole('button',{name:'Transmettre mes coordonnées',exact:true});
+  await wait(share);
+  await share.click();
+  const shareDialog=visitor.getByRole('dialog',{name:'Transmettre mes coordonnées',exact:true});
+  await wait(shareDialog);
+  const mobileSize=await shareDialog.evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight,width:el.getBoundingClientRect().width,viewport:innerWidth,visibleHeight:window.visualViewport?.height??innerHeight}));
+  assert.ok(mobileSize.width<=mobileSize.viewport&&mobileSize.height<=mobileSize.visibleHeight,'public share exceeds mobile viewport');
+  assert.ok(mobileSize.scrollHeight>mobileSize.height,'small viewport must allow form scrolling');
+  await shareDialog.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  assert.ok(await shareDialog.evaluate(el=>el.scrollTop>0),'public share cannot scroll');
+  pass('mobile share dialog scrolls within reduced viewport');
   await visitor.getByLabel('Nom et prénom',{exact:true}).fill('Visiteur E2E fictif');
   await visitor.getByLabel('E-mail',{exact:true}).fill('visitor-e2e@example.test');
   const send=visitor.getByRole('button',{name:'Envoyer mes coordonnées',exact:true});
   assert.equal(await send.isDisabled(),true);
   await visitor.locator('.bc-public input[type=checkbox]').check();
+  await send.scrollIntoViewIfNeeded();
+  assert.ok(await send.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=(window.visualViewport?.height??innerHeight)+1;}),'submit is unreachable');
   await send.click();
   await wait(visitor.getByText('Envoi non confirmé. Veuillez réessayer.',{exact:true}));
   assert.equal((await db(query('inbox',A))).length,1);pass('real write survives lost response');
@@ -145,6 +157,8 @@ try{
   assert.equal(posts.length,2);assert.equal(posts[0].submissionId,posts[1].submissionId);assert.notEqual(posts[0].challenge,posts[1].challenge);
   assert.equal((await db(query('inbox',A))).length,1);pass('fresh challenge retry without duplicate');
   assert.equal((await db(query('contacts',A))).length,0);pass('visitor is not added before professional approval');
+  await shareDialog.getByRole('button',{name:'Fermer',exact:true}).click();
+  assert.equal(await shareDialog.count(),0);pass('mobile share dialog closes');
 
   const other=await session('owner',A,ownerB,tokenB);
   await wait(other.page.getByText('Business Connect n’est pas encore activé pour cet établissement.',{exact:true}));
