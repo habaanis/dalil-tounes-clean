@@ -159,6 +159,7 @@ export interface CvPortfolioPresentationProps {
   hoursBadge?: string;
   practicalContent?: ReactNode;
   boutiqueContent?: ReactNode;
+  servicesContent?: ReactNode;
   contactShareContent?: ReactNode;
   onShare: () => void;
   socialActions?: PortfolioAction[];
@@ -188,6 +189,7 @@ export function CvPortfolioPresentation({
   hoursBadge,
   practicalContent,
   boutiqueContent,
+  servicesContent,
   contactShareContent,
   onShare,
   socialActions = [],
@@ -405,6 +407,11 @@ export function CvPortfolioPresentation({
                       <Icon /><span>{label}</span>
                     </button>
               )}
+              {servicesContent && (isValidElement(servicesContent)
+                ? cloneElement(servicesContent as ReactElement<{triggerClassName?:string;triggerIcon?:ReactNode;triggerLabel?:string}>,{
+                    key:'business-services-tab',triggerClassName:'cvp-boutique-nav-trigger',triggerIcon:<Store aria-hidden="true"/>,triggerLabel:language==='ar'?'خدماتي':language==='en'?'My services':'Mes prestations',
+                  })
+                : <div className="cvp-boutique-nav-wrapper">{servicesContent}</div>)}
             </nav>
 
             <div className="cvp-lienora-content">
