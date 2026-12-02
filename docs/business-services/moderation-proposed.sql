@@ -31,7 +31,7 @@ begin
       and e.statut_publication='Publié' and e.statut_validation='publie'
   ) then raise exception 'Company not publicly approved' using errcode='23514'; end if;
   if v_req.catalogue_kind='service' and not exists (
-    select 1 from public.entreprise e where e.id=v_req.entreprise_id and e.business_services_enabled is true
+    select 1 from public.entreprise e where e.id=v_req.entreprise_id and e.business_services_available is true and e.business_services_enabled is true
   ) then raise exception 'Services disabled' using errcode='23514'; end if;
   v_suffix=lower(substring(v_req.photo_path from '\.(jpg|jpeg|png|webp)$'));
   if v_suffix is null then raise exception 'Unsupported photo extension' using errcode='23514'; end if;
