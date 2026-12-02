@@ -1,3 +1,4 @@
+import ContactQrImport from '../components/business-connect/ContactQrImport';
 import { useMemo, useRef, useState } from 'react';
 import '../components/business-connect/businessConnectCompact.css';
 import { parseContactCsv, guessContactColumns, prepareContactImport, makeContactVCard } from '../lib/businessConnectTransfer.mjs';
@@ -192,6 +193,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     {liveError && <p className="bc-error" role="alert">{liveError}</p>}
     <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <div className="bc-row"><label>{t.language}<select value={language} onChange={e => { setLanguage(e.target.value as Language); setError(''); setDuplicate(false); setShareError(''); setShareMessage(''); }}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label></div>
+    {live && writable && !busy && <ContactQrImport language={language} onRead={contact => {start(); setImportOpen(false); setDraft({...empty, ...contact});}} />}
     <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}</div>
     <details className="bc-tools"><summary>{language==='ar'?'استيراد وتصدير':language==='en'?'Import and export':'Import et export'}</summary>
       <div className="bc-row"><button type="button" disabled={!contacts.length} onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
