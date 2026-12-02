@@ -79,7 +79,7 @@ try{
   Object.assign(process.env,{VITE_BC_FIXTURE:'true',VITE_BUSINESS_CONNECT_PUBLIC:'true',VITE_BUSINESS_CONNECT_PILOT:'true',VITE_BUSINESS_CONNECT_TURNSTILE_SITE_KEY:'fixture-only',VITE_SUPABASE_URL:fake,VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public-key',VITE_SUPABASE_ANON_KEY:'fixture-public-key'});
   const {createServer}=await import('vite');
   const {default:react}=await import('@vitejs/plugin-react');
-  server=await createServer({configFile:false,envFile:false,plugins:[react()],server:{host:'127.0.0.1',port:4174,strictPort:true,hmr:false}});
+  server=await createServer({configFile:false,envFile:false,plugins:[react()],esbuild:{jsx:'automatic'},server:{host:'127.0.0.1',port:4174,strictPort:true,hmr:false}});
   await server.listen();
   const {chromium}=await import('playwright');
   if(!process.env.BC_CHROME)throw Error('Missing local Chrome executable');
@@ -108,6 +108,7 @@ try{
       if(u.pathname==='/functions/v1/'+prefix+'-business-connect-submit'){
         const request=new Request(req.url(),{method:req.method(),headers:{origin,'content-type':req.headers()['content-type']||'application/json'},...(req.method()==='POST'?{body:req.postDataBuffer()}: {})});
         response=await handler(request);
+        console.log('fixture gateway',req.method(),response.status);
         if(req.method()==='POST'){
           posts.push(req.postDataJSON());
           if(dropFirst&&response.ok){dropFirst=false;await response.arrayBuffer();return route.abort('failed');}
@@ -121,11 +122,14 @@ try{
     const page=await context.newPage();
     page.on('dialog',dialog=>void dialog.accept());
     const errors=[];
-    page.on('pageerror',error=>errors.push(error.message));
+    page.on('pageerror',error=>{errors.push(error.message);console.log('fixture browser error:',error.message);});
+    page.on('console',message=>{if(message.type()==='error')console.log('fixture console error:',message.text().slice(0,400));});
+    page.on('response',response=>{if(response.status()>=400)console.log('fixture HTTP error:',response.status(),new URL(response.url()).pathname);});
     await goto(page);
     return {page,context,errors};
   }
-  const visitor=(await session('visitor',A)).page;
+  const firstVisitor=await session('visitor',A);
+  const visitor=firstVisitor.page;
   await wait(visitor.locator('.bc-public summary'));
   await visitor.locator('.bc-public summary').click();
   await visitor.getByLabel('Nom et prénom',{exact:true}).fill('Visiteur E2E fictif');
@@ -205,7 +209,7 @@ try{
   assert.ok(!(await db(query('contacts',A))).some(row=>row.id===accepted.id));
   assert.equal((await db(query('contacts',B))).length,1);
   pass('contact deletion erases provenance and preserves other owner');
-  for(const s of [owner,second,other,inactive])assert.deepEqual(s.errors,[]);
+  for(const s of [firstVisitor,owner,second,other,inactive])assert.deepEqual(s.errors,[]);
   for(const context of contexts)await context.close();
   console.log('Business Connect browser/REST/PostgreSQL: '+checks+' integrated checks passed; Auth and Turnstile simulated, no production requests.');
 }finally{
