@@ -19,3 +19,12 @@ Ce fichier sert de guide permanent pour toute future intervention sur le projet 
 13. Pour les pages SEO, preserver `title`, `description`, `canonical`, `hreflang` et `structured data`.
 14. Pour les donnees entreprises, ne jamais inventer de donnees.
 15. En cas de doute, faire un diagnostic en lecture seule avant de modifier.
+
+## Continuité des travaux — règles obligatoires (2026-12-02)
+
+- Avant chaque intervention, lire AGENTS.md et la documentation de suivi disponible, vérifier la branche cible, les PR ouvertes et fusionnées, les commits et la version réellement publiée. Rechercher une correction existante avant de créer une PR.
+- Ne pas recréer les composants validés, réintroduire d'anciennes versions, mélanger les marques ou changer les tarifs, palettes, parcours et fonctionnalités validés sans accord. Comparer les branches et les modifications concurrentes ; ne pas fusionner une ancienne PR sans vérifier son utilité et ses conflits.
+- Travailler jusqu'au résultat convenu dans le périmètre autorisé ; signaler les blocages réels. Préserver les données, la confidentialité, les droits et les secrets. Tester les régressions, la compilation et les parcours concernés sur mobile et ordinateur. Utiliser une preview et respecter l'autorisation de fusion/déploiement.
+- Distinguer explicitement : à faire, PR ouverte, fusionnée, déployée, testée en production, validée par le propriétaire. Une fusion ne prouve ni le déploiement ni le fonctionnement. Ne rien déclarer terminé sans preuve.
+- À chaque clôture, mettre à jour le journal de suivi Markdown existant (ou le créer dans docs si absent) : date, objectif, fichiers, branche, PR/commit, tests et résultats, version réellement déployée, anomalies, prochaine action. Répercuter la synthèse dans le dossier de référence ChatGPT quand accessible. Ne pas écraser l'historique ; distinguer idées Phase 2 des travaux actuels.
+- Communiquer en français simple, expliquer les résultats, les limites et les actions restantes. Si une source est inaccessible, le dire ; ne pas inventer son contenu.
