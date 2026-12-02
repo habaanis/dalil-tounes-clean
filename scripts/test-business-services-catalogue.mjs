@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {splitBusinessCatalogue,normalizeServiceDraft} from '../src/lib/businessServicesCatalogue.mjs';
+import {splitBusinessCatalogue,normalizeServiceDraft,readPublishedCatalogue} from '../src/lib/businessServicesCatalogue.mjs';
 const legacy={id:'legacy'},product={id:'p',kind:'product',published:true},service={id:'s',kind:'service',published:true},draft={id:'d',kind:'service',published:false},unconfirmed={id:'u',kind:'service'},unknown={id:'x',kind:'unknown'};
 const all=[legacy,product,service,draft,unconfirmed,unknown,service];
 assert.deepEqual(splitBusinessCatalogue(all,false),{products:[legacy,product],services:[]});
@@ -13,3 +13,16 @@ assert.equal(normalizeServiceDraft({...base,mode:'order',price:'35.50'}).price,3
 for(const price of ['','0','-1','1e2','Infinity','NaN','0.001','100001']) assert.equal(normalizeServiceDraft({...base,mode:'order',price}),null);
 for(const patch of [{title:' '},{title:'a'},{title:'a'.repeat(121)},{description:'a'.repeat(1001)},{category:'a'.repeat(61)},{kind:'other'},{mode:'other'}]) assert.equal(normalizeServiceDraft({...base,...patch}),null);
 console.log('Business Services catalogue: visibility, no duplicates, legacy products and validation checks OK.');
+
+const now=Date.parse('2026-12-02T12:00:00Z');
+const baseRow={id:'legacy',scopeId:'owner-A',status:'approved',approvedAt:'2026-12-01T12:00:00Z',mode:'quote'};
+const serviceRow={...baseRow,id:'service',kind:'service'};
+const rows=[baseRow,serviceRow,{...serviceRow,id:'other',scopeId:'owner-B'},{...serviceRow,id:'future',approvedAt:'2026-12-03T12:00:00Z'},{...serviceRow,id:'draft',status:'draft'},{...serviceRow,id:'invalid',approvedAt:'invalid'},{...serviceRow,id:'missing',approvedAt:null},{...serviceRow,id:'negative',mode:'order',price:-1},{...serviceRow,id:'bad-mode',mode:'unknown'},serviceRow];
+assert.deepEqual(readPublishedCatalogue(rows,'owner-A',true,now).products.map(x=>x.id),['legacy']);
+assert.deepEqual(readPublishedCatalogue(rows,'owner-A',true,now).services.map(x=>x.id),['service']);
+assert.deepEqual(readPublishedCatalogue(rows,'owner-A',false,now).services,[]);
+assert.deepEqual(readPublishedCatalogue(rows,'owner-A','true',now).services,[]);
+assert.deepEqual(readPublishedCatalogue(rows,'',true,now),{products:[],services:[]});
+assert.deepEqual(readPublishedCatalogue(rows,'missing',true,now),{products:[],services:[]});
+assert.deepEqual(readPublishedCatalogue(rows,'owner-A',true,NaN),{products:[],services:[]});
+assert.deepEqual(readPublishedCatalogue([{...serviceRow,mode:'order',price:40}],'owner-A',true,now).services.map(x=>x.price),[40]);
