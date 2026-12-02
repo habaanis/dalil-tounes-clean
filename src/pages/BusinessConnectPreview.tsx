@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '../components/business-connect/businessConnectCompact.css';
 import { parseContactCsv, guessContactColumns, prepareContactImport, makeContactVCard } from '../lib/businessConnectTransfer.mjs';
 import type { ContactCsv, TransferColumns } from '../lib/businessConnectTransfer.mjs';
@@ -11,6 +11,38 @@ export type LiveContactBook = { contacts: Contact[]; writable: boolean; busy: bo
 type Draft = Omit<Contact, 'id'>;
 type ShareDraft = Pick<Draft, 'name' | 'company' | 'phone' | 'email'>;
 type Incoming = ShareDraft & { id: string };
+
+type ScannedFields = Pick<Draft,'name'|'company'|'phone'|'email'|'note'>;
+type NativeDetector = new(options:{formats:string[]})=>{detect:(source:HTMLVideoElement)=>Promise<{rawValue:string}[]>};
+type NativeContacts = {select:(properties:string[],options:{multiple:boolean})=>Promise<{name?:string[];tel?:string[];email?:string[]}[]>};
+function readContactQR(raw:string):ScannedFields|null {
+  const value=raw.trim();
+  if(!value||value.length>12000)return null;
+  const result={name:'',company:'',phone:'',email:'',note:''};
+  if(/^BEGIN:VCARD(?:\r?\n)/i.test(value)){
+    if(!/\r?\nEND:VCARD$/i.test(value)||/BEGIN:VCARD[\s\S]+BEGIN:VCARD/i.test(value))return null;
+    const unescape=(s:string)=>s.replace(/\\[nN]/g,' ').replace(/\\([,;\\])/g,'$1').trim();
+    for(const line of value.replace(/\r?\n[ \t]/g,'').split(/\r?\n/)){
+      const at=line.indexOf(':');if(at<0)continue;
+      const key=line.slice(0,at).split(';')[0].split('.').pop()?.toUpperCase();
+      const field=unescape(line.slice(at+1));
+      if(key==='FN'&&!result.name)result.name=field;
+      if(key==='ORG'&&!result.company)result.company=field.replace(/;/g,' ');
+      if(key==='TEL'&&!result.phone)result.phone=field.replace(/^tel:/i,'');
+      if(key==='EMAIL'&&!result.email)result.email=field.replace(/^mailto:/i,'');
+    }
+    if(!result.name&&!result.company&&!result.phone&&!result.email)return null;
+  }else if(/^https?:\/\//i.test(value)){
+    try{const url=new URL(value);if(url.username||url.password||url.href.length>1000)return null;result.note=url.href;}catch{return null;}
+  }else return null;
+  return {name:result.name.slice(0,150),company:result.company.slice(0,150),phone:result.phone.slice(0,150),email:result.email.slice(0,254),note:result.note};
+}
+const scanCopy={
+ fr:{open:'Scanner un QR code',camera:'Activer la caméra',stop:'Arrêter la caméra',paste:'Coller le contenu du QR ou un lien',review:'Vérifier et ajouter',pick:'Choisir un contact du téléphone',unsupported:'Caméra ou répertoire non compatible. Utilisez le contenu du QR, la saisie manuelle ou le CSV.',invalid:'QR non reconnu. Utilisez une vCard ou un lien Internet.',link:'Lien récupéré dans les notes. Complétez le nom et les coordonnées avant d’enregistrer.',check:'Vérifiez les coordonnées avant d’enregistrer.',help:'Aucune image ni donnée n’est envoyée pendant le scan.'},
+ en:{open:'Scan QR code',camera:'Enable camera',stop:'Stop camera',paste:'Paste QR contents or link',review:'Review and add',pick:'Choose a phone contact',unsupported:'Camera or contacts unavailable. Paste QR contents, enter details manually or import CSV.',invalid:'Unsupported QR. Use a vCard or website link.',link:'Link copied to notes. Complete the name and contact details before saving.',check:'Review details before saving.',help:'No image or data is sent during scanning.'},
+ ar:{open:'مسح رمز QR',camera:'تشغيل الكاميرا',stop:'إيقاف الكاميرا',paste:'ألصق محتوى QR أو الرابط',review:'مراجعة وإضافة',pick:'اختيار جهة اتصال من الهاتف',unsupported:'الكاميرا أو دليل الهاتف غير متاح. استخدم اللصق أو الإدخال اليدوي أو CSV.',invalid:'رمز غير مدعوم. استخدم vCard أو رابط موقع.',link:'تم وضع الرابط في الملاحظات. أكمل الاسم وبيانات الاتصال قبل الحفظ.',check:'راجع البيانات قبل الحفظ.',help:'لا يتم إرسال الصور أو البيانات أثناء المسح.'}
+} as const;
+
 const emptyShare: ShareDraft = { name: '', company: '', phone: '', email: '' };
 const kinds: Kind[] = ['client', 'prospect', 'partner', 'supplier'];
 const empty: Draft = { name: '', company: '', phone: '', email: '', kind: 'client', note: '', followUp: '' };
@@ -78,6 +110,38 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
   const [importBusy, setImportBusy] = useState(false);
   const [importedCount, setImportedCount] = useState<number | null>(null);
   const fileRequest = useRef(0);
+
+  const [scanOpen,setScanOpen]=useState(false);
+  const [scanText,setScanText]=useState('');
+  const [scanMessage,setScanMessage]=useState('');
+  const [cameraOn,setCameraOn]=useState(false);
+  const videoRef=useRef<HTMLVideoElement>(null);
+  const scanSession=useRef<{generation:number;stream:MediaStream|null;timer:number|null}>({generation:0,stream:null,timer:null});
+  const sc=scanCopy[language];
+  const stopCamera=()=>{
+    const active=scanSession.current;
+    active.generation++;
+    if(active.timer!==null)window.clearTimeout(active.timer);
+    active.timer=null;
+    active.stream?.getTracks().forEach(track=>track.stop());
+    active.stream=null;
+    if(videoRef.current)videoRef.current.srcObject=null;
+    setCameraOn(false);
+  };
+  useEffect(()=>{
+    const active=scanSession.current;
+    return()=>{active.generation++;if(active.timer!==null)window.clearTimeout(active.timer);active.stream?.getTracks().forEach(track=>track.stop());active.stream=null;};
+  },[]);
+  useEffect(()=>{
+    if(writable&&!busy)return;
+    const active=scanSession.current;
+    active.generation++;
+    if(active.timer!==null)window.clearTimeout(active.timer);
+    active.timer=null;active.stream?.getTracks().forEach(track=>track.stop());active.stream=null;
+    if(videoRef.current)videoRef.current.srcObject=null;
+    setCameraOn(false);setScanOpen(false);
+  },[writable,busy]);
+
   const transferRows = useMemo(() => csv && columns ? prepareContactImport(csv, columns, contacts, importKind) : [], [csv, columns, contacts, importKind]);
   const readyRows = transferRows.filter(row => row.status === 'valid');
   const selectedRows = readyRows.filter(row => !excluded.has(row.rowNumber));
@@ -130,6 +194,53 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     setDraft(contact ? { name: contact.name, company: contact.company, phone: contact.phone, email: contact.email, kind: contact.kind, note: contact.note, followUp: contact.followUp } : { ...empty });
     setError(''); setDuplicate(false);
   };
+
+  const fillScanned=(fields:ScannedFields)=>{
+    if(!writable||busy)return;
+    stopCamera();closeImport();setScanOpen(false);setScanText('');
+    start();setDraft({...empty,...fields,kind:'prospect'});
+    setScanMessage(fields.note?sc.link:sc.check);
+  };
+  const decodeScanned=(value:string)=>{
+    const fields=readContactQR(value);
+    if(!fields){setScanMessage(sc.invalid);return;}
+    fillScanned(fields);
+  };
+  const activateCamera=async()=>{
+    stopCamera();setScanMessage('');
+    const active=scanSession.current,generation=active.generation;
+    const Detector=(window as Window & {BarcodeDetector?:NativeDetector}).BarcodeDetector;
+    if(!Detector||!navigator.mediaDevices?.getUserMedia){setScanMessage(sc.unsupported);return;}
+    try{
+      const detector=new Detector({formats:['qr_code']});
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+      if(active.generation!==generation||!videoRef.current){stream.getTracks().forEach(track=>track.stop());return;}
+      active.stream=stream;videoRef.current.srcObject=stream;setCameraOn(true);
+      await videoRef.current.play();
+      const tick=async()=>{
+        if(active.generation!==generation||!videoRef.current)return;
+        try{
+          const values=await detector.detect(videoRef.current);
+          if(active.generation!==generation)return;
+          if(values[0]?.rawValue){stopCamera();setScanText(values[0].rawValue.slice(0,12000));decodeScanned(values[0].rawValue);return;}
+          active.timer=window.setTimeout(()=>void tick(),250);
+        }catch{if(active.generation===generation){stopCamera();setScanMessage(sc.unsupported);}}
+      };
+      void tick();
+    }catch{if(active.generation===generation){stopCamera();setScanMessage(sc.unsupported);}}
+  };
+  const pickPhoneContact=async()=>{
+    stopCamera();setScanMessage('');
+    const generation=scanSession.current.generation;
+    const picker=(navigator as Navigator & {contacts?:NativeContacts}).contacts;
+    if(!picker){setScanMessage(sc.unsupported);return;}
+    try{
+      const [person]=await picker.select(['name','tel','email'],{multiple:false});
+      if(!person||scanSession.current.generation!==generation)return;
+      fillScanned({name:(person.name?.[0]||'').slice(0,150),company:'',phone:(person.tel?.[0]||'').slice(0,150),email:(person.email?.[0]||'').slice(0,254),note:''});
+    }catch{if(scanSession.current.generation===generation)setScanMessage(sc.unsupported);}
+  };
+
   const change = <K extends keyof Draft,>(key: K, value: Draft[K]) => {
     setDraft(d => d ? { ...d, [key]: value } : d);
     setDuplicate(false); setError('');
@@ -192,9 +303,18 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     {liveError && <p className="bc-error" role="alert">{liveError}</p>}
     <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <div className="bc-row"><label>{t.language}<select value={language} onChange={e => { setLanguage(e.target.value as Language); setError(''); setDuplicate(false); setShareError(''); setShareMessage(''); }}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label></div>
-    <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}</div>
+    <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => {stopCamera();setScanOpen(false);setScanMessage('');start();}}>{t.add}</button>}{writable && <button type="button" onClick={()=>{stopCamera();closeImport();setDraft(null);setShare(null);setReviewing(null);setScanMessage('');setScanOpen(v=>!v);}}>{sc.open}</button>}{writable && live && <button type="button" onClick={()=>void pickPhoneContact()}>{sc.pick}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}</div>
+
+    {scanMessage && <p className="bc-notice" role="status">{scanMessage}</p>}
+    {writable && scanOpen && <article aria-label={sc.open}>
+      <p className="bc-meta">{sc.help}</p>
+      <video ref={videoRef} muted playsInline style={{display:cameraOn?'block':'none',width:'100%',maxHeight:240,objectFit:'contain'}} />
+      <div className="bc-row"><button type="button" onClick={()=>cameraOn?stopCamera():void activateCamera()}>{cameraOn?sc.stop:sc.camera}</button></div>
+      <label>{sc.paste}<textarea maxLength={12000} value={scanText} onChange={e=>setScanText(e.target.value)}/></label>
+      <div className="bc-row"><button type="button" className="bc-primary" disabled={!scanText.trim()} onClick={()=>decodeScanned(scanText)}>{sc.review}</button><button type="button" onClick={()=>{stopCamera();setScanOpen(false);setScanText('');setScanMessage('');}}>{t.cancel}</button></div>
+    </article>}
     <details className="bc-tools"><summary>{language==='ar'?'استيراد وتصدير':language==='en'?'Import and export':'Import et export'}</summary>
-      <div className="bc-row"><button type="button" disabled={!contacts.length} onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
+      <div className="bc-row"><button type="button" disabled={!contacts.length} onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{stopCamera();setScanOpen(false);setScanMessage('');setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
       <p className="bc-meta">{tr.private}</p>
     </details>
     {importedCount !== null && <p className="bc-notice" role="status">{tr.done} : {importedCount}</p>}
