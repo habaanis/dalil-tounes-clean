@@ -5,7 +5,7 @@ import CandidateForm from '../components/forms/CandidateForm';
 import { supabase } from '../lib/supabaseClient';
 
 interface CandidateDashboardProps {
-  onNavigate: (page: any) => void;
+  onNavigate?: (page: any) => void;
 }
 
 export default function CandidateDashboard({ onNavigate }: CandidateDashboardProps) {
@@ -39,11 +39,11 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
 
   const handleSignOut = async () => {
     await signOut();
-    onNavigate('home');
+    if(onNavigate) onNavigate('home'); else window.location.assign('/emploi');
   };
 
   return (
-    <div className="min-h-screen bg-[#4A1D43]">
+    <div className="min-h-screen bg-[#F8F6F2]">
       {showWelcome && (
         <div className="fixed top-4 right-4 z-50 bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-4 rounded-lg shadow-2xl animate-slide-in-right">
           <div className="flex items-center gap-3">
@@ -84,8 +84,8 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex gap-6">
-          <div className="w-64 flex-shrink-0">
+        <div className="flex flex-col gap-6 md:flex-row">
+          <div className="w-full md:w-64 flex-shrink-0">
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               <button
                 onClick={() => setActiveTab('profile')}
@@ -132,10 +132,10 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
           </div>
 
           <div className="flex-1">
-            <div className="bg-[#1A1A1A] border border-[#D4AF37] rounded-lg shadow-2xl p-6">
+            <div className="bg-white border border-[#D4AF37] rounded-lg shadow-2xl p-6">
               {activeTab === 'profile' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-[#F5F5DC] mb-6">Mon Profil</h2>
+                  <h2 className="text-2xl font-bold text-[#292725] mb-6">Mon Profil</h2>
                   {user && <CandidateForm userId={user.id} onSuccess={loadCandidateData} />}
                 </div>
               )}
@@ -147,7 +147,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
                     <Briefcase className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                     <p>Aucune candidature pour le moment</p>
                     <button
-                      onClick={() => onNavigate('jobs')}
+                      onClick={() => onNavigate ? onNavigate('jobs') : window.location.assign('/emploi')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
                     >
                       Voir les offres
