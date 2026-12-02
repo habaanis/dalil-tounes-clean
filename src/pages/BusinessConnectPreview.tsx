@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import '../components/business-connect/businessConnectCompact.css';
 import { parseContactCsv, guessContactColumns, prepareContactImport, makeContactVCard } from '../lib/businessConnectTransfer.mjs';
 import type { ContactCsv, TransferColumns } from '../lib/businessConnectTransfer.mjs';
 import type { FormEvent } from 'react';
@@ -52,6 +53,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
   const l = liveTranslations[language];
   const [liveError,setLiveError] = useState('');
   const [query, setQuery] = useState('');
+  const [contactPage,setContactPage]=useState(0);
   const [filter, setFilter] = useState<Kind | 'all'>('all');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -118,6 +120,8 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     const a = document.createElement('a'); a.href=url; a.download=live ? 'business-connect-contacts.vcf' : 'business-connect-contacts-demo.vcf'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   const visible = contacts.filter(c => (filter === 'all' || c.kind === filter) && normalize([c.name, c.company, c.phone, c.email].join(' ')).includes(normalize(query)));
+  const contactPages=Math.max(1,Math.ceil(visible.length/10));
+  const shownContactPage=Math.min(contactPage,contactPages-1);
   const start = (contact?: Contact) => {
     if (!writable || busy) return;
     setLiveError(''); setReviewing(null);
@@ -180,20 +184,19 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = live ? 'business-connect-contacts.csv' : 'business-connect-demo.csv';
     document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <section className="bc-preview" lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'}>
-    <style>{`
-      .bc-preview{box-sizing:border-box;max-width:760px;margin:20px auto;padding:16px;color:#242b29;background:#faf8f1;border:1px solid #d5c49a;border-radius:20px;font:inherit;line-height:1.45}
-      .bc-preview *{box-sizing:border-box}.bc-preview h1,.bc-preview h2,.bc-preview p{margin:0}.bc-preview header{background:#123d32;color:#f4dfb1;padding:20px;border-radius:14px;display:grid;gap:6px}.bc-preview header h1{font-size:clamp(23px,5vw,32px);line-height:1.15}.bc-preview header p{color:#fff;font-size:15px}.bc-preview .bc-notice{margin:12px 0;padding:10px 12px;border:1px solid #d5c49a;border-radius:9px;font-size:13px}.bc-preview label{display:grid;gap:5px;font-weight:600;font-size:13px}.bc-preview input,.bc-preview select,.bc-preview textarea{width:100%;min-width:0;min-height:44px;background:white;color:#242b29;border:1px solid #bcbfb9;border-radius:8px;padding:9px;font:inherit}.bc-preview textarea{min-height:88px}.bc-preview button{min-height:44px;padding:8px 13px;border:1px solid #b9a36d;border-radius:8px;background:#fff;color:#123d32;font:inherit;cursor:pointer;font-weight:600}.bc-preview button.bc-primary,.bc-preview button[aria-pressed=true]{background:#123d32;color:#fff;border-color:#123d32}.bc-preview button:focus-visible,.bc-preview input:focus-visible,.bc-preview select:focus-visible,.bc-preview textarea:focus-visible{outline:3px solid #98762c;outline-offset:2px}.bc-preview .bc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.bc-preview .bc-row label{flex:1;min-width:170px}.bc-preview .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.bc-preview form,.bc-preview article{background:#fff;border:1px solid #dfd6bf;border-radius:12px;padding:14px;margin:10px 0}.bc-preview article{overflow-wrap:anywhere;display:grid;gap:4px}.bc-preview .bc-meta{font-size:13px;color:#535d58}.bc-preview .bc-error{color:#9e2929;margin-top:8px}.bc-preview .bc-foot{border-top:1px solid #d5c49a;padding-top:12px;margin-top:18px;font-size:13px}.bc-preview .bc-note{white-space:pre-wrap;font-size:14px}.bc-preview .bc-consent{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.bc-preview .bc-consent input{width:20px;height:20px;min-height:20px;flex-shrink:0;margin:0}.bc-preview .bc-import-row{border-bottom:1px solid #dfd6bf;padding:10px 0;overflow-wrap:anywhere}.bc-preview button:disabled{opacity:.55;cursor:not-allowed}.bc-preview details summary{cursor:pointer;font-weight:600;margin:12px 0}
-    `}</style>
-    <header><span>{brand}</span><h1>Business Connect</h1><p>{t.title}</p></header>
+  return <section className={`bc-preview${live?' bc-live':''}`} lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+    {!live && <header><span>{brand}</span><h1>Business Connect</h1><p>{t.title}</p></header>}
     <p className="bc-notice">{live ? l.notice : t.notice}</p>
     {live && !writable && <p className="bc-notice">{l.readOnly}</p>}
     {busy && <p role="status">{l.waiting}</p>}
     {liveError && <p className="bc-error" role="alert">{liveError}</p>}
     <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <div className="bc-row"><label>{t.language}<select value={language} onChange={e => { setLanguage(e.target.value as Language); setError(''); setDuplicate(false); setShareError(''); setShareMessage(''); }}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label></div>
-    <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}<button type="button" onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
-    <p className="bc-meta">{tr.private}</p>
+    <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}</div>
+    <details className="bc-tools"><summary>{language==='ar'?'استيراد وتصدير':language==='en'?'Import and export':'Import et export'}</summary>
+      <div className="bc-row"><button type="button" disabled={!contacts.length} onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
+      <p className="bc-meta">{tr.private}</p>
+    </details>
     {importedCount !== null && <p className="bc-notice" role="status">{tr.done} : {importedCount}</p>}
     {writable && importOpen && <article aria-label={tr.heading}>
       <h2>{tr.heading}</h2><p className="bc-notice">{live ? l.help : tr.help}</p>
@@ -242,11 +245,12 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
       {error && <p role="alert" className="bc-error">{error}</p>}
       <div className="bc-row"><button className="bc-primary" type="submit">{duplicate ? t.proceed : t.save}</button><button type="button" onClick={() => { setDraft(null); setReviewing(null); }}>{t.cancel}</button></div>
     </form>}
-    <div className="bc-row"><label>{t.search}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
-    <div className="bc-row" role="group" aria-label={t.kind}>{(['all', ...kinds] as const).map(k => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{t[k]} ({k === 'all' ? contacts.length : contacts.filter(c => c.kind === k).length})</button>)}</div>
+    <div className="bc-row"><label>{t.search}<input type="search" value={query} onChange={e => {setQuery(e.target.value);setContactPage(0);}} /></label></div>
+    <div className="bc-row" role="group" aria-label={t.kind}>{(['all', ...kinds] as const).map(k => <button key={k} type="button" aria-pressed={filter === k} onClick={() => {setFilter(k);setContactPage(0);}}>{t[k]} ({k === 'all' ? contacts.length : contacts.filter(c => c.kind === k).length})</button>)}</div>
     <p role="status" className="bc-meta">{visible.length} {t.count}</p>
     {!visible.length && <p>{t.none}</p>}
-    {visible.map(c => <article key={c.id}><strong>{c.name || c.company}</strong>{c.name && c.company && <p>{c.company}</p>}<p className="bc-meta">{t[c.kind]}</p>{c.phone && <span dir="ltr">{c.phone}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.note && <p className="bc-note">{c.note}</p>}{c.followUp && <p className="bc-meta">{t.followUp} : {c.followUp}</p>}<div className="bc-row">{writable && <button type="button" onClick={() => start(c)}>{t.edit}</button>}<button type="button" onClick={() => void removeContact(c.id)}>{t.remove}</button></div></article>)}
+    {visible.slice(shownContactPage*10,shownContactPage*10+10).map(c => <article key={c.id} className="bc-contact-row"><strong>{c.name || c.company}</strong>{c.name && c.company && <p>{c.company}</p>}<p className="bc-meta">{t[c.kind]}</p>{c.phone && <span dir="ltr">{c.phone}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.note && <p className="bc-note">{c.note}</p>}{c.followUp && <p className="bc-meta">{t.followUp} : {c.followUp}</p>}<div className="bc-contact-actions">{writable && <button type="button" onClick={() => start(c)}>{t.edit}</button>}<button type="button" onClick={() => void removeContact(c.id)}>{t.remove}</button></div></article>)}
+    {contactPages>1 && <div className="bc-row"><button type="button" disabled={shownContactPage===0} onClick={()=>setContactPage(shownContactPage-1)}>{tr.prev}</button><span className="bc-meta">{shownContactPage+1}/{contactPages}</span><button type="button" disabled={shownContactPage+1>=contactPages} onClick={()=>setContactPage(shownContactPage+1)}>{tr.next}</button></div>}
     <div className="bc-foot"><strong>{t.qr}</strong><p>{live ? l.later : q.later}</p></div>
     </fieldset>
   </section>;
