@@ -20,7 +20,7 @@ export default function AdminTalents(){
  }catch{if(alive)setError(true);}finally{if(alive)setLoading(false);}};void load();return()=>{alive=false;};},[revision,page]);
  async function act(action:'publish'|'withdraw'|'approved'|'rejected'|'cv',id:string,owner?:string){
  if(busy)return;setBusy(true);setError(false);try{
- if(action==='publish'){const r=await supabase.rpc('dalil_talent_publish',{p_id:id});if(r.error)throw r.error;}
+ if(action==='publish'){const r=await supabase.rpc('dalil_talent_publish',{p_id:id,p_reviewed_at:profiles.find(p=>p.id===id)?.updated_at});if(r.error)throw r.error;}
  else if(action==='withdraw'){const r=await supabase.from('emploi_public_talents').delete().eq('id',id).select('id').single();if(r.error)throw r.error;}
  else if(action==='cv'){if(!owner)throw Error('Missing owner');const r=await supabase.storage.from('dalil-candidate-cv').download(owner+'/cv.pdf');if(r.error||!r.data)throw Error('Missing CV');const url=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=url;a.download='CV.pdf';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
  else{const r=await supabase.from('emploi_talent_contacts').update({status:action}).eq('id',id).eq('status','pending').select('id').single();if(r.error)throw r.error;}
