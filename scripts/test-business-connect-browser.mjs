@@ -79,7 +79,7 @@ try{
   Object.assign(process.env,{VITE_BC_FIXTURE:'true',VITE_BUSINESS_CONNECT_PUBLIC:'true',VITE_BUSINESS_CONNECT_PILOT:'true',VITE_BUSINESS_CONNECT_TURNSTILE_SITE_KEY:'fixture-only',VITE_SUPABASE_URL:fake,VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public-key',VITE_SUPABASE_ANON_KEY:'fixture-public-key'});
   const {createServer}=await import('vite');
   const {default:react}=await import('@vitejs/plugin-react');
-  server=await createServer({configFile:false,envFile:false,plugins:[react()],esbuild:{jsx:'automatic'},server:{host:'127.0.0.1',port:4174,strictPort:true,hmr:false}});
+  server=await createServer({configFile:false,envFile:false,define:Object.fromEntries(Object.entries({VITE_BC_FIXTURE:'true',VITE_BUSINESS_CONNECT_PUBLIC:'true',VITE_BUSINESS_CONNECT_PILOT:'true',VITE_BUSINESS_CONNECT_TURNSTILE_SITE_KEY:'fixture-only',VITE_SUPABASE_URL:fake,VITE_SUPABASE_PUBLISHABLE_KEY:'fixture-public-key',VITE_SUPABASE_ANON_KEY:'fixture-public-key'}).map(([key,value])=>['import.meta.env.'+key,JSON.stringify(value)])),plugins:[react()],esbuild:{jsx:'automatic'},server:{host:'127.0.0.1',port:4174,strictPort:true,hmr:false}});
   await server.listen();
   const {chromium}=await import('playwright');
   if(!process.env.BC_CHROME)throw Error('Missing local Chrome executable');
