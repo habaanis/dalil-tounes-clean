@@ -291,14 +291,14 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                 { id: 'boutique', label: tr("Ma boutique", "متجري"), Icon: Package },
                 { id: 'orders', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), Icon: ClipboardList },
                 { id: 'stats', label: tr("Mes statistiques", "إحصاءاتي"), Icon: BarChart3 },
-              ] as const).map(({ id, label, Icon }) => (
+                { id: 'connect', label: tr("Mes contacts", "جهات اتصالي"), Icon: Users },
+              ] as const).filter(({id})=>id!=='connect'||connectAvailable).map(({ id, label, Icon }) => (
                 <button key={id} type="button" onClick={() => openProfessionalTab(id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                   className={`flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${clientAppMode ? 'flex-col justify-center px-1 py-2 text-center text-xs' : ''} ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
                   <Icon className="h-5 w-5 shrink-0" /><span>{label}</span>
                 </button>
               ))}
-              {connectAvailable && <button type="button" onClick={()=>openProfessionalTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm hover:bg-gray-50"><Users className="h-5 w-5 shrink-0"/><span>Business Connect</span></button>}
               {!clientAppMode && <>
               <button
                 onClick={() => openProfessionalTab('jobs')}
