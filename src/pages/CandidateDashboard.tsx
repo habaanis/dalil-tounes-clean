@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { User, FileText, Briefcase, Settings, LogOut, Crown } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import CandidateForm from '../components/forms/CandidateForm';
 import { supabase } from '../lib/supabaseClient';
@@ -10,6 +11,8 @@ interface CandidateDashboardProps {
 
 export default function CandidateDashboard({ onNavigate }: CandidateDashboardProps) {
   const { user, signOut } = useAuth();
+  const { language } = useLanguage();
+  const tr = (fr:string, ar:string) => language==='ar'?ar:fr;
   const [activeTab, setActiveTab] = useState<'profile' | 'jobs' | 'settings'>('profile');
   const [showWelcome, setShowWelcome] = useState(false);
   const [candidateData, setCandidateData] = useState<any>(null);
@@ -43,7 +46,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F6F2]">
+    <div dir={language==='ar'?'rtl':'ltr'} className="min-h-screen bg-[#F8F6F2]">
       {showWelcome && (
         <div className="fixed top-4 right-4 z-50 bg-gradient-to-r from-orange-500 to-orange-600 text-white px-6 py-4 rounded-lg shadow-2xl animate-slide-in-right">
           <div className="flex items-center gap-3">
@@ -51,8 +54,8 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
               <span className="text-2xl">🎉</span>
             </div>
             <div>
-              <div className="font-bold text-lg">Bienvenue sur Dalil Tounes !</div>
-              <div className="text-sm text-orange-100">Votre compte candidat a été créé avec succès</div>
+              <div className="font-bold text-lg">{tr('Bienvenue sur Dalil Tounes !','مرحباً بك في دليل تونس!')}</div>
+              <div className="text-sm text-orange-100">{tr('Votre compte candidat a été créé avec succès','تم إنشاء حسابك بنجاح')}</div>
             </div>
           </div>
         </div>
@@ -67,7 +70,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900">
-                  Tableau de bord Candidat
+                  {tr('Espace candidat','فضاء المترشح')}
                 </h1>
                 <p className="text-sm text-gray-500">{user?.email}</p>
               </div>
@@ -77,7 +80,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
               className="flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"
             >
               <LogOut className="w-5 h-5" />
-              <span>Déconnexion</span>
+              <span>{tr('Déconnexion','تسجيل الخروج')}</span>
             </button>
           </div>
         </div>
@@ -96,7 +99,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
                 }`}
               >
                 <FileText className="w-5 h-5" />
-                <span className="font-medium">Mon profil</span>
+                <span className="font-medium">{tr('Mon profil','ملفي')}</span>
               </button>
               <button
                 onClick={() => setActiveTab('jobs')}
@@ -107,7 +110,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
                 }`}
               >
                 <Briefcase className="w-5 h-5" />
-                <span className="font-medium">Mes candidatures</span>
+                <span className="font-medium">{tr('Mes candidatures','ترشحاتي')}</span>
               </button>
               <button
                 onClick={() => setActiveTab('settings')}
@@ -118,11 +121,11 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
                 }`}
               >
                 <Settings className="w-5 h-5" />
-                <span className="font-medium">Paramètres</span>
+                <span className="font-medium">{tr('Paramètres','الإعدادات')}</span>
               </button>
             </nav>
 
-            {candidateData?.is_premium && (
+            {false && candidateData?.is_premium && (
               <div className="mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 rounded-lg p-4 text-center">
                 <Crown className="w-8 h-8 text-slate-900 mx-auto mb-2" />
                 <div className="text-sm font-bold text-slate-900">Compte Premium</div>
@@ -135,22 +138,22 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
             <div className="bg-white border border-[#D4AF37] rounded-lg shadow-2xl p-6">
               {activeTab === 'profile' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-[#292725] mb-6">Mon Profil</h2>
+                  <h2 className="text-2xl font-bold text-[#292725] mb-6">{tr('Mon profil','ملفي')}</h2>
                   {user && <CandidateForm userId={user.id} onSuccess={loadCandidateData} />}
                 </div>
               )}
 
               {activeTab === 'jobs' && (
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Mes Candidatures</h2>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr('Mes candidatures','ترشحاتي')}</h2>
                   <div className="text-center py-12 text-gray-500">
                     <Briefcase className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <p>Aucune candidature pour le moment</p>
+                    <p>{tr('Consultez les offres et postulez auprès des recruteurs.','اطّلع على العروض وقدّم ترشحك لدى المشغّلين.')}</p>
                     <button
                       onClick={() => onNavigate ? onNavigate('jobs') : window.location.assign('/emploi')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
                     >
-                      Voir les offres
+                      {tr('Voir les offres','عرض الوظائف')}
                     </button>
                   </div>
                 </div>
@@ -165,8 +168,8 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
                       <p className="text-gray-600">{user?.email}</p>
                     </div>
                     <div className="border-b pb-4">
-                      <h3 className="font-semibold text-gray-900 mb-2">Type de compte</h3>
-                      <p className="text-gray-600">Candidat</p>
+                      <h3 className="font-semibold text-gray-900 mb-2">{tr('Type de compte','نوع الحساب')}</h3>
+                      <p className="text-gray-600">{tr('Candidat','مترشح')}</p>
                     </div>
                   </div>
                 </div>
