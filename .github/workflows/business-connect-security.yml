@@ -1,0 +1,66 @@
+name: Business Connect isolated security checks
+on:
+  pull_request:
+    paths:
+      - 'docs/business-connect/**'
+      - 'scripts/test-business-connect-*'
+      - 'scripts/fixtures/business-connect/**'
+      - 'src/lib/businessConnect*'
+      - 'src/components/business-connect/**'
+      - 'src/pages/BusinessConnectPreview.tsx'
+      - '.github/workflows/business-connect-security.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: business_connect_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d business_connect_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test CSV and vCard helpers
+        run: node scripts/test-business-connect-transfer.mjs
+      - name: Test public gateway with mocked verification and database
+        run: node scripts/test-business-connect-public-gateway.mjs
+      - name: Test schema with fictional owners (no production connection)
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local-fixture-only
+          PGDATABASE: business_connect_test
+        run: psql -v ON_ERROR_STOP=1 -f scripts/test-business-connect-rls.sql
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Test full public-to-private browser flow with real local REST and database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local-fixture-only
+          PGDATABASE: business_connect_test
+          BC_FIXTURE_BRAND: dalil
+        run: |
+          export BC_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BC_CHROME"
+          node scripts/test-business-connect-browser.mjs

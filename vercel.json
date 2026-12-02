@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/preview/business-connect",
+      "destination": "/index.html"
+    },
+    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -258,6 +262,13 @@
     }
   ],
   "headers": [
+    {
+      "source": "/preview/business-connect",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
     {
       "source": "/:clientSlug([a-z0-9-]+)",
       "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
