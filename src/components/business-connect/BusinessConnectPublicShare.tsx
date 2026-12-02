@@ -54,6 +54,8 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
  const [token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[sent,setSent]=useState(false);
  const host=useRef<HTMLDivElement>(null),widget=useRef<{api:Widget;id:string}|null>(null),inFlight=useRef(false);
  const mounted=useRef(false);
+ const shareDialog=useRef<HTMLDialogElement>(null);
+ const closeLabel=locale==='ar'?'إغلاق':locale==='en'?'Close':'Fermer';
  const submissionId=useRef<string|null>(null);
  const pending=useRef<AbortController|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -70,6 +72,25 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
      .catch(()=>{}).finally(()=>window.clearTimeout(timer));
    return()=>{ctrl.abort();pending.current?.abort();window.clearTimeout(timer);};
  },[url,scopeId]);
+ useEffect(()=>{
+   if(!open||!sitekey||!shareDialog.current)return;
+   const dialog=shareDialog.current,viewport=window.visualViewport;
+   const syncViewport=()=>{
+     dialog.style.setProperty('--bc-visible-height',Math.floor(viewport?.height??window.innerHeight)+'px');
+     dialog.style.setProperty('--bc-visible-top',Math.floor(viewport?.offsetTop??0)+'px');
+   };
+   syncViewport();
+   dialog.showModal();
+   viewport?.addEventListener('resize',syncViewport);
+   viewport?.addEventListener('scroll',syncViewport);
+   window.addEventListener('resize',syncViewport);
+   return()=>{
+     viewport?.removeEventListener('resize',syncViewport);
+     viewport?.removeEventListener('scroll',syncViewport);
+     window.removeEventListener('resize',syncViewport);
+     if(dialog.open)dialog.close();
+   };
+ },[open,sitekey]);
  useEffect(()=>{
    if(!open||sent||!sitekey||!host.current)return;
    let current=true;
@@ -101,8 +122,10 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
    }
  };
  return <div className="bc-public" data-palette={palette||'prestige'} dir={locale==='ar'?'rtl':'ltr'} lang={locale}>
-   <button type="button" className="bc-primary" style={{display:"block", width:"100%"}} aria-expanded={open} onClick={() => setOpen(value => !value)}>{t.title}</button>
-   {open&&(sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
+   <button type="button" className="bc-primary" style={{display:"block", width:"100%"}} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t.title}</button>
+   {open&&<dialog ref={shareDialog} className="bc-share-dialog" aria-label={t.title} onCancel={e=>{e.preventDefault();if(!inFlight.current)setOpen(false);}}>
+     <div className="bc-dialog-header"><strong>{t.title}</strong><button type="button" disabled={busy} onClick={()=>setOpen(false)}>{closeLabel}</button></div>
+     {sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
      <p className="bc-meta">{t.intro}</p>
      <div className="bc-grid">{(['name','company','phone','email'] as const).map(key=><label key={key}>{t[key]}<input type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:150} value={values[key]} disabled={busy} onChange={e=>{submissionId.current=null;setValues(v=>({...v,[key]:e.target.value}));setConsent(false);}}/></label>)}</div>
      <label className="bc-consent"><input type="checkbox" required checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{t.consent}</label>
@@ -110,6 +133,7 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
      {!token&&!busy&&error===t.challenge&&<button type="button" onClick={()=>{setError('');setChallengeRevision(v=>v+1);}}>{legal[locale].retry}</button>}
      {error&&<p className="bc-error" role="alert">{error}</p>}
      <button className="bc-primary" type="submit" disabled={busy||!consent||!token}>{busy?t.sending:t.send}</button>
-   </form>)}
+   </form>}
+   </dialog>}
  </div>;
 }
