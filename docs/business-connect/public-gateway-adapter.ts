@@ -11,8 +11,8 @@ const handler=createPublicConnectHandler({
    if(!db)return false;
    const {data:profile,error}=await db.from("entreprise").select("id").eq("id",id).eq("approved",true).eq("statut_publication","Publié").maybeSingle();
    if(error||!profile)return false;
-   const {data:pilot,error:pilotError}=await db.from("dalil_business_connect_pilots").select("enabled").eq("scope_id",id).eq("enabled",true).maybeSingle();
-   return !pilotError&&pilot?.enabled===true;
+   const {data:pilot,error:pilotError}=await db.from("dalil_business_connect_pilots").select("enabled,qr_enabled").eq("scope_id",id).eq("enabled",true).eq("qr_enabled",true).maybeSingle();
+   return !pilotError&&pilot?.enabled===true&&pilot.qr_enabled===true;
  },
  verify:async(token:string)=>{
    const response=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret:challengeSecret,response:token}),signal:AbortSignal.timeout(8000)});

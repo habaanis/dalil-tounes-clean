@@ -40,8 +40,8 @@ const handler=createPublicConnectHandler({
   available:async scope=>{
     if(![A,B,C].includes(scope))return false;
     const profiles=await db(profileTable+'?id=eq.'+scope+'&select=id');
-    const pilots=await db(query('pilots',scope,'enabled'));
-    return profiles.length===1&&pilots[0]?.enabled===true;
+    const pilots=await db(query('pilots',scope,'enabled,qr_enabled'));
+    return profiles.length===1&&pilots[0]?.enabled===true&&pilots[0]?.qr_enabled===true;
   },
   verify:async token=>{
     const parts=token.split(':');

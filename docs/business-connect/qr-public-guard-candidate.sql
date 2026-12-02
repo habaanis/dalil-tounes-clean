@@ -1,6 +1,8 @@
 -- Additive candidate for the already installed private Business Connect pilot.
 -- Test in the disposable fixture first. No activation or new public grants.
 begin;
+-- Private address book remains enabled independently of public intake.
+alter table public.dalil_business_connect_pilots add column qr_enabled boolean not null default false;
 create or replace function public.dalil_bc_receive(p_scope text,p_request uuid,p_name text,p_company text,p_phone text,p_email text,p_agreed boolean,p_notice text)
 returns boolean language plpgsql security invoker set search_path='' as $$
 begin
@@ -12,7 +14,7 @@ begin
   perform 1 from public.entreprise where id=p_scope and approved=true and statut_publication='Publié' for share;
   if not found then raise exception 'unavailable' using errcode='42501'; end if;
   -- Serialize intake for this profile, including quota checks.
-  perform 1 from public.dalil_business_connect_pilots where scope_id=p_scope and enabled for update;
+  perform 1 from public.dalil_business_connect_pilots where scope_id=p_scope and enabled and qr_enabled for update;
   if not found then raise exception 'unavailable' using errcode='42501'; end if;
   if exists(select 1 from public.dalil_business_connect_receipts where scope_id=p_scope and id=p_request) then return true; end if;
   if (select count(*) from public.dalil_business_connect_receipts where scope_id=p_scope and created_at>now()-interval '24 hours')>=50

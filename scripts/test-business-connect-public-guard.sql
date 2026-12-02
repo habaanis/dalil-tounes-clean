@@ -7,6 +7,17 @@ grant select,update on public.entreprise to service_role;
 update public.dalil_business_connect_pilots set enabled=true where scope_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 delete from public.dalil_business_connect_inbox;
 delete from public.dalil_business_connect_receipts;
+-- Opening the private address book never opens public QR intake.
+set role service_role;
+do $$ begin
+  begin
+    perform public.dalil_bc_receive('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','10000000-0000-4000-8000-000000000096','Fixture','','','closed@example.test',true,'bc-recontact-v1');
+    raise exception 'QR closed but accepted';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+update public.dalil_business_connect_pilots set qr_enabled=true where scope_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 update public.entreprise set approved=false where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 set role service_role;
 do $$ begin
