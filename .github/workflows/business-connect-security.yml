@@ -34,6 +34,8 @@ jobs:
           persist-credentials: false
       - name: Test CSV and vCard helpers
         run: node scripts/test-business-connect-transfer.mjs
+      - name: Test public gateway with mocked verification and database
+        run: node scripts/test-business-connect-public-gateway.mjs
       - name: Test schema with fictional owners (no production connection)
         env:
           PGHOST: 127.0.0.1
