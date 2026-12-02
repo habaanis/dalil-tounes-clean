@@ -2,7 +2,9 @@
 -- Release order: verify all consumers and server endpoints, stage schema, deploy compatible code,
 -- keep all services disabled until owner workflow and cross-profile tests are approved.
 BEGIN;
+ALTER TABLE public.entreprise ADD COLUMN business_services_available boolean NOT NULL DEFAULT false;
 ALTER TABLE public.entreprise ADD COLUMN business_services_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE public.entreprise ADD CONSTRAINT dalil_services_enable_requires_availability CHECK (NOT business_services_enabled OR business_services_available);
 ALTER TABLE public.dalil_boutique_products ADD COLUMN catalogue_kind text NOT NULL DEFAULT 'product'
   CHECK (catalogue_kind IN ('product','service'));
 ALTER TABLE public.dalil_boutique_product_requests ADD COLUMN catalogue_kind text NOT NULL DEFAULT 'product' CHECK (catalogue_kind IN ('product','service'));
@@ -12,7 +14,7 @@ USING (
  status = 'approved' AND approved_at <= now()
  AND EXISTS (SELECT 1 FROM public.entreprise b WHERE b.id = dalil_boutique_products.entreprise_id
  AND b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie'
- AND (dalil_boutique_products.catalogue_kind = 'product' OR b.business_services_enabled IS TRUE))
+ AND (dalil_boutique_products.catalogue_kind = 'product' OR (b.business_services_available IS TRUE AND b.business_services_enabled IS TRUE)))
 );
 -- Owner settings remain read-only through existing public profile access; no grant of write privileges.
 -- Private trigger function: not a callable Data API RPC. Revoke execute explicitly.
@@ -34,9 +36,9 @@ BEGIN
      OR (item.mode = 'order' AND NEW.unit_price IS DISTINCT FROM item.price)
      OR (item.mode = 'quote' AND (NEW.unit_price IS NOT NULL OR NEW.amount_total IS NOT NULL))
   THEN RAISE EXCEPTION 'Service unavailable' USING ERRCODE='23514'; END IF;
-  SELECT b.business_services_enabled, (b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie') AS is_public
+  SELECT b.business_services_available,b.business_services_enabled, (b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie') AS is_public
     INTO business FROM public.entreprise b WHERE b.id = NEW.entreprise_id FOR SHARE;
-  IF NOT FOUND OR business.business_services_enabled IS NOT TRUE OR business.is_public IS NOT TRUE
+  IF NOT FOUND OR business.business_services_available IS NOT TRUE OR business.business_services_enabled IS NOT TRUE OR business.is_public IS NOT TRUE
   THEN RAISE EXCEPTION 'Service unavailable' USING ERRCODE='23514'; END IF;
   RETURN NEW;
 END;
