@@ -165,37 +165,37 @@ export default function CandidateList() {
         </section>
 
         <section className="mb-5 rounded-xl border border-[#D4AF37] bg-white p-4 shadow-sm">
-          <div className="grid gap-4 md:grid-cols-4">
-            <label className="md:col-span-1">
-              <span className="mb-2 block text-sm font-medium text-[#292725]">{copy.searchLabel}</span>
-              <span className="relative block">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="flex min-w-0 flex-col self-stretch">
+              <span className="mb-2 block flex-1 text-sm font-medium leading-5 text-[#292725]">{copy.searchLabel}</span>
+              <span className="relative block mt-auto">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 rtl:left-auto rtl:right-3" aria-hidden="true" />
                 <input
                   type="search"
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
                   placeholder={copy.searchPlaceholder}
-                  className="w-full rounded-lg border border-[#D4AF37] py-3 pl-10 pr-3 text-sm focus:ring-2 focus:ring-[#292725] rtl:pl-3 rtl:pr-10"
+                  className="h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white py-0 pl-10 pr-3 text-sm focus:ring-2 focus:ring-[#292725] rtl:pl-3 rtl:pr-10"
                 />
               </span>
             </label>
-            <label>
-              <span className="mb-2 block text-sm font-medium text-[#292725]">{copy.cityLabel}</span>
-              <select value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="w-full rounded-lg border border-[#D4AF37] px-3 py-3 text-sm focus:ring-2 focus:ring-[#292725]">
+            <label className="flex min-w-0 flex-col self-stretch">
+              <span className="mb-2 block flex-1 text-sm font-medium leading-5 text-[#292725]">{copy.cityLabel}</span>
+              <select value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm focus:ring-2 focus:ring-[#292725]">
                 <option value="">{copy.allCities}</option>
                 {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
               </select>
             </label>
-            <label>
-              <span className="mb-2 block text-sm font-medium text-[#292725]">{copy.experienceLabel}</span>
-              <select value={experienceFilter} onChange={(event) => setExperienceFilter(event.target.value as ExperienceFilter)} className="w-full rounded-lg border border-[#D4AF37] px-3 py-3 text-sm focus:ring-2 focus:ring-[#292725]">
+            <label className="flex min-w-0 flex-col self-stretch">
+              <span className="mb-2 block flex-1 text-sm font-medium leading-5 text-[#292725]">{copy.experienceLabel}</span>
+              <select value={experienceFilter} onChange={(event) => setExperienceFilter(event.target.value as ExperienceFilter)} className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm focus:ring-2 focus:ring-[#292725]">
                 <option value="all">{copy.allExperiences}</option>
                 <option value="0-1">{copy.experience0to1}</option>
                 <option value="2-5">{copy.experience2to5}</option>
                 <option value="6+">{copy.experience6plus}</option>
               </select>
             </label>
-            <label><span className="mb-2 block text-sm font-medium">{studyLabel}</span><select className="w-full rounded-lg border border-[#D4AF37] px-3 py-3 text-sm" value={educationFilter} onChange={event=>setEducationFilter(event.target.value)}><option value="">{anyStudy}</option>{educationOptions.map(o=><option key={o} value={o}>{educationLabel(o,language)}</option>)}</select></label>
+            <label className="flex min-w-0 flex-col self-stretch"><span className="mb-2 block flex-1 text-sm font-medium leading-5">{studyLabel}</span><select className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm" value={educationFilter} onChange={event=>setEducationFilter(event.target.value)}><option value="">{anyStudy}</option>{educationOptions.map(o=><option key={o} value={o}>{educationLabel(o,language)}</option>)}</select></label>
           </div>
         </section>
 
