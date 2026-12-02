@@ -12,7 +12,7 @@ BEGIN
   PERFORM 1 FROM public.professional_profile_access a
     WHERE a.user_id=uid AND a.entreprise_id=p_scope FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
-  PERFORM 1 FROM public.entreprise b WHERE b.id=p_scope AND (b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie') FOR UPDATE;
+  PERFORM 1 FROM public.entreprise b WHERE b.id=p_scope AND (b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie') AND b.business_services_available IS TRUE FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Profile unavailable' USING ERRCODE='42501'; END IF;
   -- Same assigned-published-business boundary as the existing Boutique owner flow.
   UPDATE public.entreprise SET business_services_enabled=p_enabled WHERE id=p_scope
