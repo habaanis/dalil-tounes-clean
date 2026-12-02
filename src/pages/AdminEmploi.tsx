@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { Briefcase, RefreshCw } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import JobAlerts from '../components/JobAlerts';
+import AdminTalents from '../components/AdminTalents';
 
 
 export default function AdminEmploi() {
@@ -61,6 +62,7 @@ export default function AdminEmploi() {
       {state === 'denied' && <div className="rounded-xl border border-[#D4AF37]/50 bg-white p-4"><p role="alert" className="mb-3 text-sm">{tr("Accès réservé aux administrateurs autorisés. Connectez-vous avec votre compte administrateur.", "الدخول مخصّص للمسؤولين المخوّلين. سجّل الدخول بحسابك الإداري.")}</p><Link to="/login" state={{from:'/admin/emploi'}} className="inline-flex rounded-lg bg-[#292725] px-4 py-2 text-sm font-medium text-white">{tr("Se connecter", "تسجيل الدخول")}</Link></div>}
       {state === 'error' && <p role="alert">{tr("Lecture impossible. Veuillez réessayer.", "تعذّر تحميل البيانات. يرجى المحاولة مجددًا.")}</p>}
       {state === 'ready' && <>
+        <details className="rounded-xl border border-[#D4AF37]/40 bg-white p-3"><summary className="cursor-pointer font-semibold">{tr('Gérer les talents et mises en relation','إدارة الكفاءات وطلبات التواصل')}</summary><div className="mt-3"><AdminTalents/></div></details>
         <details key={String(notificationsView)} open={notificationsView || undefined} className="rounded-xl border border-[#D4AF37]/40 bg-white p-3"><summary className="cursor-pointer font-semibold">{tr("Gérer et tester les alertes emploi", "إدارة تنبيهات الوظائف واختبارها")}</summary><div className="mt-3"><JobAlerts key={String(notificationsView)} adminPanel /></div></details>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           {[tr("Annonces enregistrées", "الإعلانات المسجّلة"),tr("Offres actives", "عروض العمل النشطة"),tr("En cours de vérification", "قيد التحقق")].map((label,i)=><div key={label} className="rounded-xl border border-[#D4AF37]/50 bg-white p-3"><p className="text-xs text-gray-600">{label}</p><p className="text-2xl font-semibold">{counts[i]}</p></div>)}
