@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useLanguage } from '../context/LanguageContext';
 import { getPublicComponentTranslations } from '../lib/publicComponentTranslations';
 import { BoutiqueInteractive, type BoutiqueProduct } from './boutique/BoutiqueInteractive';
+import { readBusinessServicesPilotCatalogue, type PilotCatalogue } from '../lib/businessServicesPublic';
 import BusinessShowcaseLienoraDetail from './BusinessShowcaseLienoraDetail';
 import './businessShowcasePreviewEnhancements.css';
 
@@ -87,6 +88,7 @@ export default function BusinessShowcaseLienoraEnhanced({
   const text = getPublicComponentTranslations(language);
   const [business, setBusiness] = useState<BusinessRecord | null>(null);
   const [approvedBoutiqueProducts, setApprovedBoutiqueProducts] = useState<BoutiqueProduct[]>([]);
+  const [pilotCatalogue,setPilotCatalogue]=useState<(PilotCatalogue & {scopeId:string})|null>(null);
 
   const reviewsUrl = useMemo(() => getGoogleReviewsUrl(business), [business]);
 
@@ -136,11 +138,20 @@ export default function BusinessShowcaseLienoraEnhanced({
     let active = true;
     let fetching = false;
     setApprovedBoutiqueProducts([]);
+    setPilotCatalogue(null);
     const enterpriseId = business?.id;
     if (!enterpriseId) return () => { active = false; };
     const loadApprovedProducts = async () => {
       if (!active || fetching || document.visibilityState === 'hidden') return;
       fetching = true;
+      try {
+        const typed=await readBusinessServicesPilotCatalogue(supabase,enterpriseId);
+        if(!active){fetching=false;return;}
+        if(typed){setPilotCatalogue({...typed,scopeId:enterpriseId});fetching=false;return;}
+      } catch {
+        if(active)setPilotCatalogue(previous=>({scopeId:enterpriseId,products:previous?.scopeId===enterpriseId?previous.products:[],services:[]}));
+        fetching=false;return;
+      }
       const { data, error } = await supabase
         .from('dalil_boutique_products')
         .select('id,title,description,category,image_url,mode,currency,price,approved_at,updated_at')
@@ -223,7 +234,10 @@ export default function BusinessShowcaseLienoraEnhanced({
       { id: 'bouchees', title: 'Amuse-bouches', imageUrl: images[4], currency: 'TND', mode: 'quote', description: 'Pièces cocktail et propositions sur mesure.' },
     ].filter(product => Boolean(product.imageUrl))
     : [];
-  const visibleProducts = boutiqueDemo ? pilotProducts : approvedBoutiqueProducts.length ? approvedBoutiqueProducts : products;
+  const typedCatalogue=pilotCatalogue?.scopeId===business?.id?pilotCatalogue:null;
+  const visibleProducts = boutiqueDemo ? pilotProducts : typedCatalogue ? typedCatalogue.products : approvedBoutiqueProducts.length ? approvedBoutiqueProducts : products;
+  const visibleServices=!boutiqueDemo?typedCatalogue?.services??[]:[];
+  const servicesContent=visibleServices.length>0?<BoutiqueInteractive config={{merchantName:String(business?.nom||''),profileId:String(business?.id||''),whatsapp:String(business?.['whatsapp']||''),products:visibleServices,catalogueKind:'service',paymentsVerified:false}}/>:undefined;
   const boutiqueContent = visibleProducts.length > 0
     ? <BoutiqueInteractive config={{
         merchantName: String(business?.nom || ''),
@@ -241,5 +255,6 @@ export default function BusinessShowcaseLienoraEnhanced({
     previewPalette={previewPalette}
     previewPresentationModel={previewPresentationModel}
     boutiqueContent={boutiqueContent}
+    servicesContent={servicesContent}
   />;
 }
