@@ -3,7 +3,7 @@ import { Award, Clock, MapPin, Search, ShieldCheck, Sparkles, X } from 'lucide-r
 import { Link, useSearchParams } from 'react-router-dom';
 import { SEOHead } from '../components/SEOHead';
 import TalentContactForm from '../components/forms/TalentContactForm';
-import { educationOptions, educationLabel } from '../components/forms/CandidateForm';
+import { educationOptions, educationLabel, talentChoiceLabel } from '../components/forms/CandidateForm';
 import { useLanguage } from '../context/LanguageContext';
 import { getCandidateSelectionTranslations } from '../lib/candidateSelectionTranslations';
 import { supabase } from '../lib/supabaseClient';
@@ -239,7 +239,7 @@ export default function CandidateList() {
                   </div>
 
                   {candidate.education_level && <p className="mb-2 text-sm">{educationLabel(candidate.education_level,language)}</p>}
-                  {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {candidate.availability}</p>}
+                  {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {talentChoiceLabel(candidate.availability,language,'availability')}</p>}
                   {candidate.skills?.length ? (
                     <div className="mb-4 flex flex-wrap gap-2">
                       {candidate.skills.slice(0, 6).map((skill) => <span key={skill} className="rounded-full border border-[#D4AF37] px-2.5 py-1 text-xs text-gray-700">{skill}</span>)}
