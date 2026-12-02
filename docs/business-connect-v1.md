@@ -53,3 +53,4 @@ Le propriétaire confirme avoir trouvé Business Connect dans les deux comptes. 
 
 ## QR pilote — 2 décembre 2026
 Composants et tests communs repris de la PR #526, version du 2 décembre. Transmission volontaire sur le QR existant, fiche Aux Saveurs uniquement, serveur fermé sans vraies clés Turnstile, clé publique fournie après validation, origine et projet exacts. Informations confidentialité, droit de rectification/suppression, reprise du défi, contrôle de publication pendant l'écriture et purge horaire préparée. Aucun déploiement public ni modification des données. Tests à confirmer et widget à configurer avant ouverture.
+Verrou supplémentaire QR : colonne qr_enabled=false par défaut, indépendante du carnet privé. Le serveur et la transaction exigent ce deuxième accord ; test de refus si seul le carnet privé est actif.
