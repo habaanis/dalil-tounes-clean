@@ -96,7 +96,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
             {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
-              {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50"><Users className="w-5 h-5"/>Business Connect</button>}
+              {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='connect'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><Users className="w-5 h-5"/><span className="font-medium">{tr("Mes contacts", "جهات اتصالي")}</span></button>}
               <button
                 onClick={() => setActiveTab('jobs')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
