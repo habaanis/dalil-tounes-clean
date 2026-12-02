@@ -183,6 +183,35 @@ try{
   const proof=(await db(query('origins',A)))[0];
   assert.equal(proof.contact_id,accepted.id);assert.equal(proof.request_id,posts[0].submissionId);assert.equal(proof.notice_version,'bc-recontact-v1');
   pass('owner accepts into real contact with minimal provenance');
+  const scan=page.getByRole('button',{name:'Scanner un QR code',exact:true});
+  await scan.click();
+  const scanPanel=page.getByRole('article',{name:'Scanner un QR code',exact:true});
+  const pasted=scanPanel.getByLabel('Coller le contenu du QR ou un lien');
+  const reviewScan=scanPanel.getByRole('button',{name:'Vérifier et ajouter',exact:true});
+  await pasted.fill('javascript:alert(1)');
+  await reviewScan.click();
+  await wait(page.getByText('QR non reconnu. Utilisez une vCard ou un lien Internet.',{exact:true}));
+  await pasted.fill('BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Commercial Test\r\nORG:Entreprise Test\r\nTEL;TYPE=CELL:+33600000000\r\nEMAIL:visitor-e2e@example.test\r\nEND:VCARD');
+  await reviewScan.click();
+  const scannedForm=page.getByRole('form',{name:'Ajouter un contact',exact:true});
+  await wait(scannedForm);
+  assert.equal(await scannedForm.getByLabel('Nom et prénom',{exact:true}).inputValue(),'Commercial Test');
+  assert.equal(await scannedForm.getByLabel('Entreprise',{exact:true}).inputValue(),'Entreprise Test');
+  assert.equal(await scannedForm.getByLabel('Téléphone',{exact:true}).inputValue(),'+33600000000');
+  assert.equal(await scannedForm.getByLabel('E-mail',{exact:true}).inputValue(),'visitor-e2e@example.test');
+  assert.equal((await db(query('contacts',A))).length,1,'scan must not save automatically');
+  await scannedForm.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await wait(scannedForm.getByText('Ce numéro ou cet e-mail est déjà utilisé dans votre carnet. Vérifiez le contact existant.',{exact:true}));
+  await scannedForm.getByRole('button',{name:'Annuler',exact:true}).click();
+  await scan.click();
+  await pasted.fill('https://example.test/contact');
+  await reviewScan.click();
+  await wait(scannedForm);
+  assert.equal(await scannedForm.getByLabel('Notes privées',{exact:true}).inputValue(),'https://example.test/contact');
+  assert.equal((await db(query('contacts',A))).length,1);
+  await scannedForm.getByRole('button',{name:'Annuler',exact:true}).click();
+  pass('QR vCard prefill, unsafe scheme rejected, link stays private, explicit confirmation and duplicate check');
+
 
   // Independent browser session: no storage copied from the preceding device.
   const second=await session('owner',A,ownerA,tokenA,true);
