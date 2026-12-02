@@ -82,12 +82,12 @@ create policy dalil_contacts_read on public.emploi_talent_contacts for select to
 create policy dalil_contacts_admin_update on public.emploi_talent_contacts for update to authenticated using ((select public.dalil_registration_is_admin()) and status='pending') with check ((select public.dalil_registration_is_admin()) and status in ('approved','rejected'));
 create policy dalil_contacts_candidate_update on public.emploi_talent_contacts for update to authenticated using (status='approved' and exists(select 1 from public.candidates c where c.id=candidate_id and c.created_by=(select auth.uid()))) with check (status in ('accepted','declined') and exists(select 1 from public.candidates c where c.id=candidate_id and c.created_by=(select auth.uid())));
 create or replace function public.dalil_talent_contact_transition()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if old.status='pending' and new.status in ('approved','rejected') and public.dalil_registration_is_admin() then return new; end if;
   if old.status='approved' and new.status in ('accepted','declined') and exists (select 1 from public.candidates c where c.id=old.candidate_id and c.created_by=(select auth.uid())) then return new; end if;
   raise exception 'Invalid status transition' using errcode='42501';
-end $;
+end $$;
 revoke all on function public.dalil_talent_contact_transition() from public, anon, authenticated;
 create trigger dalil_talent_contact_transition before update on public.emploi_talent_contacts for each row execute function public.dalil_talent_contact_transition();
 create index emploi_talent_contacts_candidate_idx on public.emploi_talent_contacts(candidate_id);
