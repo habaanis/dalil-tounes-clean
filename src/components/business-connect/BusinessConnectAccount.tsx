@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './businessConnectCompact.css';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import BusinessConnectPreview from '../../pages/BusinessConnectPreview';
 import { createBusinessConnectStore } from '../../lib/businessConnectStore.mjs';
@@ -30,9 +31,10 @@ export default function BusinessConnectAccount({brand,ownerId,scopeId,getClient,
   const t=texts[language];
   const inbox=inboxCopy[language];
   const [requestError,setRequestError]=useState('');
+  const [requestPage,setRequestPage]=useState(0);
   useEffect(()=>{
     const request=++generation.current;
-    gate.current=false;setBusy(false);setRequestError('');setState({status:'loading'});
+    gate.current=false;setBusy(false);setRequestError('');setRequestPage(0);setState({status:'loading'});
     if(!businessConnectPilotEnabled || !ownerId || !scopeId){setState({status:'unavailable'});return;}
     void (async()=>{
       try{
@@ -67,19 +69,22 @@ export default function BusinessConnectAccount({brand,ownerId,scopeId,getClient,
     try{await run(store=>accept?store.acceptRequest(id):store.refuseRequest(id));}
     catch(error){setRequestError(error instanceof Error&&error.message==='duplicate'?inbox.duplicate:inbox.failed);}
   };
-  return <section><details style={{border:'1px solid #d5c49a',borderRadius:12,padding:12,marginBottom:12}} dir={language==='ar'?'rtl':'ltr'}>
+  const requestPages=Math.max(1,Math.ceil(state.incoming.length/10));
+  const shownRequestPage=Math.min(requestPage,requestPages-1);
+  return <section className="bc-account"><details className="bc-inbox" dir={language==='ar'?'rtl':'ltr'}>
     <summary style={{cursor:'pointer',fontWeight:600}}>{inbox.title} ({state.incoming.length})</summary>
     <p style={{fontSize:13}}>{inbox.notice}</p>{!state.writable&&<p>{inbox.paused}</p>}
     {requestError&&<p role="alert">{requestError}</p>}
     {!state.incoming.length&&<p>{inbox.empty}</p>}
-    {state.incoming.map(request=><article key={request.id} style={{padding:12,borderTop:'1px solid #d5c49a',overflowWrap:'anywhere'}}>
+    {state.incoming.slice(shownRequestPage*10,shownRequestPage*10+10).map(request=><article key={request.id} className="bc-contact-row">
       <strong>{request.name||request.company}</strong>{request.name&&request.company&&<p>{request.company}</p>}
       {request.phone&&<p dir="ltr">{request.phone}</p>}{request.email&&<p dir="ltr">{request.email}</p>}
       <small>{new Date(request.receivedAt).toLocaleString(language)}</small>
-      <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
+      <div className="bc-row">
         {state.writable&&<button type="button" disabled={busy} onClick={()=>void handleRequest(request.id,true)}>{inbox.accept}</button>}
         <button type="button" disabled={busy} onClick={()=>void handleRequest(request.id,false)}>{inbox.refuse}</button>
       </div>
     </article>)}
+    {requestPages>1&&<div className="bc-row"><button type="button" disabled={shownRequestPage===0} onClick={()=>setRequestPage(shownRequestPage-1)} aria-label={language==='ar'?'السابق':language==='en'?'Previous':'Précédent'}>‹</button><span className="bc-meta">{shownRequestPage+1}/{requestPages}</span><button type="button" disabled={shownRequestPage+1>=requestPages} onClick={()=>setRequestPage(shownRequestPage+1)} aria-label={language==='ar'?'التالي':language==='en'?'Next':'Suivant'}>›</button></div>}
   </details><button type="button" disabled={busy} onClick={()=>setRevision(v=>v+1)}>{t.retry}</button><BusinessConnectPreview brand={brand} initialLanguage={language} live={{contacts:state.contacts,writable:state.writable,busy,save:(contact,editing)=>run(store=>store.save(contact,editing)),importContacts:rows=>run(store=>store.importContacts(rows)),remove:id=>run(store=>store.remove(id))}}/></section>;
 }
