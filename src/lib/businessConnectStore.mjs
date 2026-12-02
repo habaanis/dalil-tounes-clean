@@ -19,6 +19,7 @@ export function createBusinessConnectStore(client, brand, ownerId, scopeId) {
   if (!prefix || !ownerId || !scopeId) throw Error('unauthorized');
   const pilots=prefix+'_business_connect_pilots';
   const contacts=prefix+'_business_connect_contacts';
+  const inbox=prefix+'_business_connect_inbox';
   const guard=async()=> {
     const {data,error}=await client.auth.getUser();
     if(error || data?.user?.id!==ownerId || data.user.is_anonymous===true) throw Error('unauthorized');
@@ -33,7 +34,7 @@ export function createBusinessConnectStore(client, brand, ownerId, scopeId) {
     async load() {
       await guard();
       const pilot=await access();
-      if(!pilot)return {available:false,writable:false,contacts:[]};
+      if(!pilot)return {available:false,writable:false,contacts:[],incoming:[]};
       const found=[];
       let last='';
       while(true) {
@@ -47,9 +48,12 @@ export function createBusinessConnectStore(client, brand, ownerId, scopeId) {
         found.push(...page.map(asContact)); last=next;
         if(found.length>50000)throw Error('unconfirmed');
       }
+      const pending=checkResult(await client.from(inbox).select('id,name,company,phone,email,received_at').eq('scope_id',scopeId).order('received_at',{ascending:false}).limit(200));
+      if(!Array.isArray(pending))throw Error('unconfirmed');
+      const incoming=pending.map(row=>({id:row.id,name:row.name,company:row.company,phone:row.phone,email:row.email,receivedAt:row.received_at}));
       await guard();
       const current=await access();
-      return current ? {available:true,writable:current.enabled===true,contacts:found} : {available:false,writable:false,contacts:[]};
+      return current ? {available:true,writable:current.enabled===true,contacts:found,incoming} : {available:false,writable:false,contacts:[],incoming:[]};
     },
     async save(contact,editing) {
       await authorize(true);
@@ -64,6 +68,16 @@ export function createBusinessConnectStore(client, brand, ownerId, scopeId) {
       await authorize(true);
       // One INSERT statement, not an upsert. Any constraint failure rolls back the batch.
       checkResult(await client.from(contacts).insert(rows.map(contact=>({scope_id:scopeId,id:contact.id,...fields(contact)}))));
+    },
+    async acceptRequest(id) {
+      await authorize(true);
+      const accepted=checkResult(await client.rpc(prefix+'_bc_accept',{p_scope:scopeId,p_request:id}));
+      if(typeof accepted!=='string'||!accepted)throw Error('unconfirmed');
+    },
+    async refuseRequest(id) {
+      await authorize();
+      const row=checkResult(await client.from(inbox).delete().eq('scope_id',scopeId).eq('id',id).select('id').maybeSingle());
+      if(row?.id!==id)throw Error('unconfirmed');
     },
     async remove(id) {
       await authorize();
