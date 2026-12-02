@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChevronDown, CreditCard, Truck, Store, Monitor, FileText, Package, Download, ExternalLink, Home, Share2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
@@ -133,6 +134,7 @@ export type CvBusinessQrVisualProps = {
   shareLabel?: string;
   downloadLabel?: string;
   addLabel?: string;
+  contactAction?: ReactNode;
   openLabel?: string;
   scanText?: string;
   poweredText?: string;
@@ -150,7 +152,7 @@ export type CvBusinessQrVisualProps = {
 export function CvBusinessQrVisual({
   language = 'fr', name, category, coverImage = AUX_SAVEURS_COVER, logo = AUX_SAVEURS_LOGO,
   qrValue = DEMO_URL, shareLabel, downloadLabel, addLabel, openLabel, scanText, poweredText,
-  openHref, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
+  contactAction, openHref, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
 }: CvBusinessQrVisualProps) {
   const t = copy[language] ?? copy.fr;
   const [embeddedLogo, setEmbeddedLogo] = useState<{source:string; data:string}|null>(null);
@@ -221,6 +223,7 @@ export function CvBusinessQrVisual({
           <ExternalLink size={17} strokeWidth={1.8} aria-hidden="true" />{openLabel || t.open}
         </a>
       )}
+      {contactAction}
       <div className="mx-auto mt-[14px] w-[226px] rounded-[16px] p-[10px] shadow-[0_7px_18px_rgba(0,0,0,0.14)]" style={{ backgroundColor: theme.qrBackground }}>
         <div className="relative mx-auto h-[206px] w-[206px]">
           <QRCodeSVG id={qrId} value={qrValue} size={206} level="H" includeMargin={false} bgColor={theme.qrBackground} fgColor={theme.qrForeground} imageSettings={interactive && embeddedLogo?.source === logo ? {src:embeddedLogo.data,width:35,height:35,excavate:true} : undefined} />
