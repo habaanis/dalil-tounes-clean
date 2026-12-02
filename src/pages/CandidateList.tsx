@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Award, Clock, MapPin, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SEOHead } from '../components/SEOHead';
 import TalentContactForm from '../components/forms/TalentContactForm';
 import { educationOptions, educationLabel } from '../components/forms/CandidateForm';
@@ -65,6 +65,13 @@ export default function CandidateList() {
   const studyLabel = ({fr:'Niveau d’études',ar:'المستوى الدراسي',en:'Education level',it:'Livello di studi',ru:'Образование'}[language] || 'Niveau d’études');
   const anyStudy = ({fr:'Tous les niveaux',ar:'كل المستويات',en:'All levels',it:'Tutti i livelli',ru:'Все уровни'}[language] || 'Tous les niveaux');
   const [selectedCandidate, setSelectedCandidate] = useState<PublicCandidate | null>(null);
+  const [params, setParams] = useSearchParams();
+  const returnTalent = params.get('talent');
+  useEffect(() => {
+    if (loading || error || !returnTalent) return;
+    if (/^[0-9a-f-]{36}$/i.test(returnTalent)) setSelectedCandidate(candidates.find(c => c.id === returnTalent) ?? null);
+    setParams(previous => { const next = new URLSearchParams(previous); next.delete('talent'); return next; }, { replace: true });
+  }, [loading, error, returnTalent, candidates, setParams]);
 
   useEffect(() => {
     let active = true;
