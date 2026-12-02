@@ -52,6 +52,12 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
  const [challengeRevision,setChallengeRevision]=useState(0);
  const [open,setOpen]=useState(false),[values,setValues]=useState(initial),[consent,setConsent]=useState(false);
  const [token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[sent,setSent]=useState(false);
+ const dialog = useRef<HTMLDialogElement>(null);
+ useEffect(() => {
+   const panel = dialog.current;
+   if (open && panel && !panel.open) panel.showModal();
+   return () => { if (panel?.open) panel.close(); };
+ }, [open]);
  const host=useRef<HTMLDivElement>(null),widget=useRef<{api:Widget;id:string}|null>(null),inFlight=useRef(false);
  const mounted=useRef(false);
  const submissionId=useRef<string|null>(null);
@@ -102,7 +108,10 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
  };
  return <div className="bc-public" data-palette={palette||'prestige'} dir={locale==='ar'?'rtl':'ltr'} lang={locale}>
    <button type="button" className="bc-primary" style={{display:"block", width:"100%"}} aria-expanded={open} onClick={() => setOpen(value => !value)}>{t.title}</button>
-   {open&&(sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
+   {open && <dialog ref={dialog} aria-label={t.title} onCancel={() => setOpen(false)} style={{position:'fixed', inset:0, margin:'auto', width:'min(94vw, 460px)', maxHeight:'80dvh', overflowY:'auto', overscrollBehavior:'contain', touchAction:'pan-y', padding:12, border:'1px solid var(--bc-border)', borderRadius:12, background:'var(--bc-fill)', color:'var(--bc-ink)'}}>
+     <button type="button" onClick={() => setOpen(false)}>{locale==='ar'?'إغلاق':locale==='en'?'Close':'Fermer'}</button>
+     <h2>{t.title}</h2>
+     {sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
      <p className="bc-meta">{t.intro}</p>
      <div className="bc-grid">{(['name','company','phone','email'] as const).map(key=><label key={key}>{t[key]}<input type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:150} value={values[key]} disabled={busy} onChange={e=>{submissionId.current=null;setValues(v=>({...v,[key]:e.target.value}));setConsent(false);}}/></label>)}</div>
      <label className="bc-consent"><input type="checkbox" required checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{t.consent}</label>
@@ -110,6 +119,7 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
      {!token&&!busy&&error===t.challenge&&<button type="button" onClick={()=>{setError('');setChallengeRevision(v=>v+1);}}>{legal[locale].retry}</button>}
      {error&&<p className="bc-error" role="alert">{error}</p>}
      <button className="bc-primary" type="submit" disabled={busy||!consent||!token}>{busy?t.sending:t.send}</button>
-   </form>)}
+   </form>}
+   </dialog>}
  </div>;
 }
