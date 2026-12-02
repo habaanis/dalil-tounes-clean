@@ -21,3 +21,20 @@ export function normalizeServiceDraft(draft) {
   const price=Number(draft.price);
   return Number.isFinite(price)&&price>0&&price<=100000?{title,description,category,kind:draft.kind,mode:'order',price}:null;
 }
+
+// Boundary adapter for already scoped catalogue records. Never grants access:
+// the database and order endpoint must enforce the same visibility independently.
+export function readPublishedCatalogue(rows, scopeId, servicesEnabled, now = Date.now()) {
+  if(typeof scopeId!=='string'||!scopeId||!Number.isFinite(now))return {products:[],services:[]};
+  const scoped=[];
+  for(const row of rows){
+    if(!row||row.scopeId!==scopeId||row.status!=='approved'||typeof row.approvedAt!=='string')continue;
+    const approvedAt=Date.parse(row.approvedAt);
+    if(!Number.isFinite(approvedAt)||approvedAt>now)continue;
+    if(row.kind!==undefined&&row.kind!=='product'&&row.kind!=='service')continue;
+    if(row.mode!=='order'&&row.mode!=='quote')continue;
+    if(row.mode==='order'&&(!Number.isFinite(row.price)||row.price<=0))continue;
+    scoped.push({...row,published:true});
+  }
+  return splitBusinessCatalogue(scoped,servicesEnabled===true);
+}
