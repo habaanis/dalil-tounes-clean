@@ -41,3 +41,6 @@ Passerelle publique candidate commune avec #522 : origine HTTPS explicite, profi
 
 ## Lot fiabilisation — 2 décembre 2026
 Composants communs repris de #522 : UUID stable par soumission malgré un nouveau défi après perte de réponse, nouvelle vérification obligatoire à chaque envoi. Provenance minimale conservée avec le contact accepté (demande, date, notice), sans copie de coordonnées ni accord marketing ; RLS vérifie la correspondance avec une demande réelle et le contact, aucune modification directe, suppression en cascade. Tests HTTP et PostgreSQL étendus, résultats à confirmer. Aucune migration appliquée ni production modifiée.
+
+## Recette intégrée isolée — 2 décembre 2026
+Même banc navigateur/REST/PostgreSQL que #522 : composants réels, Supabase JS, PostgREST local 12.2.3 et base PostgreSQL éphémère. Auth getUser et Turnstile simulés, JWT fictifs vérifiés par PostgREST. Tests perte de réponse, rejeu, isolation, acceptation, persistance autre navigateur, import CSV/pagination, vCard, RTL, suppression. Aucun accès extérieur ni donnée réelle, entrée test hors build et limitée à la boucle locale. Exécution CI à confirmer ; aucun déploiement hébergé ni activation commerciale.

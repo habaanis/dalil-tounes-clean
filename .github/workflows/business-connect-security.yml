@@ -4,6 +4,7 @@ on:
     paths:
       - 'docs/business-connect/**'
       - 'scripts/test-business-connect-*'
+      - 'scripts/fixtures/business-connect/**'
       - 'src/lib/businessConnect*'
       - 'src/components/business-connect/**'
       - 'src/pages/BusinessConnectPreview.tsx'
@@ -13,7 +14,7 @@ permissions:
 jobs:
   isolated-rls:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 18
     services:
       postgres:
         image: postgres:17.6
@@ -44,3 +45,22 @@ jobs:
           PGPASSWORD: local-fixture-only
           PGDATABASE: business_connect_test
         run: psql -v ON_ERROR_STOP=1 -f scripts/test-business-connect-rls.sql
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Test full public-to-private browser flow with real local REST and database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local-fixture-only
+          PGDATABASE: business_connect_test
+          BC_FIXTURE_BRAND: dalil
+        run: |
+          export BC_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BC_CHROME"
+          node scripts/test-business-connect-browser.mjs
