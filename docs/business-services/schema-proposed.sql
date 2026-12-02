@@ -8,6 +8,17 @@ ALTER TABLE public.entreprise ADD CONSTRAINT dalil_services_enable_requires_avai
 ALTER TABLE public.dalil_boutique_products ADD COLUMN catalogue_kind text NOT NULL DEFAULT 'product'
   CHECK (catalogue_kind IN ('product','service'));
 ALTER TABLE public.dalil_boutique_product_requests ADD COLUMN catalogue_kind text NOT NULL DEFAULT 'product' CHECK (catalogue_kind IN ('product','service'));
+-- Tighten the existing proposal INSERT rule for services only. Historical products unchanged.
+ALTER POLICY "Merchant proposes only for assigned company" ON public.dalil_boutique_product_requests
+WITH CHECK (
+ user_id = (SELECT auth.uid()) AND status = 'pending'
+ AND EXISTS (SELECT 1 FROM public.professional_profile_access a
+   WHERE a.user_id = (SELECT auth.uid()) AND a.entreprise_id = dalil_boutique_product_requests.entreprise_id)
+ AND (catalogue_kind = 'product' OR EXISTS (
+   SELECT 1 FROM public.entreprise e WHERE e.id = dalil_boutique_product_requests.entreprise_id
+     AND e.business_services_available IS TRUE AND e.business_services_enabled IS TRUE
+     AND e.approved IS TRUE AND e.statut_publication = 'Publié' AND e.statut_validation = 'publie'))
+);
 -- Replace only the named public read policy; keep admin/other policies, grants and RLS.
 ALTER POLICY "Only approved Dalil products on approved public companies" ON public.dalil_boutique_products
 USING (
