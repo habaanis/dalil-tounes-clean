@@ -31,6 +31,11 @@ do $$ declare new_id uuid; n integer; begin
   new_id:=public.dalil_bc_accept('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','10000000-0000-4000-8000-000000000001');
   if not exists(select 1 from public.dalil_business_connect_contacts where id=new_id and email='visitor-a@example.test' and kind='prospect') then raise exception 'accept not saved'; end if;
   if exists(select 1 from public.dalil_business_connect_inbox where id='10000000-0000-4000-8000-000000000001') then raise exception 'accepted request remains'; end if;
+  if not exists(select 1 from public.dalil_business_connect_origins where contact_id=new_id and request_id='10000000-0000-4000-8000-000000000001' and notice_version='bc-recontact-v1' and received_at<=now()) then raise exception 'missing provenance'; end if;
+  begin update public.dalil_business_connect_origins set received_at=now()-interval '1 year' where contact_id=new_id; raise exception 'provenance update allowed'; exception when insufficient_privilege then null; end;
+  begin insert into public.dalil_business_connect_origins(contact_id,scope_id,request_id,received_at,notice_version)
+    select id,scope_id,'10000000-0000-4000-8000-000000000099',now(),'bc-recontact-v1' from public.dalil_business_connect_contacts where email='revoked@example.test';
+    raise exception 'fabricated provenance allowed'; exception when insufficient_privilege then null; end;
   begin perform public.dalil_bc_accept('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','10000000-0000-4000-8000-000000000003'); raise exception 'duplicate accepted'; exception when unique_violation then null; end;
   if not exists(select 1 from public.dalil_business_connect_inbox where id='10000000-0000-4000-8000-000000000003') then raise exception 'duplicate request lost'; end if;
   delete from public.dalil_business_connect_inbox where id='10000000-0000-4000-8000-000000000004'; get diagnostics n=row_count; if n<>1 then raise exception 'refusal failed'; end if;
@@ -69,3 +74,20 @@ select public.dalil_bc_purge_expired();
 do $$ begin if exists(select 1 from public.dalil_business_connect_inbox where id='10000000-0000-4000-8000-000000000003') then raise exception 'expired not purged'; end if; end $$;
 reset role;
 \echo 'Business Connect: inbox isolation, consent, atomic accept, replay, quota and expiry checks passed.'
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $$ begin
+  if (select count(*) from public.dalil_business_connect_origins)<>0 then raise exception 'cross provenance read'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $$ begin
+  if (select count(*) from public.dalil_business_connect_origins)<>1 then raise exception 'provenance not retained after pause'; end if;
+  delete from public.dalil_business_connect_contacts where email='visitor-a@example.test';
+  if exists(select 1 from public.dalil_business_connect_origins where request_id='10000000-0000-4000-8000-000000000001') then raise exception 'provenance not erased with contact'; end if;
+end $$;
+reset role;
+do $$ begin
+  if exists(select 1 from public.dalil_business_connect_origins where request_id='10000000-0000-4000-8000-000000000001') then raise exception 'provenance cascade failed'; end if;
+end $$;
+\echo 'Business Connect: consent provenance, immutability, isolation and erasure checks passed.'

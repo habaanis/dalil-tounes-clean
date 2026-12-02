@@ -44,9 +44,10 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
  const [token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[sent,setSent]=useState(false);
  const host=useRef<HTMLDivElement>(null),widget=useRef<{api:Widget;id:string}|null>(null),inFlight=useRef(false);
  const mounted=useRef(false);
+ const submissionId=useRef<string|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  useEffect(()=>{
-   setAvailability('');setOpen(false);setValues(initial);setConsent(false);setSent(false);setToken('');setError('');
+   submissionId.current=null;setAvailability('');setOpen(false);setValues(initial);setConsent(false);setSent(false);setToken('');setError('');
    if(!url||!sitekey||!apiKey||!scopeId||!/^[a-zA-Z0-9_-]{1,100}$/.test(scopeId))return;
    const ctrl=new AbortController(),timer=window.setTimeout(()=>ctrl.abort(),8000);
    void fetch(url+'?profileId='+encodeURIComponent(scopeId),{headers:{apikey:apiKey},credentials:'omit',cache:'no-store',signal:ctrl.signal})
@@ -66,10 +67,12 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
    e.preventDefault();if(inFlight.current||!consent||!token)return;
    const clean={name:values.name.trim(),company:values.company.trim(),phone:values.phone.trim(),email:values.email.trim()};
    if((!clean.name&&!clean.company)||(!clean.phone&&!clean.email)){setError(t.required);return;}
+   const requestId=submissionId.current??crypto.randomUUID();
+   submissionId.current=requestId;
    inFlight.current=true;setBusy(true);setError('');
    const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),15000);
    try{
-     const response=await fetch(url,{method:'POST',headers:{apikey:apiKey,'content-type':'application/json'},credentials:'omit',cache:'no-store',signal:controller.signal,body:JSON.stringify({profileId:scopeId,...clean,consent:true,notice:'bc-recontact-v1',challenge:token})});
+     const response=await fetch(url,{method:'POST',headers:{apikey:apiKey,'content-type':'application/json'},credentials:'omit',cache:'no-store',signal:controller.signal,body:JSON.stringify({profileId:scopeId,submissionId:requestId,...clean,consent:true,notice:'bc-recontact-v1',challenge:token})});
      if(!response.ok||(await response.json()).accepted!==true)throw Error('unconfirmed');
      if(mounted.current){setSent(true);setValues(initial);setConsent(false);}
    }catch{if(mounted.current)setError(t.failed);}
@@ -79,7 +82,7 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
    <summary>{t.title}</summary>
    {open&&(sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
      <p className="bc-meta">{t.intro}</p>
-     <div className="bc-grid">{(['name','company','phone','email'] as const).map(key=><label key={key}>{t[key]}<input type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:150} value={values[key]} disabled={busy} onChange={e=>{setValues(v=>({...v,[key]:e.target.value}));setConsent(false);}}/></label>)}</div>
+     <div className="bc-grid">{(['name','company','phone','email'] as const).map(key=><label key={key}>{t[key]}<input type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:150} value={values[key]} disabled={busy} onChange={e=>{submissionId.current=null;setValues(v=>({...v,[key]:e.target.value}));setConsent(false);}}/></label>)}</div>
      <label className="bc-consent"><input type="checkbox" required checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{t.consent}</label>
      <p className="bc-meta">{t.notice}</p><div className="bc-challenge" ref={host}/>
      {error&&<p className="bc-error" role="alert">{error}</p>}
