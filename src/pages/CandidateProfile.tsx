@@ -1,98 +1,16 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { useTranslation } from '../lib/i18n';
 import CandidateForm from '../components/forms/CandidateForm';
+import { SEOHead } from '../components/SEOHead';
 
-export default function CandidateProfile() {
-  const { language } = useLanguage();
-  const t = useTranslation(language);
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [anonymousUserId, setAnonymousUserId] = useState<string>('');
-
-  useEffect(() => {
-    const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUser(user);
-
-      if (!user) {
-        let storedId = localStorage.getItem('dalil_anonymous_candidate_id');
-        if (!storedId) {
-          storedId = `anon_cv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-          localStorage.setItem('dalil_anonymous_candidate_id', storedId);
-        }
-        setAnonymousUserId(storedId);
-      }
-
-      setLoading(false);
-    };
-
-    checkUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
-      }
-    );
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center public-surface min-h-screen">
-        <div className="inline-block w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  const userId = user?.id || anonymousUserId;
-
-  return (
-    <div className="public-surface min-h-screen bg-gradient-to-b from-[#fcfaf5] to-[#fffdf9] py-16 px-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <h1 className="public-title text-3xl md:text-4xl font-light text-gray-900 mb-2">
-            {t.candidate?.title || 'Déposer mon CV'}
-          </h1>
-          <p className="text-gray-600">
-            {t.candidate?.subtitle || 'Soyez visible auprès des recruteurs tunisiens'}
-          </p>
-        </div>
-
-        <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-200 rounded-lg p-4 mb-8">
-          <div className="flex items-start gap-3">
-            <span className="px-2 py-1 bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-900 text-xs font-medium rounded-full">
-              PREMIUM
-            </span>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-900 mb-1">
-                Passez en Premium pour plus de visibilité
-              </p>
-              <p className="text-xs text-gray-600">
-                Votre profil apparaîtra en priorité auprès des recruteurs Élite
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg p-6 md:p-8">
-          <CandidateForm userId={userId} />
-        </div>
-
-        <div className="mt-8 bg-[#fcfaf5] rounded-lg p-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-3">
-            {t.candidate?.help?.title || 'Conseils pour un CV efficace'}
-          </h3>
-          <ul className="space-y-2 text-sm text-gray-600">
-            <li>• {t.candidate?.help?.tip1 || 'Renseignez toutes vos coordonnées'}</li>
-            <li>• {t.candidate?.help?.tip2 || 'Listez vos compétences principales'}</li>
-            <li>• {t.candidate?.help?.tip3 || 'Indiquez votre expérience professionnelle'}</li>
-            <li>• {t.candidate?.help?.tip4 || 'Téléchargez votre CV au format PDF'}</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
+const labels={
+ fr:['Présenter mon profil','Créez gratuitement votre profil professionnel. Vous choisissez sa visibilité.','Retour aux offres d’emploi','Rechercher un talent'],
+ ar:['تقديم ملفي','أنشئ ملفك المهني مجاناً واختر مدى ظهوره.','العودة إلى عروض العمل','البحث عن كفاءات'],
+ en:['Introduce my profile','Create your free professional profile. You choose its visibility.','Back to job offers','Find talent'],
+ it:['Presentare il mio profilo','Crea gratuitamente il profilo professionale e scegli la visibilità.','Torna alle offerte','Cerca talenti'],
+ ru:['Представить мою анкету','Создайте бесплатную профессиональную анкету и выберите видимость.','К вакансиям','Найти специалистов']
+};
+export default function CandidateProfile(){
+ const {language}=useLanguage();const t=labels[language as keyof typeof labels]||labels.fr;
+ return <main className="public-surface min-h-screen bg-[#F8F6F2] px-4 py-6 text-[#292725]" dir={language==='ar'?'rtl':'ltr'}><SEOHead title={t[0]+' | Dalil Tounes'} description={t[1]} canonical="https://dalil-tounes.com/candidate-profile" currentPath="/candidate-profile"/><div className="mx-auto max-w-3xl space-y-4"><header className="space-y-2"><h1 className="public-title font-serif text-2xl md:text-3xl">{t[0]}</h1><p className="text-sm">{t[1]}</p></header><section className="rounded-xl border border-[#D4AF37] bg-white p-4 md:p-6"><CandidateForm/></section><nav className="flex flex-wrap gap-4 text-sm underline"><Link to="/emploi">{t[2]}</Link><Link to="/candidats">{t[3]}</Link></nav></div></main>;
 }
