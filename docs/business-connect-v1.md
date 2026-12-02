@@ -15,3 +15,10 @@ Développement commun Dalil Tounes / Lienora France, extension World ultérieure
 
 ## Prochain lot
 Réutiliser les autorisations du compte professionnel par établissement et isoler les bases par marque. Définir un carnet privé durable, export/suppression, durée de conservation et autorisation d'accès serveur. Établir le parcours d'échange volontaire depuis le QR existant, confirmation et protection anti-abus, puis associer les commandes par identifiant stable sans fusion automatique des personnes. Les anciennes PR restent en réserve : notamment Dalil #111 (ajout aux contacts), Lienora #220 (gestion pro), Dalil #353 (fidélité), et les documents de suivi du 2 décembre. Aucune ancienne PR à fusionner automatiquement.
+
+## 2 décembre 2026 — correction accès direct et lot échange QR (simulation)
+
+- Signalement propriétaire : deux liens Dalil renvoyaient une page introuvable. Cause : route React présente, mais réécriture Vercel absente. Correction ciblée dans vercel.json sur les deux branches Dalil, en-tête noindex/no-store. Aucun changement de routage public existant.
+- Composant partagé enrichi, commit 992ea739cddec27e99acd3cb14c2fc1758d3a8bc : formulaire visiteur fictif, accord explicite non publicitaire, demandes entrantes en mémoire, examiner puis enregistrer ou refuser, vérification des doublons conservée. Aucun scan, envoi réseau, stockage réel, intégration QR ni droit serveur activé.
+- Correction Vercel bf0de2abd9b70d8ddbf7aebbe2e4b8bb14e8c99d. Preview du code READY, réponse HTTP 200 : https://dalil-tounes-clean-luzjzbexs-haba-anis-projects.vercel.app/preview/business-connect.
+- La réponse HTTP ne valide pas le rendu React ni les interactions. Recette navigateur/mobile et validation propriétaire à faire. PR existantes #522, #523, #279 ; aucune nouvelle PR ni fusion. Prochain lot : stockage durable privé, droits serveur par établissement/profil, tests d'isolation, transmission réelle et confirmation via QR existant.
