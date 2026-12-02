@@ -5,7 +5,8 @@ import type { FormEvent } from 'react';
 
 type Kind = 'client' | 'prospect' | 'partner' | 'supplier';
 type Language = 'fr' | 'en' | 'ar';
-type Contact = { id: string; name: string; company: string; phone: string; email: string; kind: Kind; note: string; followUp: string };
+export type Contact = { id: string; name: string; company: string; phone: string; email: string; kind: Kind; note: string; followUp: string };
+export type LiveContactBook = { contacts: Contact[]; writable: boolean; busy: boolean; save: (contact: Contact, editing: boolean)=>Promise<void>; importContacts: (contacts: Contact[])=>Promise<void>; remove: (id: string)=>Promise<void> };
 type Draft = Omit<Contact, 'id'>;
 type ShareDraft = Pick<Draft, 'name' | 'company' | 'phone' | 'email'>;
 type Incoming = ShareDraft & { id: string };
@@ -36,9 +37,20 @@ const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const phoneKey = (v: string) => v.replace(/[^\d+]/g, '').replace(/^00/, '+');
 const csvCell = (value: string) => '"' + (/^[\s]*[=+\-@\t\r]/.test(value) ? "'" + value : value).replace(/"/g, '""') + '"';
 
-export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { brand?: 'Dalil Tounes' | 'Lienora France' }) {
-  const [language, setLanguage] = useState<Language>('fr');
-  const [contacts, setContacts] = useState<Contact[]>(fixtures);
+const liveTranslations = {
+  fr: { notice: 'Carnet privé de votre établissement. Les contacts sont conservés dans votre compte professionnel. N’ajoutez que des informations nécessaires à votre relation professionnelle.', readOnly: 'Les ajouts et modifications sont suspendus. Vous pouvez encore consulter, exporter et supprimer vos contacts.', help: 'CSV UTF-8 avec en-têtes : virgules, points-virgules ou tabulations. Maximum 2 Mo et 5 000 contacts par fichier. Importez uniquement des données que vous êtes autorisé à traiter.', confirm: 'Supprimer définitivement ce contact de votre carnet ?', failed: 'Opération non confirmée. Actualisez le carnet avant de réessayer.', duplicate: 'Ce numéro ou cet e-mail est déjà utilisé dans votre carnet. Vérifiez le contact existant.', waiting: 'Enregistrement en cours…', later: 'L’échange réel par QR sera disponible dans un prochain lot.' },
+  en: { notice: 'Private address book for your business. Contacts are stored in your professional account. Only enter information needed for your business relationship.', readOnly: 'New contacts and edits are paused. You can still view, export and delete your contacts.', help: 'UTF-8 CSV with headers: commas, semicolons or tabs. Up to 2 MB and 5,000 contacts per file. Only import data you are entitled to process.', confirm: 'Permanently remove this contact from your address book?', failed: 'Operation not confirmed. Refresh the address book before retrying.', duplicate: 'This phone number or email is already in your address book. Check the existing contact.', waiting: 'Saving…', later: 'Live QR exchange will be available in a later milestone.' },
+  ar: { notice: 'دليل خاص بمؤسستك. تُحفظ جهات الاتصال في حسابك المهني. أضف فقط المعلومات الضرورية لعلاقتك المهنية.', readOnly: 'تم تعليق الإضافة والتعديل. يمكنك الاطلاع على جهات الاتصال وتصديرها وحذفها.', help: 'ملف CSV بترميز UTF-8 مع رؤوس الأعمدة، مفصول بفاصلة أو فاصلة منقوطة أو علامة تبويب. حتى 2 ميغابايت و5000 جهة اتصال لكل ملف. استورد فقط البيانات التي يحق لك معالجتها.', confirm: 'هل تريد حذف جهة الاتصال نهائيًا من دليلك؟', failed: 'لم يتم تأكيد العملية. حدّث الدليل قبل إعادة المحاولة.', duplicate: 'رقم الهاتف أو البريد الإلكتروني موجود بالفعل في دليلك. تحقق من جهة الاتصال الموجودة.', waiting: 'جارٍ الحفظ…', later: 'سيتوفر التبادل الحقيقي عبر QR في مرحلة لاحقة.' }
+} as const;
+
+export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, initialLanguage = 'fr' }: { brand?: 'Dalil Tounes' | 'Lienora France'; live?: LiveContactBook; initialLanguage?: Language }) {
+  const [language, setLanguage] = useState<Language>(initialLanguage);
+  const [demoContacts, setContacts] = useState<Contact[]>(()=>live ? [] : fixtures);
+  const contacts = live?.contacts ?? demoContacts;
+  const writable = live?.writable ?? true;
+  const busy = live?.busy ?? false;
+  const l = liveTranslations[language];
+  const [liveError,setLiveError] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Kind | 'all'>('all');
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -87,10 +99,14 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
     } finally { if (fileRequest.current === request) setImportBusy(false); }
   };
   const closeImport = () => { ++fileRequest.current; setImportOpen(false); setCsv(null); setColumns(null); setExcluded(new Set()); setImportBusy(false); setImportError(''); };
-  const applyImport = () => {
-    if (!csv || !columns || !selectedRows.length || importBusy) return;
+  const applyImport = async () => {
+    if (!csv || !columns || !selectedRows.length || importBusy || busy || !writable) return;
     const added = selectedRows.map(row => ({...row.draft,id:crypto.randomUUID()}));
-    setContacts(current => {
+    setLiveError('');
+    if (live) {
+      try { await live.importContacts(added); }
+      catch (err) { setLiveError(err instanceof Error && err.message==='duplicate' ? l.duplicate : l.failed); return; }
+    } else setContacts(current => {
       const eligible = new Set(prepareContactImport(csv, columns, current, importKind).filter(row => row.status === 'valid' && !excluded.has(row.rowNumber)).map(row=>row.rowNumber));
       return [...current,...added.filter((_,index)=>eligible.has(selectedRows[index].rowNumber))];
     });
@@ -99,11 +115,12 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
   const exportVCard = () => {
     if (!contacts.length) return;
     const url = URL.createObjectURL(new Blob([makeContactVCard(contacts)],{type:'text/vcard;charset=utf-8'}));
-    const a = document.createElement('a'); a.href=url; a.download='business-connect-contacts-demo.vcf'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const a = document.createElement('a'); a.href=url; a.download=live ? 'business-connect-contacts.vcf' : 'business-connect-contacts-demo.vcf'; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   const visible = contacts.filter(c => (filter === 'all' || c.kind === filter) && normalize([c.name, c.company, c.phone, c.email].join(' ')).includes(normalize(query)));
   const start = (contact?: Contact) => {
-    setReviewing(null);
+    if (!writable || busy) return;
+    setLiveError(''); setReviewing(null);
     setShare(null);
     setEditing(contact?.id ?? null);
     setDraft(contact ? { name: contact.name, company: contact.company, phone: contact.phone, email: contact.email, kind: contact.kind, note: contact.note, followUp: contact.followUp } : { ...empty });
@@ -113,16 +130,21 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
     setDraft(d => d ? { ...d, [key]: value } : d);
     setDuplicate(false); setError('');
   };
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || busy || !writable) return;
+    setLiveError('');
     const clean = { ...draft, name: draft.name.trim(), company: draft.company.trim(), phone: draft.phone.trim(), email: draft.email.trim(), note: draft.note.trim() };
     if ((!clean.name && !clean.company) || (!clean.phone && !clean.email)) { setError(t.required); return; }
     if (clean.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.email)) { setError(t.invalidEmail); return; }
     const match = contacts.some(c => c.id !== editing && ((clean.email && normalize(c.email) === normalize(clean.email)) || (phoneKey(clean.phone) && phoneKey(c.phone) === phoneKey(clean.phone))));
+    if (match && live) { setError(l.duplicate); return; }
     if (match && !duplicate) { setDuplicate(true); setError(t.duplicate); return; }
     const contact = { ...clean, id: editing || crypto.randomUUID() };
-    setContacts(current => editing ? current.map(c => c.id === editing ? contact : c) : [...current, contact]);
+    if (live) {
+      try { await live.save(contact,Boolean(editing)); }
+      catch (err) { setError(err instanceof Error && err.message==='duplicate' ? l.duplicate : l.failed); return; }
+    } else setContacts(current => editing ? current.map(c => c.id === editing ? contact : c) : [...current, contact]);
     if (reviewing) setIncoming(current => current.filter(x => x.id !== reviewing));
     setReviewing(null);
     setFilter('all'); setQuery('');
@@ -142,11 +164,20 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
     setShare(null); setEditing(null); setReviewing(request.id); setDuplicate(false); setError('');
     setDraft({ ...empty, name: request.name, company: request.company, phone: request.phone, email: request.email, kind: 'prospect' });
   };
+  const removeContact = async (id:string) => {
+    if (busy || !window.confirm(live ? l.confirm : t.confirm)) return;
+    setLiveError('');
+    if (live) {
+      try { await live.remove(id); }
+      catch { setLiveError(l.failed); return; }
+    } else setContacts(current => current.filter(c => c.id !== id));
+    if (editing===id) { setDraft(null); setEditing(null); }
+  };
   const exportCsv = () => {
     const rows = [[t.name, t.company, t.phone, t.email, t.kind, t.note, t.followUp], ...contacts.map(c => [c.name, c.company, c.phone, c.email, t[c.kind], c.note, c.followUp])];
     const blob = new Blob(['\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'business-connect-demo.csv';
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = live ? 'business-connect-contacts.csv' : 'business-connect-demo.csv';
     document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return <section className="bc-preview" lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'}>
@@ -155,13 +186,17 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
       .bc-preview *{box-sizing:border-box}.bc-preview h1,.bc-preview h2,.bc-preview p{margin:0}.bc-preview header{background:#123d32;color:#f4dfb1;padding:20px;border-radius:14px;display:grid;gap:6px}.bc-preview header h1{font-size:clamp(23px,5vw,32px);line-height:1.15}.bc-preview header p{color:#fff;font-size:15px}.bc-preview .bc-notice{margin:12px 0;padding:10px 12px;border:1px solid #d5c49a;border-radius:9px;font-size:13px}.bc-preview label{display:grid;gap:5px;font-weight:600;font-size:13px}.bc-preview input,.bc-preview select,.bc-preview textarea{width:100%;min-width:0;min-height:44px;background:white;color:#242b29;border:1px solid #bcbfb9;border-radius:8px;padding:9px;font:inherit}.bc-preview textarea{min-height:88px}.bc-preview button{min-height:44px;padding:8px 13px;border:1px solid #b9a36d;border-radius:8px;background:#fff;color:#123d32;font:inherit;cursor:pointer;font-weight:600}.bc-preview button.bc-primary,.bc-preview button[aria-pressed=true]{background:#123d32;color:#fff;border-color:#123d32}.bc-preview button:focus-visible,.bc-preview input:focus-visible,.bc-preview select:focus-visible,.bc-preview textarea:focus-visible{outline:3px solid #98762c;outline-offset:2px}.bc-preview .bc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.bc-preview .bc-row label{flex:1;min-width:170px}.bc-preview .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}.bc-preview form,.bc-preview article{background:#fff;border:1px solid #dfd6bf;border-radius:12px;padding:14px;margin:10px 0}.bc-preview article{overflow-wrap:anywhere;display:grid;gap:4px}.bc-preview .bc-meta{font-size:13px;color:#535d58}.bc-preview .bc-error{color:#9e2929;margin-top:8px}.bc-preview .bc-foot{border-top:1px solid #d5c49a;padding-top:12px;margin-top:18px;font-size:13px}.bc-preview .bc-note{white-space:pre-wrap;font-size:14px}.bc-preview .bc-consent{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.bc-preview .bc-consent input{width:20px;height:20px;min-height:20px;flex-shrink:0;margin:0}.bc-preview .bc-import-row{border-bottom:1px solid #dfd6bf;padding:10px 0;overflow-wrap:anywhere}.bc-preview button:disabled{opacity:.55;cursor:not-allowed}.bc-preview details summary{cursor:pointer;font-weight:600;margin:12px 0}
     `}</style>
     <header><span>{brand}</span><h1>Business Connect</h1><p>{t.title}</p></header>
-    <p className="bc-notice">{t.notice}</p>
+    <p className="bc-notice">{live ? l.notice : t.notice}</p>
+    {live && !writable && <p className="bc-notice">{l.readOnly}</p>}
+    {busy && <p role="status">{l.waiting}</p>}
+    {liveError && <p className="bc-error" role="alert">{liveError}</p>}
+    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <div className="bc-row"><label>{t.language}<select value={language} onChange={e => { setLanguage(e.target.value as Language); setError(''); setDuplicate(false); setShareError(''); setShareMessage(''); }}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label></div>
-    <div className="bc-row"><button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button><button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button><button type="button" onClick={exportCsv}>{t.export}</button><button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button><button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
+    <div className="bc-row">{writable && <button type="button" className="bc-primary" onClick={() => start()}>{t.add}</button>}{!live && <button type="button" onClick={() => { setDraft(null); setReviewing(null); setShare({ ...emptyShare }); setConsent(false); setShareError(''); setShareMessage(''); }}>{q.open}</button>}<button type="button" onClick={exportCsv}>{t.export}</button>{writable && <button type="button" onClick={()=>{setImportOpen(true);setImportedCount(null);setDraft(null);setReviewing(null);setShare(null);}}>{tr.open}</button>}<button type="button" disabled={!contacts.length} onClick={exportVCard}>{tr.vcard}</button></div>
     <p className="bc-meta">{tr.private}</p>
     {importedCount !== null && <p className="bc-notice" role="status">{tr.done} : {importedCount}</p>}
-    {importOpen && <article aria-label={tr.heading}>
-      <h2>{tr.heading}</h2><p className="bc-notice">{tr.help}</p>
+    {writable && importOpen && <article aria-label={tr.heading}>
+      <h2>{tr.heading}</h2><p className="bc-notice">{live ? l.help : tr.help}</p>
       <label>{tr.file}<input type="file" accept=".csv,text/csv,text/plain" disabled={importBusy} onChange={event=>void readImport(event.target.files?.[0])}/></label>
       {importBusy && <p role="status">{tr.read}</p>}
       {importError && <p role="alert" className="bc-error">{tr[importError as keyof typeof tr] || tr.readError}</p>}
@@ -183,7 +218,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
       </>}
       <div className="bc-row"><button type="button" onClick={closeImport}>{t.cancel}</button></div>
     </article>}
-    {share && <form onSubmit={submitShare} aria-label={q.heading}>
+    {!live && share && <form onSubmit={submitShare} aria-label={q.heading}>
       <h2>{q.heading}</h2><p className="bc-notice">{q.explanation}</p>
       <div className="bc-grid">
         {(['name', 'company', 'phone', 'email'] as const).map(key => <label key={key}>{t[key]}<input maxLength={key === 'email' ? 254 : 150} type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'} autoComplete="off" value={share[key]} onChange={e => { setShare(current => current ? { ...current, [key]: e.target.value } : current); setConsent(false); setShareError(''); }} /></label>)}
@@ -192,12 +227,12 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
       {shareError && <p role="alert" className="bc-error">{shareError}</p>}
       <div className="bc-row"><button type="submit" className="bc-primary">{q.send}</button><button type="button" onClick={() => { setShare(null); setConsent(false); }}>{t.cancel}</button></div>
     </form>}
-    {shareMessage && <p role="status" className="bc-notice">{shareMessage}</p>}
-    <div className="bc-foot"><h2>{q.inbox} ({incoming.length})</h2>
+    {!live && shareMessage && <p role="status" className="bc-notice">{shareMessage}</p>}
+    {!live && <div className="bc-foot"><h2>{q.inbox} ({incoming.length})</h2>
       {!incoming.length && <p className="bc-meta">{q.noRequests}</p>}
       {incoming.map(request => <article key={request.id}><strong>{request.name || request.company}</strong>{request.name && request.company && <p>{request.company}</p>}{request.phone && <span dir="ltr">{request.phone}</span>}{request.email && <span dir="ltr">{request.email}</span>}<div className="bc-row"><button type="button" onClick={() => review(request)}>{q.review}</button><button type="button" onClick={() => { if (window.confirm(q.reject)) { setIncoming(current => current.filter(x => x.id !== request.id)); if (reviewing === request.id) { setDraft(null); setReviewing(null); } } }}>{q.refuse}</button></div></article>)}
-    </div>
-    {draft && <form onSubmit={save} aria-label={editing ? t.edit : t.add}>
+    </div>}
+    {writable && draft && <form onSubmit={save} aria-label={editing ? t.edit : t.add}>
       <h2>{editing ? t.edit : t.add}</h2>{reviewing && <p className="bc-notice">{q.label}</p>}
       <div className="bc-grid">
         {(['name', 'company', 'phone', 'email', 'followUp'] as const).map(key => <label key={key}>{t[key]}<input maxLength={key === 'email' ? 254 : 150} type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : key === 'followUp' ? 'date' : 'text'} value={draft[key]} onChange={e => change(key, e.target.value)} /></label>)}
@@ -211,7 +246,8 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes' }: { bra
     <div className="bc-row" role="group" aria-label={t.kind}>{(['all', ...kinds] as const).map(k => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{t[k]} ({k === 'all' ? contacts.length : contacts.filter(c => c.kind === k).length})</button>)}</div>
     <p role="status" className="bc-meta">{visible.length} {t.count}</p>
     {!visible.length && <p>{t.none}</p>}
-    {visible.map(c => <article key={c.id}><strong>{c.name || c.company}</strong>{c.name && c.company && <p>{c.company}</p>}<p className="bc-meta">{t[c.kind]}</p>{c.phone && <span dir="ltr">{c.phone}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.note && <p className="bc-note">{c.note}</p>}{c.followUp && <p className="bc-meta">{t.followUp} : {c.followUp}</p>}<div className="bc-row"><button type="button" onClick={() => start(c)}>{t.edit}</button><button type="button" onClick={() => { if (window.confirm(t.confirm)) { setContacts(current => current.filter(x => x.id !== c.id)); if (editing === c.id) setDraft(null); } }}>{t.remove}</button></div></article>)}
-    <div className="bc-foot"><strong>{t.qr}</strong><p>{q.later}</p></div>
+    {visible.map(c => <article key={c.id}><strong>{c.name || c.company}</strong>{c.name && c.company && <p>{c.company}</p>}<p className="bc-meta">{t[c.kind]}</p>{c.phone && <span dir="ltr">{c.phone}</span>}{c.email && <span dir="ltr">{c.email}</span>}{c.note && <p className="bc-note">{c.note}</p>}{c.followUp && <p className="bc-meta">{t.followUp} : {c.followUp}</p>}<div className="bc-row">{writable && <button type="button" onClick={() => start(c)}>{t.edit}</button>}<button type="button" onClick={() => void removeContact(c.id)}>{t.remove}</button></div></article>)}
+    <div className="bc-foot"><strong>{t.qr}</strong><p>{live ? l.later : q.later}</p></div>
+    </fieldset>
   </section>;
 }

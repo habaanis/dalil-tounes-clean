@@ -1,3 +1,4 @@
+import BusinessConnectAccount, { businessConnectPilotEnabled } from '../components/business-connect/BusinessConnectAccount';
 import { useState, useEffect, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +17,8 @@ import BoutiqueCustomerOrders from '../components/boutique/BoutiqueCustomerOrder
 import BoutiqueMerchantOrderAlerts from '../components/boutique/BoutiqueMerchantOrderAlerts';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
 
+const getConnectClient = () => import('../lib/supabaseClient').then(m=>m.supabase);
+
 type ScopedBoutiqueStats = { entreprise_id: string; push_subscriptions: number; published_products: number; draft_products: number };
 interface CompanyDashboardProps {
   onNavigate?: (page: 'home' | 'candidateList') => void;
@@ -32,7 +35,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const rightsText = professionalRightsText(language);
   const [entitlements, setEntitlements] = useState<ProfessionalEntitlements | null>(null);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
+  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
   const [showWelcome, setShowWelcome] = useState(false);
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const [statsLoading, setStatsLoading] = useState(false);
@@ -215,7 +218,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
     }
   }, [user]);
 
-  const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats') => {
+  const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect') => {
     setActiveTab(tab);
     // Switching from a long Boutique/Fidelity panel can leave mobile scrolled
     // below the newly selected section, making existing orders appear missing.
@@ -293,6 +296,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                   <Icon className="h-5 w-5 shrink-0" /><span>{label}</span>
                 </button>
               ))}
+              {businessConnectPilotEnabled && <button type="button" onClick={()=>openProfessionalTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm hover:bg-gray-50"><Users className="h-5 w-5 shrink-0"/><span>Business Connect</span></button>}
               {!clientAppMode && <>
               <button
                 onClick={() => openProfessionalTab('jobs')}
@@ -333,6 +337,9 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
             <div className="rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6">
+              {businessConnectPilotEnabled && activeTab==='connect' && <section>
+                {statsLoading ? <p role="status">{tr("Vérification de vos établissements…","جارٍ التحقق من مؤسساتك…")}</p> : statsError || !stats.length ? <p role="status">{tr("Aucun établissement autorisé disponible.","لا توجد مؤسسة مصرح بها.")}</p> : stats.map(row=><BusinessConnectAccount key={user.id+':'+row.entreprise_id} brand="Dalil Tounes" ownerId={user.id} scopeId={row.entreprise_id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
+              </section>}
               {(['showcase', 'boutique', 'stats'] as const).includes(activeTab as 'showcase' | 'boutique' | 'stats') && (
                 <section aria-live="polite">
                   <div className="mb-4 flex items-center gap-3">
