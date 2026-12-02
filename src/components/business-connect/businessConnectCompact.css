@@ -42,3 +42,12 @@
 .bc-public .bc-challenge{min-width:0;max-width:100%;overflow-x:auto;margin:6px 0}
 .bc-public .bc-error{color:inherit;border-inline-start:2px solid var(--bc-border);padding-inline-start:6px}
 @media(min-width:640px){.bc-preview input,.bc-preview select,.bc-preview textarea,.bc-public input:not([type=checkbox]){font-size:13px}}
+
+/* Native top-layer form: independent of the QR page's fixed frame and navigation. */
+.bc-public .bc-share-dialog{position:fixed;inset:auto;top:calc(var(--bc-visible-top,0px) + 8px);left:50%;transform:translateX(-50%);margin:0;width:min(520px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(var(--bc-visible-height,100vh) - 16px);padding:10px;border:1px solid var(--bc-border);border-radius:12px;background:var(--bc-fill);color:var(--bc-ink);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scroll-padding-block:12px;font:inherit}
+.bc-public .bc-share-dialog::backdrop{background:rgba(0,0,0,.55)}
+.bc-public .bc-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.bc-public .bc-dialog-header strong{font-size:15px;line-height:1.35}
+.bc-public .bc-share-dialog form{margin:0;padding:4px;border:0}
+.bc-public .bc-share-dialog input:not([type=checkbox]){font-size:16px;scroll-margin-block:12px}
+.bc-public .bc-share-dialog button[type=submit]{width:100%;margin-top:8px}
