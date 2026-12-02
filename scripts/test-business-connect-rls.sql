@@ -97,3 +97,4 @@ do $$ begin
 end $$;
 reset role;
 \echo 'Business Connect: isolated PostgreSQL RLS, constraints and atomic import checks passed.'
+\ir test-business-connect-inbox.sql

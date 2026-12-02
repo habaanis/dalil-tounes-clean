@@ -30,3 +30,6 @@ Réutiliser les autorisations du compte professionnel par établissement et isol
 
 ## 2 décembre 2026 — carnet privé (préparation)
 Réutilisation du composant et du schéma candidat de la PR #522. Intégration dans le tableau de bord PWA, derrière VITE_BUSINESS_CONNECT_PILOT=true et autorisation par établissement. Aucune base modifiée ; schéma dans docs/business-connect/schema-candidate.sql non appliqué. Validation SQL, compilation et recette à faire. Les carnets suspendus restent consultables/exportables/supprimables, sans création ni modification. QR réel et historique commandes restent à faire.
+
+## Lot réception QR — préparation du 2 décembre 2026
+Composants communs repris de #522 : demandes privées en attente par établissement, acceptation atomique comme prospect, refus, doublon conservé sans écrasement. Schéma candidat qr-inbox-candidate.sql NON appliqué. Réception exclusivement serveur, quota provisoire 50/24h et 200 demandes en attente, accord de recontact et pas de consentement publicitaire, anti-rejeu et expiration 30 jours. Tests PostgreSQL fictifs étendus. Prévoir passerelle publique avec validation de la vitrine publiée, défi anti-abus, purge automatique et preuve de la notice avant activation. Aucun QR existant modifié, aucun endpoint ouvert, aucune production modifiée.
