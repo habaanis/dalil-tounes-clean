@@ -60,3 +60,7 @@ Autorisation du propriétaire pour les essais. Fiche publiée retrouvée en lect
 
 ## 2 décembre 2026 — navigation du pilote
 Le propriétaire confirme avoir trouvé Business Connect dans les deux comptes. Demande : rubrique indépendante Mes contacts dans Lienora, alignement du bouton Dalil avec les rubriques existantes. Réutilisation des styles et comportements existants, accès pilote inchangé, aucune modification de données, tarifs ou QR public. Preview et contrôles à confirmer avant fusion.
+
+
+## QR pilote — 2 décembre 2026
+Le propriétaire valide la navigation Mes contacts et demande la transmission volontaire via le QR existant. Les deux carnets privés sont actifs ; nouveau formulaire strictement réservé à la fiche pilote publiée. Le serveur fixe le projet, les origines officielles et la fiche autorisée, exige des clés Turnstile réelles (refus des clés de test) et confirme la disponibilité avant d'exposer uniquement la clé publique. Aucune configuration de clé privée côté navigateur ni de secret dans GitHub. Le bouton reste invisible si indisponible. Ajout de l'information sur les destinataires, droits, vérification Cloudflare et lien de confidentialité ; nouvelle tentative du défi et arrêt des requêtes à la sortie. Tests HTTP et navigateur étendus ; pas d'activation publique ni de fusion avant vérification. La configuration réelle du widget est nécessaire pour les essais sur téléphone.
