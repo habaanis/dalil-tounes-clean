@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChevronDown, CreditCard, Truck, Store, Monitor, FileText, Package, Download, ExternalLink, Home, Share2, UserRound } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
@@ -134,6 +135,7 @@ export type CvBusinessQrVisualProps = {
   shareLabel?: string;
   downloadLabel?: string;
   addLabel?: string;
+  contactAction?: ReactNode;
   openLabel?: string;
   scanText?: string;
   poweredText?: string;
@@ -156,7 +158,7 @@ export type CvBusinessQrVisualProps = {
 export function CvBusinessQrVisual({
   language = 'fr', name, category, coverImage = AUX_SAVEURS_COVER, logo = AUX_SAVEURS_LOGO,
   qrValue = DEMO_URL, shareLabel, downloadLabel, addLabel, openLabel, scanText, poweredText,
-  openHref, accountHref, internalNavigation = false, onOpen, model, onModelChange, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
+  contactAction, openHref, accountHref, internalNavigation = false, onOpen, model, onModelChange, onShare, onDownload, onInstall, qrId, interactive = false, palette, productLabel, showUsage = true,
 }: CvBusinessQrVisualProps) {
   const t = copy[language] ?? copy.fr;
   const [embeddedLogo, setEmbeddedLogo] = useState<{source:string; data:string}|null>(null);
@@ -231,6 +233,7 @@ export function CvBusinessQrVisual({
           <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" />{openLabel || t.open}
         </Link>
       )}
+      {contactAction}
       <div className="mx-auto mt-[9px] w-[200px] rounded-[14px] p-[6px] shadow-[0_7px_18px_rgba(0,0,0,0.14)]" style={{ backgroundColor: theme.qrBackground }}>
         <div className="relative mx-auto h-[188px] w-[188px]">
           <QRCodeSVG id={qrId} value={qrValue} size={188} level="H" includeMargin bgColor={theme.qrBackground} fgColor={theme.qrForeground} imageSettings={interactive && embeddedLogo?.source === logo ? {src:embeddedLogo.data,width:32,height:32,excavate:true} : undefined} />

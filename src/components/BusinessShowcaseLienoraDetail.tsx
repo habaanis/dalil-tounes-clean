@@ -1,6 +1,5 @@
 import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertification';
 import { cachedShowcaseRecord, rememberShowcaseRecord } from '../lib/showcaseRecordCache';
-import BusinessConnectPublicShare from './business-connect/BusinessConnectPublicShare';
 import {
   useEffect,
   useMemo,
@@ -1667,7 +1666,6 @@ export default function BusinessShowcaseLienoraDetail({
     },
   ].filter(Boolean) as AccordionConfig[];
 
-  const businessConnectShare = !embeddedPreview && isPublished(business.statut_validation) && !new URLSearchParams(location.search).has('boutique-demo') ? <BusinessConnectPublicShare key={business.id} brand="Dalil Tounes" scopeId={business.id} language={language} palette={activePalette}/> : null;
 
   if (resolvedPresentation.style === 'portfolio') {
     return (
@@ -1697,7 +1695,6 @@ export default function BusinessShowcaseLienoraDetail({
           certification={certification}
           actions={portfolioActions}
           boutiqueContent={boutiqueContent}
-          contactShareContent={businessConnectShare}
           gallery={galleryItems}
           onBack={handleBack}
           bookingContent={sections.find(section => section.id === 'booking')?.content}
@@ -2001,7 +1998,6 @@ export default function BusinessShowcaseLienoraDetail({
               <VisitorSuggestions source="app"/>
             </div>
           )}
-          {businessConnectShare}
           <p className="dt-powered-by">
             {language === 'ar' ? 'مدعوم من' : language === 'en' ? 'Powered by' : language === 'it' ? 'Offerto da' : language === 'ru' ? 'При поддержке' : 'Propulsé par'}
             <img src="/images/logo_dalil_tounes_crop.png" alt="" />

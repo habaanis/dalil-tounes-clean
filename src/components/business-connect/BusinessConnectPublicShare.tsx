@@ -100,8 +100,8 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
      }
    }
  };
- return <details className="bc-public" data-palette={palette||'prestige'} dir={locale==='ar'?'rtl':'ltr'} lang={locale} open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-   <summary>{t.title}</summary>
+ return <div className="bc-public" data-palette={palette||'prestige'} dir={locale==='ar'?'rtl':'ltr'} lang={locale}>
+   <button type="button" className="bc-primary" style={{display:"block", width:"100%"}} aria-expanded={open} onClick={() => setOpen(value => !value)}>{t.title}</button>
    {open&&(sent?<p className="bc-notice" role="status">{t.sent}</p>:<form onSubmit={submit}>
      <p className="bc-meta">{t.intro}</p>
      <div className="bc-grid">{(['name','company','phone','email'] as const).map(key=><label key={key}>{t[key]}<input type={key==='email'?'email':key==='phone'?'tel':'text'} maxLength={key==='email'?254:150} value={values[key]} disabled={busy} onChange={e=>{submissionId.current=null;setValues(v=>({...v,[key]:e.target.value}));setConsent(false);}}/></label>)}</div>
@@ -111,5 +111,5 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
      {error&&<p className="bc-error" role="alert">{error}</p>}
      <button className="bc-primary" type="submit" disabled={busy||!consent||!token}>{busy?t.sending:t.send}</button>
    </form>)}
- </details>;
+ </div>;
 }

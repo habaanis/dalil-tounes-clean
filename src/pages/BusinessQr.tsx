@@ -1,3 +1,4 @@
+import BusinessConnectPublicShare from '../components/business-connect/BusinessConnectPublicShare';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -549,10 +550,11 @@ export default function BusinessQr() {
         category={displayCategory || undefined}
         coverImage={coverUrl}
         logo={logoUrl}
-        qrValue={scannableCvUrl}
+        qrValue={business?.id === '36f84b99-2c37-47d1-91ba-4c35cda8c1af' ? buildClientAppUrl(business) : scannableCvUrl}
         shareLabel={shareConfirmed ? text.shared : text.share}
         downloadLabel={text.download}
         addLabel={isInAppBrowser ? text.openBrowser : text.install}
+        contactAction={business && <BusinessConnectPublicShare key={business.id} brand="Dalil Tounes" scopeId={business.id} language={language} palette={paletteTheme.id} />}
         openLabel={modelText.open}
         scanText={modelText.scan}
         productLabel={modelText.product}
