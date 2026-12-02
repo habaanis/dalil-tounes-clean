@@ -1,0 +1,67 @@
+\set ON_ERROR_STOP on
+-- Run ONLY against a fresh disposable PostgreSQL instance; not against either production project.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE TABLE public.entreprise(id text PRIMARY KEY, approved boolean, statut_publication text, statut_validation text);
+ALTER TABLE public.entreprise ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_public_profile ON public.entreprise FOR SELECT TO anon,authenticated USING (true);
+CREATE TABLE public.dalil_boutique_products(id uuid PRIMARY KEY, entreprise_id text NOT NULL REFERENCES public.entreprise(id), status text NOT NULL, approved_at timestamptz, mode text NOT NULL, currency text NOT NULL, price numeric);
+ALTER TABLE public.dalil_boutique_products ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Only approved Dalil products on approved public companies" ON public.dalil_boutique_products FOR SELECT TO anon,authenticated USING
+(status='approved' AND approved_at<=now() AND EXISTS (SELECT 1 FROM public.entreprise b WHERE b.id=dalil_boutique_products.entreprise_id AND b.approved IS TRUE AND b.statut_publication = 'Publié' AND b.statut_validation = 'publie'));
+CREATE TABLE public.dalil_boutique_product_requests(id uuid PRIMARY KEY);
+CREATE TABLE public.dalil_boutique_customer_orders(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, entreprise_id text NOT NULL REFERENCES public.entreprise(id), product_id uuid NOT NULL REFERENCES public.dalil_boutique_products(id), kind text NOT NULL, currency text NOT NULL, unit_price numeric, amount_total numeric);
+ALTER TABLE public.dalil_boutique_customer_orders ENABLE ROW LEVEL SECURITY;
+CREATE TABLE public.fixture_push(id uuid);
+CREATE FUNCTION public.dalil_dispatch_push_on_approval() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN INSERT INTO public.fixture_push VALUES(NEW.id); RETURN NEW; END$$;
+CREATE TRIGGER dalil_push_on_boutique_approval AFTER INSERT OR UPDATE OF status ON public.dalil_boutique_products FOR EACH ROW EXECUTE FUNCTION public.dalil_dispatch_push_on_approval();
+GRANT SELECT ON public.entreprise, public.dalil_boutique_products TO anon,authenticated,service_role;
+GRANT INSERT,SELECT ON public.dalil_boutique_customer_orders TO service_role;
+INSERT INTO public.entreprise VALUES
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,'Publié','publie'),
+('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true,'Publié','publie');
+INSERT INTO public.dalil_boutique_products VALUES ('11111111-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approved',now()-interval '1 day','order','TND',20);
+\ir schema-proposed.sql
+DO $$BEGIN
+ IF (SELECT catalogue_kind FROM public.dalil_boutique_products WHERE id='11111111-1111-4111-8111-111111111111') IS DISTINCT FROM 'product' THEN RAISE EXCEPTION 'Legacy product changed'; END IF;
+ IF EXISTS(SELECT 1 FROM public.entreprise WHERE business_services_enabled) THEN RAISE EXCEPTION 'Unexpected automatic activation'; END IF;
+END$$;
+INSERT INTO public.dalil_boutique_products(id,entreprise_id,status,approved_at,mode,currency,price,catalogue_kind) VALUES
+('22222222-2222-4222-8222-222222222222','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approved',now()-interval '1 day','order','TND',40,'service'),
+('33333333-3333-4333-8333-333333333333','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','draft',NULL,'quote','TND',NULL,'service');
+DO $$BEGIN
+ IF (SELECT count(*) FROM public.fixture_push)<>1 THEN RAISE EXCEPTION 'Service push must not fire'; END IF;
+ IF has_function_privilege('anon','business_services_private.dalil_guard_service_request()','EXECUTE') OR has_function_privilege('authenticated','business_services_private.dalil_guard_service_request()','EXECUTE') THEN RAISE EXCEPTION 'Trigger must not be callable'; END IF;
+END$$;
+SET ROLE anon;
+DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_products)<>1 THEN RAISE EXCEPTION 'Disabled service visible'; END IF; END$$;
+RESET ROLE;
+SET ROLE service_role;
+DO $$BEGIN
+ BEGIN INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','order','TND',40,40); RAISE EXCEPTION 'Disabled service accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','order','TND',20,20);
+END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SET ROLE anon;
+DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_products)<>2 THEN RAISE EXCEPTION 'Enabled service not visible or draft leaked'; END IF; END$$;
+RESET ROLE;
+SET ROLE service_role;
+DO $$BEGIN
+ BEGIN INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','order','TND',40,40); RAISE EXCEPTION 'Cross-profile service accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','quote','TND',NULL,NULL); RAISE EXCEPTION 'Draft accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','order','TND',1,1); RAISE EXCEPTION 'Changed price accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','quote','TND',NULL,NULL); RAISE EXCEPTION 'Wrong request kind accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ INSERT INTO public.dalil_boutique_customer_orders(entreprise_id,product_id,kind,currency,unit_price,amount_total) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','order','TND',40,40);
+END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SET ROLE authenticated;
+DO $$BEGIN
+ IF (SELECT count(*) FROM public.dalil_boutique_products)<>1 THEN RAISE EXCEPTION 'Disabled service still visible'; END IF;
+ BEGIN UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; RAISE EXCEPTION 'Client can change protected setting directly'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END$$;
+RESET ROLE;
+DO $$BEGIN IF (SELECT count(*) FROM public.dalil_boutique_customer_orders)<>2 THEN RAISE EXCEPTION 'History changed'; END IF; END$$;
+\echo 'Business Services disposable database fixture passed'
