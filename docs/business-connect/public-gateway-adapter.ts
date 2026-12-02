@@ -1,16 +1,12 @@
-// Deployment candidate, intentionally under docs rather than supabase/functions.
-// Review and move to dalil-business-connect-submit/index.ts only for an isolated test.
+// Reviewed deployment bundle for the private pilot's public intake endpoint.
 import { createClient } from "npm:@supabase/supabase-js@2.112.2";
 import { createPublicConnectHandler } from "./public-gateway.mjs";
-const url=Deno.env.get("SUPABASE_URL")||"";
-const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
-const challengeSecret=Deno.env.get("BUSINESS_CONNECT_TURNSTILE_SECRET")||"";
-const origins=(Deno.env.get("BUSINESS_CONNECT_ALLOWED_ORIGINS")||"").split(",").map(s=>s.trim()).filter(Boolean);
-const enabled=Deno.env.get("BUSINESS_CONNECT_PUBLIC_ENABLED")==="true" && Boolean(url&&serviceKey&&challengeSecret&&origins.length);
+import { pilotConfig,pilotScope,allowedOrigins } from "./public-pilot-config.mjs";
+const {url,serviceKey,sitekey,challengeSecret,enabled}=pilotConfig((key:string)=>Deno.env.get(key));
 const db=enabled?createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}}):null;
 const handler=createPublicConnectHandler({
- enabled,allowedOrigins:origins,
- validScope:(id:unknown)=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(id),
+ enabled,sitekey,allowedOrigins,
+ validScope:(id:unknown)=>id===pilotScope,
  available:async(id:string)=>{
    if(!db)return false;
    const {data:profile,error}=await db.from("entreprise").select("id").eq("id",id).eq("approved",true).eq("statut_publication","Publié").maybeSingle();
@@ -23,7 +19,7 @@ const handler=createPublicConnectHandler({
    return response.ok?await response.json():null;
  },
  receive:async(input:{scopeId:string;requestId:string;name:string;company:string;phone:string;email:string;agreed:boolean;notice:string})=>{
-   if(!db)return false;
+   if(!db||input.scopeId!==pilotScope)return false;
    const {data,error}=await db.rpc("dalil_bc_receive",{p_scope:input.scopeId,p_request:input.requestId,p_name:input.name,p_company:input.company,p_phone:input.phone,p_email:input.email,p_agreed:input.agreed,p_notice:input.notice});
    return !error&&data===true;
  }

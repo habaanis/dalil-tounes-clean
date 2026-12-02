@@ -36,7 +36,7 @@ const query=(suffix,scope,fields='*')=>table(suffix)+'?scope_id=eq.'+scope+'&sel
 const used=new Set();
 let posts=[],dropFirst=true;
 const handler=createPublicConnectHandler({
-  enabled:true,allowedOrigins:[origin],
+  enabled:true,sitekey:'fixture-only',allowedOrigins:[origin],
   available:async scope=>{
     if(![A,B,C].includes(scope))return false;
     const profiles=await db(profileTable+'?id=eq.'+scope+'&select=id');
