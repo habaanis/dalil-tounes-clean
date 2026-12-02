@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Independent from Business Connect. The server remains the authority.
-export const businessServicesPilotScopeId='36f84b99-2c37-47d1-91ba-4c35cda8c1af';
-const releaseEnabled=import.meta.env.VITE_BUSINESS_SERVICES_PILOT==='true';
+import { businessServicesPilotScopeId, businessServicesPilotBuildEnabled as releaseEnabled } from '../../lib/businessServicesPublic';
+export { businessServicesPilotScopeId };
 type Language='fr'|'en'|'ar';
 type Props={ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Language;locked?:boolean;onChange?:(enabled:boolean)=>void};
 type Setting={available:boolean;enabled:boolean};
