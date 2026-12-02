@@ -176,7 +176,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
   const [catalogueCategory, setCatalogueCategory] = useState('');
   const [cataloguePage, setCataloguePage] = useState(1);
   useEffect(()=>{
-    if(!open||!config.profileId||config.demoMode){setOffers([]);return;}
+    if(!open||!config.profileId||config.demoMode||config.catalogueKind==='service'){setOffers([]);return;}
     let live=true;
     void supabase.from('dalil_sales_programs').select('id,title,description,value,weekday').eq('entreprise_id',config.profileId).eq('kind','offer').eq('active',true)
       .then(({data,error})=>{if(live)setOffers(error?[]:(data||[]).filter(row=>row.weekday==null||row.weekday===new Date().getDay()));});
@@ -423,7 +423,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
           <div style={{ display: 'grid', gap: 2 }}>
             <span style={{ color: 'var(--boutique-accent, #e8bd43)', fontSize: 10, letterSpacing: '.09em', textTransform: 'uppercase' }}>{config.merchantName}</span>
-            <strong style={{ color: 'var(--boutique-ink, #063b30)', fontSize: 17 }}>{selected ? selected.title : t('Boutique','المتجر')}</strong>
+            <strong style={{ color: 'var(--boutique-ink, #063b30)', fontSize: 17 }}>{selected ? selected.title : config.catalogueKind==='service'?triggerLabel:t('Boutique','المتجر')}</strong>
           </div>
           <button type="button" style={iconButton} onClick={close} aria-label={t('Fermer la boutique','إغلاق المتجر')}>×</button>
         </div>
@@ -444,7 +444,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
               <span style={{fontSize:10,color:'var(--boutique-muted, #d0ddd5)'}}>{t("Réduction à confirmer directement avec le commerçant. Le total de la commande n’est pas recalculé automatiquement.","يُرجى تأكيد الخصم مباشرة مع التاجر. لا يتم احتساب الخصم تلقائياً.")}</span>
             </div>}
           </>}
-          {catalogueCategories.some(category=>category.toLowerCase()==='cartes cadeaux') && <button type="button"
+          {config.catalogueKind!=='service'&&catalogueCategories.some(category=>category.toLowerCase()==='cartes cadeaux') && <button type="button"
             aria-pressed={catalogueCategory==='Cartes cadeaux'}
             onClick={()=>{setCatalogueCategory(current=>current==='Cartes cadeaux'?'':'Cartes cadeaux');setCataloguePage(1);}}
             style={{width:'100%',margin:'0 0 10px',padding:'10px 12px',border:'1px solid var(--boutique-accent, #e8bd43)',
@@ -452,7 +452,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
               fontWeight:700,textAlign:'left',cursor:'pointer'}}>
             🎟️ {catalogueCategory==='Cartes cadeaux'?t('Fermer les cartes cadeaux','إغلاق بطاقات الهدايا'):t('Découvrir les cartes cadeaux','اكتشف بطاقات الهدايا')}
           </button>}
-          {catalogueCategories.some(category=>category.toLowerCase()==='packs cadeaux') && <button type="button"
+          {config.catalogueKind!=='service'&&catalogueCategories.some(category=>category.toLowerCase()==='packs cadeaux') && <button type="button"
             aria-pressed={catalogueCategory==='Packs cadeaux'}
             onClick={()=>{setCatalogueCategory(current=>current==='Packs cadeaux'?'':'Packs cadeaux');setCataloguePage(1);}}
             style={{width:'100%',margin:'0 0 10px',padding:'10px 12px',border:'1px solid var(--boutique-accent, #e8bd43)',
@@ -606,10 +606,10 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
                try{window.localStorage.removeItem(localRequestKey(config.profileId!));}catch{/* ignored */}
                setLocalRequests([]);setLiveStatuses({});setStatusNotice('');
               }} style={{padding:9,borderRadius:8,border:'1px solid var(--boutique-accent, #e8bd43)',background:'transparent',color:'inherit'}}>{t('Effacer les références de cet appareil','حذف المراجع من هذا الجهاز')}</button>}
-             <p style={{margin:0}}>{t('Votre carte de fidélité se consulte ici, avec le code remis par le commerçant.','يمكنك عرض بطاقة الوفاء هنا برمز التاجر.')}</p>
+             {config.catalogueKind!=='service'&&<p style={{margin:0}}>{t('Votre carte de fidélité se consulte ici, avec le code remis par le commerçant.','يمكنك عرض بطاقة الوفاء هنا برمز التاجر.')}</p>}
             </div>}
 
-            {myFollowupOpen&&<>
+            {config.catalogueKind!=='service'&&myFollowupOpen&&<>
             <button type="button" aria-expanded={cardLookupOpen} onClick={()=>{setCardLookupOpen(v=>!v);setCardInfo(null);setCardNotice('');}}
               style={{width:'100%',padding:11,borderRadius:10,border:'1px solid var(--boutique-accent, #e8bd43)',background:'var(--boutique-card, #002f2b)',color:'var(--boutique-ink, #f7f4ec)',cursor:'pointer',fontSize:12,fontWeight:700,textAlign:'left'}}>
               {t('⭐ Ma fidélité et mes cartes cadeaux','⭐ بطاقة الوفاء وبطاقات الهدايا')} {cardLookupOpen?'−':'＋'}
@@ -656,7 +656,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
             </div>}
             </>}
           </div>}
-          <div style={{marginTop:8}}>
+          {config.catalogueKind!=='service'&&<div style={{marginTop:8}}>
             <button type="button" aria-expanded={notificationPreferencesOpen} onClick={()=>setNotificationPreferencesOpen(v=>!v)} style={{width:'100%',background:'var(--boutique-button, #003c35)',color:'var(--boutique-button-ink, #f7f4ec)',border:'1px solid var(--boutique-accent, #e8bd43)',borderRadius:16,padding:'8px 11px',fontSize:12,fontWeight:600}}>
               {t('🔔 Suivre les nouveautés et les offres','🔔 متابعة الجديد والعروض')} {notificationPreferencesOpen?'−':'＋'}
             </button>
@@ -664,7 +664,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
               <BoutiquePushFollow profileId={config.profileId} demoMode={config.demoMode} />
               <BoutiquePushFollow profileId={config.profileId} demoMode={config.demoMode} promotion />
             </div>
-          </div>
+          </div>}
         </>}
         {config.demoMode && <p style={{ fontSize: 10, margin: '10px 0 0', color: 'var(--boutique-muted, #d0ddd5)' }}>{t("Aperçu uniquement — aucune demande ou paiement n'est envoyé.","عرض تجريبي فقط — لن يتم إرسال أي طلب أو دفع.")}</p>}
         </div>
