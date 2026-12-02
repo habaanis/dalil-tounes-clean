@@ -550,7 +550,7 @@ export default function BusinessQr() {
         category={displayCategory || undefined}
         coverImage={coverUrl}
         logo={logoUrl}
-        qrValue={scannableCvUrl}
+        qrValue={business?.id === '36f84b99-2c37-47d1-91ba-4c35cda8c1af' ? buildClientAppUrl(business) : scannableCvUrl}
         shareLabel={shareConfirmed ? text.shared : text.share}
         downloadLabel={text.download}
         addLabel={isInAppBrowser ? text.openBrowser : text.install}
