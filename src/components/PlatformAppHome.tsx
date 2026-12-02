@@ -79,8 +79,8 @@ const COPY: Record<Lang, {
   },
 };
 
-export default function PlatformAppHome({ totalCount, legacyCertifiedCount, recommendedCount, jobsCountLabel }: {
-  totalCount?: string | null; legacyCertifiedCount?: string | null; recommendedCount?: string | null; jobsCountLabel?: string | null;
+export default function PlatformAppHome({ totalCount, legacyCertifiedCount, recommendedCount, jobsCountLabel, talentsCountLabel }: {
+  totalCount?: string | null; legacyCertifiedCount?: string | null; recommendedCount?: string | null; jobsCountLabel?: string | null; talentsCountLabel?: string | null;
 }) {
   const { language } = useLanguage();
   const lang = (['fr', 'ar', 'en', 'it', 'ru'].includes(language) ? language : 'fr') as Lang;
@@ -137,6 +137,7 @@ export default function PlatformAppHome({ totalCount, legacyCertifiedCount, reco
         </div>
         <span aria-hidden="true" className="text-[#B28A44]">→</span>
       </Link>
+      <Link to="/candidats" className="mt-2 flex items-center justify-between gap-2 rounded-lg border-t border-[#EEE8E0] pt-2 text-sm text-[#292725]"><span><span className="block font-semibold">{({fr:'Rechercher un talent',ar:'البحث عن كفاءات',en:'Find talent',it:'Cerca talenti',ru:'Найти специалистов'})[lang]}</span>{talentsCountLabel!==null&&talentsCountLabel!==undefined&&<span className="block text-xs text-[#64605D]" aria-live="polite">{talentsCountLabel}</span>}</span><span aria-hidden="true" className="text-[#B28A44]">→</span></Link>
       {isEmploiAdmin && <Link to="/admin/emploi" className="mt-2 block border-t border-[#EEE8E0] pt-2 text-xs font-medium text-[#07543F]">{emploi[2]} →</Link>}
     </section>
     <Link to="/subscription?app-full=1#cv-professionnels"

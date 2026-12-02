@@ -1585,6 +1585,13 @@ export const Businesses = ({
                 preferredSubtitle={pageT.explore.preferredSubtitle}
               />
             </div>
+            <Link to="/candidats" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/60 bg-[#FFFDF9] px-3 py-3 text-[#292725] hover:bg-[#FFF8EA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37]">
+              <span className="min-w-0 flex-1 text-sm leading-5">
+                <strong className="font-semibold">{({fr:'Vous recrutez ?',ar:'هل تبحثون عن موظفين؟',en:'Hiring?',it:'State assumendo?',ru:'Ищете сотрудников?'})[language]} </strong>
+                {({fr:'Découvrez gratuitement les talents disponibles près de chez vous sur Dalil Tounes.',ar:'اكتشفوا مجاناً الكفاءات المتاحة بالقرب منكم على دليل تونس.',en:'Discover available talent near you for free on Dalil Tounes.',it:'Scoprite gratuitamente i talenti disponibili vicino a voi su Dalil Tounes.',ru:'Бесплатно найдите доступных специалистов рядом с вами на Dalil Tounes.'})[language]}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2">{({fr:'Rechercher un talent',ar:'البحث عن كفاءات',en:'Find talent',it:'Cerca talenti',ru:'Найти специалистов'})[language]}<ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true"/></span>
+            </Link>
           </div>
         </section>
 
