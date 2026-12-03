@@ -22,6 +22,14 @@ ALTER TABLE business_agenda_private.agenda_push_queue ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON business_agenda_private.agenda_push_consent,business_agenda_private.agenda_push_queue FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT,INSERT,UPDATE,DELETE ON business_agenda_private.agenda_push_consent,business_agenda_private.agenda_push_queue TO service_role;
 
+-- Timestamp transitions at insertion, not transaction start, so an opt-in and a later
+-- event in the same transaction still respect consent chronology.
+CREATE OR REPLACE FUNCTION business_agenda_private.queue_event(p_id uuid,p_revision integer,p_kind text,p_recipients text[]) RETURNS void
+ LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ INSERT INTO business_agenda_private.outbox(reservation_id,revision,kind,recipient,created_at)
+ SELECT p_id,p_revision,p_kind,r,clock_timestamp() FROM unnest(p_recipients) r ON CONFLICT DO NOTHING
+$$;
+
 -- The authenticated gateway will resolve the current device registration to its ID.
 -- Merely enabling order alerts does NOT grant permission for agenda alerts.
 CREATE FUNCTION business_agenda_private.set_pilot_push_consent(p_actor uuid,p_subscription uuid,p_enabled boolean)
