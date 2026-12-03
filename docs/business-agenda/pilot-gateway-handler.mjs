@@ -5,7 +5,8 @@ const time=/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 const keys={
  status:['op'],settings:['op'],configure:['op','enabled','duration','week'],slots:['op','date'],list:['op'],
  create:['op','id','startAt','urgent','token'],owner_action:['op','id','action'],
- customer_read:['op','id','token'],customer_action:['op','id','token','action']
+ customer_read:['op','id','token'],customer_action:['op','id','token','action'],
+ owner_notices:['op'],customer_notices:['op','id','token']
 };
 function validDay(d){
  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).sort().join(',')!=='breakFrom,breakTo,from,open,to'||typeof d.open!=='boolean')return false;
