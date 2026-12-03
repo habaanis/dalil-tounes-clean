@@ -4,7 +4,7 @@ begin;
 do $$
 declare t text; r text; f regprocedure;
 begin
- foreach t in array array['dalil_booklet_catalog','dalil_booklet_editions','dalil_booklet_orders','dalil_booklet_revocations'] loop
+ foreach t in array array['dalil_booklet_catalog','dalil_booklet_editions','dalil_booklet_orders','dalil_booklet_revocations','dalil_booklet_receipts'] loop
   if not (select relrowsecurity from pg_class where oid=('public.'||t)::regclass) then raise exception 'RLS missing on %',t; end if;
   foreach r in array array['anon','authenticated'] loop
    if has_table_privilege(r,'public.'||t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') then raise exception 'Unexpected client grant % on %',r,t; end if;
