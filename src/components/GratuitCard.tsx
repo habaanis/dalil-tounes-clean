@@ -1,7 +1,7 @@
 import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertification';
 import { useState } from 'react';
 import { Clock, Phone, ChevronDown } from 'lucide-react';
-import { isCurrentlyOpen, translateOpenStatus, translateClosedStatus } from '../lib/horaireUtils';
+import { isCurrentlyOpen } from '../lib/horaireUtils';
 import { cleanArabicField } from '../lib/textNormalization';
 import GoogleRatingSummary from './GoogleRatingSummary';
 

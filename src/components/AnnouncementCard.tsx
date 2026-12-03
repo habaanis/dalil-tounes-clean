@@ -1,8 +1,8 @@
-import { Phone, MapPin, Eye, Tag, Heart, Share2, Flag, Zap, BadgeCheck, Star, DollarSign } from 'lucide-react';
+import { Phone, MapPin, Eye, Tag } from 'lucide-react';
 import { useState } from 'react';
-import { supabase } from '../lib/BoltDatabase';
-import NegotiationModal from './NegotiationModal';
-import ReportModal from './ReportModal';
+import '../lib/BoltDatabase';
+import './NegotiationModal';
+import './ReportModal';
 import { getSupabaseImageUrl } from '../lib/imageUtils';
 
 interface Announcement {
@@ -120,10 +120,6 @@ export default function AnnouncementCard({ announcement, language }: Announcemen
   const t = translations[language as keyof typeof translations] || translations.fr;
   const isRTL = language === 'ar';
   const [showContact, setShowContact] = useState(false);
-  const [isFavorited, setIsFavorited] = useState(false);
-  const [showNegotiation, setShowNegotiation] = useState(false);
-  const [showReport, setShowReport] = useState(false);
-  const [isSharing, setIsSharing] = useState(false);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
