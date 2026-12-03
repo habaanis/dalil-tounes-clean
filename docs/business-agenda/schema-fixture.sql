@@ -54,6 +54,12 @@ BEGIN
  IF business_agenda_private.customer_action(a,repeat('a',64),'confirm')<>'confirmed' THEN RAISE EXCEPTION 'Confirmation failed'; END IF;
  PERFORM business_agenda_private.customer_action(a,repeat('a',64),'confirm');
  IF (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=a AND kind='confirmed')<>2 THEN RAISE EXCEPTION 'Duplicate confirmation'; END IF;
+ IF (SELECT count(*) FROM business_agenda_private.customer_read(a,repeat('b',64)))<>0 THEN RAISE EXCEPTION 'Wrong token read accepted'; END IF;
+ IF (SELECT status FROM business_agenda_private.customer_read(a,repeat('a',64))) IS DISTINCT FROM 'confirmed' THEN RAISE EXCEPTION 'Customer read failed'; END IF;
+ IF (SELECT count(*) FROM business_agenda_private.owner_list('pilot-a',owner_a,ts-interval '1 day',ts+interval '1 day'))<>2 THEN RAISE EXCEPTION 'Owner list failed or legacy data leaked'; END IF;
+ BEGIN PERFORM business_agenda_private.owner_list('pilot-a','22222222-2222-4222-8222-222222222222',ts-interval '1 day',ts+interval '1 day'); RAISE EXCEPTION 'Other owner read accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF (SELECT count(*) FROM business_agenda_private.owner_list('pilot-b','22222222-2222-4222-8222-222222222222',ts-interval '1 day',ts+interval '1 day'))<>0 THEN RAISE EXCEPTION 'Other scope leaked'; END IF;
+
  IF (SELECT status FROM public.reservations WHERE id=a)<>'new' OR (SELECT source FROM public.reservations WHERE id=a)<>'business_agenda' THEN RAISE EXCEPTION 'Legacy data overwritten'; END IF;
  BEGIN PERFORM business_agenda_private.link_contact('pilot-a',owner_a,a,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'); RAISE EXCEPTION 'Cross-scope contact linked'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM business_agenda_private.link_contact('pilot-a',owner_a,a,'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
