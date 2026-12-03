@@ -29,7 +29,8 @@ function cvReturnPath(slug:string|undefined,model:CvModel):string {
 function withCvContext(path:string,model:CvModel,search=''):string {
   const query=new URLSearchParams();
   query.set('cv',model);
-  if(new URLSearchParams(search).get('tab')==='orders')query.set('tab','orders');
+  const tab=new URLSearchParams(search).get('tab');
+  if(tab==='orders'||tab==='agenda')query.set('tab',tab);
   return path + '?' + query.toString();
 }
 

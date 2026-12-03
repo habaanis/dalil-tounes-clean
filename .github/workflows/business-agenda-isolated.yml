@@ -26,6 +26,7 @@ jobs:
       - run: node scripts/test-business-agenda.mjs
       - run: node scripts/test-business-agenda-pilot-client.mjs
       - run: node scripts/test-business-agenda-pilot-gateway.mjs
+      - run: node scripts/test-business-agenda-push-worker.mjs
       - run: npm ci
       - name: Type-check the isolated agenda page
         run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx --types vite/client src/pages/BusinessAgendaPreview.tsx src/components/business-agenda/BusinessAgendaAccount.tsx
@@ -104,3 +105,15 @@ jobs:
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: node scripts/test-business-agenda-pilot-db.mjs
+      - name: Test background reminder preparation and explicit device consent
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/background-fixture.sql
+      - name: Test private delivery ledger and revocation without sending
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-delivery-fixture.sql
+      - name: Test independent agenda device registration and opt-out
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-device-fixture.sql

@@ -1,3 +1,4 @@
+import {endpointAllowed} from './push-worker.mjs';
 // Closed pilot gateway: no public customer, real contact data, payment or sending.
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tokenPattern=/^[0-9a-f]{64}$/;
@@ -6,7 +7,8 @@ const keys={
  status:['op'],settings:['op'],configure:['op','enabled','duration','week'],slots:['op','date'],list:['op'],
  create:['op','id','startAt','urgent','token'],owner_action:['op','id','action'],
  customer_read:['op','id','token'],customer_action:['op','id','token','action'],
- owner_notices:['op'],customer_notices:['op','id','token']
+ owner_notices:['op'],customer_notices:['op','id','token'],
+ push_config:['op'],push_status:['op','endpoint'],push_unsubscribe:['op','endpoint'],push_subscribe:['op','endpoint','p256dh','auth']
 };
 function validDay(d){
  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).sort().join(',')!=='breakFrom,breakTo,from,open,to'||typeof d.open!=='boolean')return false;
@@ -22,6 +24,8 @@ export function validatePilotInput(body){
  if(Object.keys(body).length!==allowed.length||!allowed.every(k=>Object.hasOwn(body,k)))return false;
  if(allowed.includes('id')&&(typeof body.id!=='string'||!uuid.test(body.id)))return false;
  if(allowed.includes('token')&&(typeof body.token!=='string'||!tokenPattern.test(body.token)))return false;
+ if(allowed.includes('endpoint')&&(!endpointAllowed(body.endpoint)||!/^https:\/\/[^/]+\/[^\s#]+$/.test(body.endpoint)))return false;
+ if(body.op==='push_subscribe')return typeof body.p256dh==='string'&&/^[A-Za-z0-9_-]{87}$/.test(body.p256dh)&&typeof body.auth==='string'&&/^[A-Za-z0-9_-]{22}$/.test(body.auth);
  if(body.op==='configure')return typeof body.enabled==='boolean'&&[30,60,90,120].includes(body.duration)&&Array.isArray(body.week)&&body.week.length===7&&body.week.every(validDay);
  if(body.op==='slots')return dateOnly(body.date);
  if(body.op==='create')return typeof body.urgent==='boolean'&&typeof body.startAt==='string'&&body.startAt.length<=35&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(body.startAt)&&Number.isFinite(Date.parse(body.startAt));

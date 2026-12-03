@@ -44,6 +44,8 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
   const agendaScope=stats.find(row=>row.entreprise_id===businessAgendaPilotScopeId&&(!accountId||row.entreprise_id===accountId))?.entreprise_id;
   const agendaAvailable=useBusinessAgendaPilot(user?.id,agendaScope,getConnectClient);
+  const [agendaLinkPending,setAgendaLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='agenda');
+  useEffect(()=>{if(agendaLinkPending&&agendaAvailable){setAgendaLinkPending(false);setActiveTab('agenda');}},[agendaLinkPending,agendaAvailable]);
   useEffect(()=>{if(activeTab==='agenda'&&!agendaAvailable)setActiveTab('showcase');},[activeTab,agendaAvailable]);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
@@ -229,6 +231,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   }, [user]);
 
   const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda') => {
+    setAgendaLinkPending(false);
     setActiveTab(tab);
     // Switching from a long Boutique/Fidelity panel can leave mobile scrolled
     // below the newly selected section, making existing orders appear missing.
