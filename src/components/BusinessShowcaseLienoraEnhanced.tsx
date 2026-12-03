@@ -234,5 +234,5 @@ export default function BusinessShowcaseLienoraEnhanced() {
         demoMode: boutiqueDemo,
       }} />
     : undefined;
-  return <BusinessShowcaseLienoraDetail boutiqueContent={boutiqueContent} servicesContent={servicesContent} />;
+  return <BusinessShowcaseLienoraDetail boutiqueContent={boutiqueContent} servicesContent={servicesContent} serviceLabels={typedCatalogue?.labels} />;
 }
