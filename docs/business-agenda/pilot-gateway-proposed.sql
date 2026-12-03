@@ -13,7 +13,7 @@ BEGIN
  IF p_actor IS NULL OR NOT business_agenda_private.is_owner(v_scope,p_actor)
  OR NOT EXISTS(SELECT 1 FROM business_agenda_private.pilots WHERE scope_id=v_scope)
  THEN RAISE EXCEPTION 'Pilot unavailable' USING ERRCODE='42501'; END IF;
- IF jsonb_typeof(p_input)<>'object' OR p_input ? 'scopeId' OR p_input ? 'actorId' THEN
+ IF jsonb_typeof(p_input) IS DISTINCT FROM 'object' OR p_input ? 'scopeId' OR p_input ? 'actorId' THEN
   RAISE EXCEPTION 'Invalid input' USING ERRCODE='22023'; END IF;
  IF v_op='status' THEN
   RETURN jsonb_build_object('available',true);
@@ -61,7 +61,7 @@ BEGIN
   IF NOT business_agenda_private.can_book(v_scope) THEN RETURN '[]'::jsonb; END IF;
   SELECT duration_minutes INTO v_duration FROM business_agenda_private.pilots WHERE scope_id=v_scope;
   SELECT coalesce(jsonb_agg(jsonb_build_object('startAt',g,'endAt',g+make_interval(mins=>v_duration),'time',to_char(g AT TIME ZONE 'Africa/Tunis','HH24:MI')) ORDER BY g),'[]'::jsonb) INTO v_result
-  FROM business_agenda_private.week w CROSS JOIN LATERAL generate_series((v_day+w.opens) AT TIME ZONE 'Africa/Tunis',(v_day+w.closes) AT TIME ZONE 'Africa/Tunis'-make_interval(mins=>v_duration),interval '30 minutes') g
+  FROM business_agenda_private.week w CROSS JOIN LATERAL generate_series((v_day+w.opens) AT TIME ZONE 'Africa/Tunis',((v_day+w.closes) AT TIME ZONE 'Africa/Tunis')-make_interval(mins=>v_duration),interval '30 minutes') g
   WHERE w.scope_id=v_scope AND w.weekday=extract(dow FROM v_day) AND g>v_now AND g<=v_now+interval '30 days'
   AND business_agenda_private.in_hours(v_scope,g,g+make_interval(mins=>v_duration))
   AND business_agenda_private.free_slot(v_scope,g,g+make_interval(mins=>v_duration),v_now);
