@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { handlePilotAction } from './opportunites-commerciales-gateway.mjs';
+import { dispatchOpportunityPush } from './opportunites-commerciales-push-worker.mjs';
 
 const origin='http://127.0.0.1:19999';
 const container='dalil-recipe-db';
@@ -98,6 +99,15 @@ test('real Auth login, scope isolation, alert, unlock and contact book end to en
     psql("insert into public.entreprise(id,approved,cv_business_status) values(:'scope',true,'published');\ninsert into public.dalil_business_connect_pilots(scope_id,enabled) values(:'scope',true);\ninsert into public.professional_profile_access(user_id,entreprise_id) values(:'userid'::uuid,:'scope');",{scope,userid:user.id},false);
     assert.equal(await expect(admin,{action:'enroll',scope_id:scope,consent:true},200),'enrolled');
   }
+  // Only test devices and a fake transport; never send a real push.
+  psql("update dalil_opportunities_pilot.push_settings set enabled=true where singleton;",{},false);
+  const endpoint='https://fcm.googleapis.com/fcm/send/auth-recipe-fixture';
+  const registration={action:'push_subscribe',scope_id:scopes[0],endpoint,p256dh:'A'.repeat(87),auth:'B'.repeat(22),language:'ar',consent:true};
+  await expect(a,{...registration,consent:false},400,'consent_required');
+  await expect(b,registration,403,'forbidden');
+  assert.equal(await expect(a,registration,200),'subscribed');
+  assert.equal(await expect(a,{action:'push_status',scope_id:scopes[0],endpoint},200),true);
+  assert.equal(await expect(b,{action:'push_status',scope_id:scopes[1],endpoint},200),false);
   await expect(a,{action:'balance',scope_id:scopes[1]},403,'forbidden');
   await expect(a,{action:'enroll',scope_id:scopes[0],consent:true},403,'forbidden');
   await expect(a,{action:'balance',scope_id:scopes[0],actor:admin.id},400,'invalid_input');
@@ -125,6 +135,24 @@ test('real Auth login, scope isolation, alert, unlock and contact book end to en
   assert.equal(alerts.length,1);assert.equal(alerts[0].request_id,rid);
   assert.equal(alerts[0].read_at,null);assert.equal(alerts[0].phone,undefined);
   assert.equal((await expect(c,{action:'notifications',scope_id:scopes[2]},200)).length,0);
+  const statements={
+    push_tick:'select dalil_opportunities_pilot.push_tick() as result',
+    push_claim:'select dalil_opportunities_pilot.push_claim() as result',
+    push_prepare:'select dalil_opportunities_pilot.push_prepare($1::uuid,$2::uuid) as result',
+    push_ack:'select dalil_opportunities_pilot.push_ack($1::uuid,$2::uuid,$3::text) as result'
+  };
+  const deliveries=[];
+  const rpc=async(name,args)=>dbQuery(statements[name],args).rows[0].result;
+  const worker=()=>dispatchOpportunityPush({enabled:true,rpc,send:async payload=>deliveries.push(payload)});
+  const delivered=await worker();
+  assert.equal(delivered.sent,1);
+  assert.equal(deliveries.length,1);
+  assert.equal(deliveries[0].subscription.endpoint,endpoint);
+  assert.equal(deliveries[0].notification.title,'فرصة مهنية جديدة');
+  assert.equal(deliveries[0].notification.url,'/dashboard/entreprise');
+  assert.doesNotMatch(JSON.stringify(deliveries[0].notification),/DEMO AUTH|fixture@example.invalid|00000003/);
+  assert.equal((await worker()).sent,0,'same alert must not be sent twice');
+  assert.equal(await expect(a,{action:'balance',scope_id:scopes[0]},200),5);
   await expect(b,{action:'mark_notification_read',request_id:rid,scope_id:scopes[0]},403,'forbidden');
   assert.equal(await expect(a,{action:'mark_notification_read',request_id:rid,scope_id:scopes[0]},200),'read');
   assert.equal(await expect(a,{action:'balance',scope_id:scopes[0]},200),5);
@@ -146,4 +174,7 @@ test('real Auth login, scope isolation, alert, unlock and contact book end to en
   assert.equal((await expect(a,{action:'notifications',scope_id:scopes[0]},200)).length,0);
   await expect(b,{action:'unlock',request_id:rid,scope_id:scopes[1]},409,'unavailable');
   assert.equal(psql("select count(*) from public.dalil_business_connect_contacts where scope_id=:'scope';",{scope:scopes[0]},false),'0');
+  assert.equal(await expect(a,{action:'push_unsubscribe',scope_id:scopes[0],endpoint},200),'unsubscribed');
+  assert.equal(await expect(a,{action:'push_status',scope_id:scopes[0],endpoint},200),false);
+  assert.equal((await worker()).sent,0);
 });
