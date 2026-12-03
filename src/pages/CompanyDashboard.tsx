@@ -175,8 +175,8 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
     const category = productKind === 'gift_pack' ? 'Packs cadeaux' : productKind === 'gift_card' ? 'Cartes cadeaux' : productCategory.trim();
     const description = productDescription.trim();
     const price = Number(productPrice);
-    if (!productPhoto) { setProductMessage(tr("Ajoutez une photo pour proposer un article publiable.", "أضف صورة لاقتراح منتج قابل للنشر.")); return; }
-    if (!['image/jpeg','image/png','image/webp'].includes(productPhoto.type) || productPhoto.size > 5 * 1024 * 1024) {
+    if (!productPhoto && productKind!=='service') { setProductMessage(tr("Ajoutez une photo pour proposer un article publiable.", "أضف صورة لاقتراح منتج قابل للنشر.")); return; }
+    if (productPhoto && (!['image/jpeg','image/png','image/webp'].includes(productPhoto.type) || productPhoto.size > 5 * 1024 * 1024)) {
       setProductMessage(tr("Photo refusée : utilisez JPG, PNG ou WebP, 5 Mo maximum.", "تم رفض الصورة: استخدم JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.")); return;
     }
     if (title.length < 2 || title.length > 120 || category.length > 60 || description.length > 800 ||
@@ -507,7 +507,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                         <textarea rows={3} required={productKind==='gift_pack'||productKind==='gift_card'} minLength={productKind==='gift_pack'||productKind==='gift_card'?5:undefined} maxLength={800} className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder={productKind==='gift_pack'?tr("Ex. Pâtisseries, dattes et chocolats ; préciser les quantités.", "مثال: حلويات وتمور وشوكولاتة؛ حدّد الكميات."):productKind==='gift_card'?tr("Ex. Valable sur les prestations. Carte activée après vérification du paiement.", "مثال: صالحة للخدمات. تُفعّل البطاقة بعد التحقق من الدفع."):''} />
                       </label>
                       <label className="grid gap-1 text-sm">{tr("Photo requise pour publication (JPG, PNG ou WebP, 5 Mo max.)", "الصورة مطلوبة للنشر (JPG أو PNG أو WebP، بحد أقصى 5 ميغابايت).")}
-                        <input required key={productPhotoInputKey} type="file" accept="image/jpeg,image/png,image/webp" className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" onChange={event => setProductPhoto(event.target.files?.[0] ?? null)} />
+                        <input required={productKind!=='service'} key={productPhotoInputKey} type="file" accept="image/jpeg,image/png,image/webp" className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" onChange={event => setProductPhoto(event.target.files?.[0] ?? null)} />
                       </label>
                       <button disabled={productSaving} className="rounded-xl bg-[#8f2530] p-3 font-semibold text-white disabled:opacity-50" type="submit">{productSaving ? tr("Envoi…", "جارٍ الإرسال…") : tr("Soumettre à validation", "إرسال للمراجعة")}</button>
                       {productMessage && <p role="status" className="text-sm text-[#62212a]">{productMessage}</p>}
