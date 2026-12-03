@@ -59,3 +59,12 @@ Chaque exécution doit consigner dans le journal durable : date/heure, sources c
 
 ## 27 novembre — correction menu réel et confidentialité
 - Les PR #476/#477 sont fusionnées et READY; le pied de page n'est pas rendu dans PlatformAppShell. Le lien public administrateur est remplacé par une connexion neutre. Le raccourci de gestion Emploi est présent dans le menu réel de l'application et dans la navigation du site uniquement après contrôle de la session et de la table admins. Deux comptes administrateurs actuellement. Aucun changement aux droits de base. Les alertes publiques restent désactivées tant que réception réelle non vérifiée.
+
+
+## 4 décembre 2026 — recette finale Emploi
+- PR #576/#577 et #578/#580 fusionnées ; productions site et PWA vérifiées READY lors du contrôle précédent. Test automatique de navigation site réussi ; recette authentifiée et mobile encore nécessaire.
+- Contrôle Supabase : 304 offres enregistrées, dont 286 au statut published, 193 dans leur période de validité lors du contrôle précédent, 93 hors délai de contrôle, 12 expired, 3 pending, 3 rejected. Au 04/12 à 00h24, 184 offres published arrivent à review_until dans les trois jours. Ne renouveler qu'après preuve actuelle sur la source originale. Aucun renouvellement fictif effectué.
+- Tâche unique Dalil Tounes – Emploi réactivée, prochain passage 04/12 à 08h Europe/Paris. Dernier bilan SQL disponible : 27/11, partial, 38 publiées. Aucun nouveau bilan confirmé au moment du contrôle.
+- CVthèque : 0 profil public et 0 demande de contact au contrôle. Règles d'accès et transitions contrôlées précédemment ; recette réelle avec deux comptes distincts non effectuée. Alertes publiques désactivées, 0 abonnement actif et 0 livraison au contrôle précédent. Ne pas activer sans preuve de réception. Lien candidat : https://dalil-tounes.com/candidate-profile ; PWA : https://appli.dalil-tounes.com/candidate-profile.
+- Règle permanente de communication inscrite et relue dans AGENTS.md des deux branches Dalil et de la branche France : terminer chaque bilan par « Ce que je dois faire » et « Ce que tu dois faire ». Aucun changement de fonctionnalité dans cette mise à jour documentaire.
+- Clôture suspendue : recontrôle des sources des offres, bilan automatique réel, recette contact et notifications. Aucun faux candidat ni notification à un tiers.
