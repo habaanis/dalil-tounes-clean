@@ -1,6 +1,6 @@
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
-import BusinessAgendaAccount, { businessAgendaPilotScopeId, useBusinessAgendaPilot } from '../components/business-agenda/BusinessAgendaAccount';
+import BusinessAgendaAccount, { BusinessAgendaAccessStatus, businessAgendaPilotScopeId, useBusinessAgendaPilotAccess } from '../components/business-agenda/BusinessAgendaAccount';
 import { useState, useEffect, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
@@ -42,11 +42,13 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const pilotScope=stats.find(row=>row.entreprise_id===businessConnectPilotScopeId && (!accountId||row.entreprise_id===accountId))?.entreprise_id;
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
-  const agendaScope=stats.find(row=>row.entreprise_id===businessAgendaPilotScopeId&&(!accountId||row.entreprise_id===accountId))?.entreprise_id;
-  const agendaAvailable=useBusinessAgendaPilot(user?.id,agendaScope,getConnectClient);
+  // ClientAccount has already verified the professional account ID. Agenda access must not depend on boutique statistics loading successfully.
+  const agendaScope=accountId ? (accountId===businessAgendaPilotScopeId ? accountId : undefined) : stats.find(row=>row.entreprise_id===businessAgendaPilotScopeId)?.entreprise_id;
+  const agendaAccess=useBusinessAgendaPilotAccess(user?.id,agendaScope,getConnectClient);
+  const agendaAvailable=agendaAccess.available;
   const [agendaLinkPending,setAgendaLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='agenda');
-  useEffect(()=>{if(agendaLinkPending&&agendaAvailable){setAgendaLinkPending(false);setActiveTab('agenda');}},[agendaLinkPending,agendaAvailable]);
-  useEffect(()=>{if(activeTab==='agenda'&&!agendaAvailable)setActiveTab('showcase');},[activeTab,agendaAvailable]);
+  useEffect(()=>{if(agendaLinkPending&&agendaAccess.eligible){setAgendaLinkPending(false);setActiveTab('agenda');}},[agendaLinkPending,agendaAccess.eligible]);
+  useEffect(()=>{if(activeTab==='agenda'&&!agendaAccess.eligible)setActiveTab('showcase');},[activeTab,agendaAccess.eligible]);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
   const [statsRetry, setStatsRetry] = useState(0);
@@ -304,7 +306,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                 { id: 'stats', label: tr("Mes statistiques", "إحصاءاتي"), Icon: BarChart3 },
                 { id: 'connect', label: tr("Mes contacts", "جهات اتصالي"), Icon: Users },
                 { id: 'agenda', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), Icon: CalendarDays },
-              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAvailable)).map(({ id, label, Icon }) => (
+              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)).map(({ id, label, Icon }) => (
                 <button key={id} type="button" onClick={() => openProfessionalTab(id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                   className={`flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${clientAppMode ? 'flex-col justify-center px-1 py-2 text-center text-xs' : ''} ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
@@ -352,6 +354,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
             <div className="rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6">
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
+              {agendaAccess.eligible && !agendaAvailable && activeTab==='agenda' && <BusinessAgendaAccessStatus checking={agendaAccess.checking} retry={agendaAccess.retry} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {connectAvailable && activeTab==='connect' && <section>
                 {statsLoading ? <p role="status">{tr("Vérification de vos établissements…","جارٍ التحقق من مؤسساتك…")}</p> : statsError || !stats.length ? <p role="status">{tr("Aucun établissement autorisé disponible.","لا توجد مؤسسة مصرح بها.")}</p> : stats.filter(row=>row.entreprise_id===pilotScope).map(row=><BusinessConnectAccount key={user.id+':'+row.entreprise_id} brand="Dalil Tounes" ownerId={user.id} scopeId={row.entreprise_id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               </section>}
