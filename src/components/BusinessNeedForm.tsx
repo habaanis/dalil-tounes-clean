@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabaseClient';
 import { GOUVERNORATS_TUNISIE } from '../lib/tunisiaLocations';
 import { useLanguage } from '../context/LanguageContext';
 import { getBusinessNeedFormTranslations } from '../lib/businessNeedFormTranslations';
+import { getBusinessNeedPilotTranslations } from '../lib/businessNeedPilotTranslations';
+import { pilotExpiry, validatePilotNeed } from '../lib/businessNeedsPilot.mjs';
 
 interface BusinessNeedFormProps {
   isOpen: boolean;
@@ -23,6 +25,13 @@ const URGENCY_VALUES = ['low','normal','urgent'] as const;
 export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormProps) {
   const { language } = useLanguage();
   const t = getBusinessNeedFormTranslations(language);
+  const pilotPreview = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
+  const pilot = getBusinessNeedPilotTranslations(language);
+  const [requesterKind, setRequesterKind] = useState<'individual' | 'company'>('company');
+  const [sameWhatsApp, setSameWhatsApp] = useState(true);
+  const [whatsapp, setWhatsApp] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [simulatedExpiry, setSimulatedExpiry] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
@@ -37,7 +46,7 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
   });
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || pilotPreview) return;
     const query = formData.company_name.trim();
     if (selectedCompany && query !== (selectedCompany.nom || '').trim()) setSelectedCompany(null);
     if (selectedCompany && query === (selectedCompany.nom || '').trim()) {
@@ -59,7 +68,7 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
       setCompanyResults((data || []) as MatchedCompany[]);
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [formData.company_name, isOpen, selectedCompany, t.searchUnavailable]);
+  }, [formData.company_name, isOpen, selectedCompany, t.searchUnavailable, pilotPreview]);
 
   if (!isOpen) return null;
 
@@ -70,7 +79,17 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(''); setLoading(true);
+    e.preventDefault(); setError('');
+    if (loading) return;
+    if (pilotPreview) {
+      const validationError = validatePilotNeed({ ...formData, requesterKind, sameWhatsApp, whatsapp, consent });
+      if (validationError) { setError(pilot.errors[validationError]); return; }
+      // Deliberately return before any network writes.
+      setSimulatedExpiry(pilotExpiry(formData.urgency, new Date()));
+      setSuccess(true);
+      return;
+    }
+    setLoading(true);
     const businessNeedId = crypto.randomUUID();
     const linkedCompany = selectedCompany && formData.company_name.trim() === (selectedCompany.nom || '').trim() ? selectedCompany : null;
     const payload = {
@@ -89,6 +108,8 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
   };
 
   const handleClose = () => {
+    if (loading) return;
+    setRequesterKind('company'); setSameWhatsApp(true); setWhatsApp(''); setConsent(false); setSimulatedExpiry('');
     setSuccess(false); setError(''); setSelectedCompany(null); setCompanyResults([]); setCompanySearchLoading(false); setCompanySearchError(''); setHasSearchedCompany(false);
     setFormData({ type:'', title:'', description:'', company_name:'', contact_name:'', contact_email:'', contact_phone:'', city:'', governorate:'', category:'', budget_min:'', budget_max:'', deadline:'', urgency:'normal', zone_intervention:'' });
     onClose();
@@ -106,13 +127,23 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
           {success ? (
             <div className="text-center py-10">
               <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-green-50 border-2 border-green-200 flex items-center justify-center"><Send className="w-8 h-8 text-green-600" /></div>
-              <h3 className="text-xl font-bold text-[#4A1D43] mb-3">{t.successTitle}</h3>
-              <p className="text-sm text-gray-700 max-w-md mx-auto leading-relaxed">{t.successText}</p>
-              <p className="text-xs text-gray-500 mt-3">{t.successHint}</p>
+              <h3 className="text-xl font-bold text-[#4A1D43] mb-3">{pilotPreview ? pilot.successTitle : t.successTitle}</h3>
+              <p className="text-sm text-gray-700 max-w-md mx-auto leading-relaxed">{pilotPreview ? pilot.successText : t.successText}</p>
+              <p className="text-xs text-gray-500 mt-3">{pilotPreview ? `${pilot.simulatedExpiry}: ${new Date(simulatedExpiry).toLocaleString(language === 'ar' ? 'ar-TN' : language)}` : t.successHint}</p>
               <button onClick={handleClose} className="mt-8 px-8 py-3 bg-[#4A1D43] text-white rounded-lg hover:bg-[#5A2D53] transition-colors text-sm font-semibold shadow-sm" style={{ border: '1px solid #D4AF37' }}>{t.close}</button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
+              {pilotPreview && <div className="space-y-3">
+                <p className="rounded-lg border border-[#D4AF37]/40 bg-[#FFF8E6] p-3 text-xs text-gray-800" role="status">{pilot.notice}</p>
+                <label className="block text-sm font-medium text-gray-700">{pilot.requester}
+                  <select value={requesterKind} onChange={event => { setRequesterKind(event.target.value === 'individual' ? 'individual' : 'company'); setFormData(prev => ({ ...prev, company_name: '' })); setSelectedCompany(null); }} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                    <option value="company">{pilot.company}</option>
+                    <option value="individual">{pilot.individual}</option>
+                  </select>
+                </label>
+                <p className="text-xs text-gray-600">{pilot.privacyHint}</p>
+              </div>}
               {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">{t.type}</label>
@@ -126,7 +157,7 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
               <div className="border-t pt-4">
                 <h4 className="text-sm font-semibold text-gray-800 mb-3">{t.contactInfo}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
+                  {(!pilotPreview || requesterKind === 'company') && <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">{t.companyName}</label>
                     <div className="relative"><Search className={`pointer-events-none absolute ${language === 'ar' ? 'right-3' : 'left-3'} top-2.5 h-4 w-4 text-gray-400`} aria-hidden="true" /><input type="text" name="company_name" value={formData.company_name} onChange={handleChange} required autoComplete="organization" placeholder={t.companyPlaceholder} className={`w-full px-3 py-2 ${language === 'ar' ? 'pr-9' : 'pl-9'} border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none`} /></div>
                     {selectedCompany && <div className="mt-2 flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800"><CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /><div><p className="font-semibold">{t.selectedCompany}</p><p>{selectedCompany.nom}{selectedCompany.ville ? ` - ${selectedCompany.ville}` : ''}</p></div></div>}
@@ -134,10 +165,14 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
                     {companySearchLoading && <p className="mt-2 flex items-center gap-2 text-xs text-gray-500"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{t.searchingCompany}</p>}
                     {!selectedCompany && hasSearchedCompany && !companySearchLoading && companyResults.length === 0 && !companySearchError && <p className="mt-2 text-xs text-gray-500">{t.noCompany}</p>}
                     {companySearchError && <p className="mt-2 text-xs text-amber-700">{companySearchError}</p>}
-                  </div>
+                  </div>}
                   <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.contactName}</label><input type="text" name="contact_name" value={formData.contact_name} onChange={handleChange} required className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
-                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{language === 'ar' ? 'البريد الإلكتروني' : language === 'en' ? 'Email' : language === 'it' ? 'Email' : language === 'ru' ? 'Email' : 'Email'} *</label><input type="email" name="contact_email" value={formData.contact_email} onChange={handleChange} required className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
+                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{pilotPreview ? pilot.email : `${language === 'ar' ? 'البريد الإلكتروني' : 'Email'} *`}</label><input type="email" name="contact_email" value={formData.contact_email} onChange={handleChange} required={!pilotPreview} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
                   <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.phone}</label><input type="tel" name="contact_phone" value={formData.contact_phone} onChange={handleChange} required className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
+                  {pilotPreview && <div className="sm:col-span-2 space-y-2">
+                    <label className="flex items-start gap-2 text-xs text-gray-700"><input type="checkbox" checked={sameWhatsApp} onChange={event => { setSameWhatsApp(event.target.checked); if (event.target.checked) setWhatsApp(''); }} className="mt-0.5" />{pilot.sameWhatsApp}</label>
+                    {!sameWhatsApp && <label className="block text-xs font-medium text-gray-600">{pilot.otherWhatsApp}<input type="tel" value={whatsapp} onChange={event => setWhatsApp(event.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" /></label>}
+                  </div>}
                 </div>
               </div>
               <div className="border-t pt-4">
@@ -151,16 +186,20 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
               <div className="border-t pt-4">
                 <h4 className="text-sm font-semibold text-gray-800 mb-3">{t.extra}</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.category}</label><input type="text" name="category" value={formData.category} onChange={handleChange} placeholder={t.categoryPlaceholder} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
-                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.urgency}</label><select name="urgency" value={formData.urgency} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none">{URGENCY_VALUES.map(value => <option key={value} value={value}>{t.urgencies[value]}</option>)}</select></div>
+                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{pilotPreview ? pilot.category : t.category}</label><input type="text" name="category" value={formData.category} onChange={handleChange} required={pilotPreview} placeholder={t.categoryPlaceholder} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
+                  <div><label className="block text-xs font-medium text-gray-600 mb-1">{pilotPreview ? pilot.validity : t.urgency}</label><select name="urgency" value={formData.urgency} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none">{URGENCY_VALUES.map(value => <option key={value} value={value}>{pilotPreview ? pilot.durations[value] : t.urgencies[value]}</option>)}</select></div>
                   <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.minBudget}</label><input type="number" name="budget_min" value={formData.budget_min} onChange={handleChange} min="0" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
                   <div><label className="block text-xs font-medium text-gray-600 mb-1">{t.maxBudget}</label><input type="number" name="budget_max" value={formData.budget_max} onChange={handleChange} min="0" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
-                  <div className="sm:col-span-2"><label className="block text-xs font-medium text-gray-600 mb-1">{t.deadline}</label><input type="date" name="deadline" value={formData.deadline} onChange={handleChange} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
+                  <div className="sm:col-span-2"><label className="block text-xs font-medium text-gray-600 mb-1">{pilotPreview ? pilot.date : t.deadline}</label><input type="date" name="deadline" value={formData.deadline} onChange={handleChange} required={pilotPreview} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none" /></div>
                 </div>
               </div>
-              <div className="pt-4 border-t flex justify-end gap-3">
+              {pilotPreview && <div className="space-y-3 border-t pt-4">
+                <p className="text-xs text-gray-600">{pilot.validityHint}</p>
+                <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 shrink-0" />{pilot.consent}</label>
+              </div>}
+              <div className="pt-4 border-t flex flex-wrap justify-end gap-3">
                 <button type="button" onClick={handleClose} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">{t.cancel}</button>
-                <button type="submit" disabled={loading} className="px-5 py-2.5 text-sm font-medium text-white bg-[#4A1D43] rounded-lg hover:bg-[#5A2D53] transition-colors disabled:opacity-50 flex items-center gap-2">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{t.submit}</button>
+                <button type="submit" disabled={loading} className="px-5 py-2.5 text-sm font-medium text-white bg-[#4A1D43] rounded-lg hover:bg-[#5A2D53] transition-colors disabled:opacity-50 flex items-center gap-2">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}{pilotPreview ? pilot.send : t.submit}</button>
               </div>
             </form>
           )}
