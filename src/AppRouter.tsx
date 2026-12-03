@@ -57,6 +57,7 @@ function RetiredMarketplaceRedirect() {
 }
 
 const BusinessConnectPreview = lazy(() => import('./pages/BusinessConnectPreview'));
+const BusinessServicesPreview = lazy(() => import('./pages/BusinessServicesPreview'));
 const PrestigeOpeningPreview = lazy(() => import('./pages/PrestigeOpeningPreview'));
 const SeparationPreview = lazy(() => import('./pages/SeparationPreview'));
 const PlatformHome = lazy(() => import('./pages/SeparationPreview').then(m => ({ default: m.PlatformHome })));
@@ -286,6 +287,7 @@ function AppRouter() {
           <Route path="/subscription" element={<Subscription />} />
           <Route path="/cv-business" element={<CommercialRedirect section="cv-professionnels" />} />
           <Route path="/preview/business-connect" element={<BusinessConnectPreview />} />
+          <Route path="/preview/business-services" element={<BusinessServicesPreview />} />
           <Route path="/preview/separation-plateforme-cv" element={<SeparationPreview />} />
           <Route path="/abonnement" element={<CommercialRedirect />} />
           <Route path="/paiement/confirmation" element={<PaiementConfirmation />} />
