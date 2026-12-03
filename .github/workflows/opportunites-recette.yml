@@ -1,0 +1,62 @@
+name: Opportunites - recette isolee
+on:
+  push:
+    branches:
+      - preview/opportunites-commerciales-site
+      - preview/opportunites-commerciales-app
+    paths:
+      - '.github/workflows/opportunites-recette.yml'
+      - 'docs/recette/**'
+      - 'scripts/test-business-needs-pilot*.mjs'
+      - 'src/lib/businessNeedsPilot*'
+      - 'src/lib/businessNeedPilotTranslations.ts'
+      - 'src/components/BusinessNeedForm.tsx'
+      - 'src/components/BusinessNeedsPilotAdmin.tsx'
+      - 'src/pages/AdminBusinessNeeds.tsx'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: opportunites-recette-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  recette:
+    if: github.ref_name == 'preview/opportunites-commerciales-site' || github.ref_name == 'preview/opportunites-commerciales-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout sans identifiants persistants
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tests JavaScript (donnees fictives)
+        run: |
+          node --version
+          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs docs/recette/test-opportunites-commerciales-gateway.mjs
+      - name: PostgreSQL local et temporaire
+        run: |
+          set -euo pipefail
+          docker run -d --name dalil-recipe-db -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=dalil_opportunities_recipe postgres:17
+          trap 'docker rm -f dalil-recipe-db >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec dalil-recipe-db pg_isready -U postgres -d dalil_opportunities_recipe; then break; fi
+            sleep 2
+          done
+          docker exec dalil-recipe-db pg_isready -U postgres -d dalil_opportunities_recipe
+          docker exec dalil-recipe-db mkdir -p /recipe
+          docker cp docs/recette/. dalil-recipe-db:/recipe/
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-commerciales-backend.sql
+      - name: Installer les dependances verrouillees
+        if: ${{ !cancelled() }}
+        id: deps
+        run: npm ci --no-audit --no-fund
+      - name: Verification TypeScript
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Compilation Vite de la recette
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: fictitious-test-key-not-a-secret
+          VITE_BUSINESS_NEEDS_PILOT_PREVIEW: 'true'
+        run: npx --no-install vite build --mode business-needs-pilot
