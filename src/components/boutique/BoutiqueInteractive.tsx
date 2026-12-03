@@ -182,7 +182,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
       .then(({data,error})=>{if(live)setOffers(error?[]:(data||[]).filter(row=>row.weekday==null||row.weekday===new Date().getDay()));});
     return()=>{live=false;};
   },[open,config.profileId,config.demoMode]);
-  const products = config.products.filter(product => Boolean(product.id && product.title && product.imageUrl));
+  const products = config.products.filter(product => Boolean(product.id && product.title && (product.imageUrl||config.catalogueKind==='service')));
   // Keep the approved festive-menu order; any other category follows alphabetically.
   const preferredCategories = ['Menu des fêtes', 'Entrées', 'Plats', 'Fromages', 'Desserts', 'Packs cadeaux', 'Cartes cadeaux'];
   const rankCategory = (name: string) => preferredCategories.findIndex(
@@ -471,11 +471,12 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
               </select>
             </label>}
           </div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: config.catalogueKind==='service'?'1fr':'repeat(2,minmax(0,1fr))', gap: 9 }}>
             {pageProducts.map(product => <button type="button" key={product.id} onClick={() => showProduct(product)}
               style={{ display: 'grid', gap: 5, textAlign: 'left', padding: 5, background: 'var(--boutique-card, #002f2b)', color: 'var(--boutique-ink, #f7f4ec)', border: '1px solid var(--boutique-accent, #e8bd43)', borderRadius: 12, minWidth: 0, cursor: 'pointer' }}>
-              <img src={product.imageUrl} alt={product.title} loading="lazy"
-                style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 8 }} />
+              {product.imageUrl&&<img src={product.imageUrl} alt={product.title} loading="lazy"
+                style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 8 }} />}
+              {config.catalogueKind==='service'&&!product.imageUrl&&product.description&&<span style={{padding:'4px',fontSize:12,lineHeight:1.4,overflowWrap:'anywhere'}}>{product.description}</span>}
               {!config.demoMode && isRecentProduct(product) && <span style={{justifySelf:'start',padding:'2px 7px',borderRadius:20,background:'var(--boutique-accent, #e8bd43)',color:'var(--boutique-button, #003c35)',fontSize:10,fontWeight:700}}>{t('Nouveau','جديد')}</span>}
               {product.category?.trim().toLowerCase()==='packs cadeaux' && <span style={{padding:'0 4px',fontSize:10,color:'var(--boutique-accent, #e8bd43)'}}>🎁 {t('Pack cadeau','باقة هدايا')}</span>}
               {product.category?.trim().toLowerCase()==='cartes cadeaux' && <span style={{padding:'0 4px',fontSize:10,color:'var(--boutique-accent, #e8bd43)'}}>🎟️ {t('Carte cadeau','بطاقة هدية')}</span>}
@@ -492,7 +493,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
         </> : <>
           <button type="button" onClick={() => { if(sending)return; setSelected(null); setRequestOpen(false); setError(''); setConfirmation(''); }}
             style={{ border: 0, background: 'transparent', fontSize: 12, color: 'var(--boutique-accent, #e8bd43)', padding: '0 0 10px', cursor: 'pointer' }}>{t("‹ Toutes les créations","‹ جميع المنتجات")}</button>
-          <img src={selected.imageUrl} alt={selected.title} style={{ display: 'block', width: '100%', maxHeight: 190, aspectRatio: '16 / 9', objectFit: 'contain', background: 'var(--boutique-card, #002f2b)', borderRadius: 11 }} />
+          {selected.imageUrl&&<img src={selected.imageUrl} alt={selected.title} style={{ display: 'block', width: '100%', maxHeight: 190, aspectRatio: '16 / 9', objectFit: 'contain', background: 'var(--boutique-card, #002f2b)', borderRadius: 11 }} />}
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 12 }}>
             <strong style={{ color: 'var(--boutique-ink, #f7f4ec)', fontSize: 16 }}>{titleFor(selected.title)}</strong>
             <span style={{ whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12, color: 'var(--boutique-accent, #e8bd43)' }}>{priceText(selected,ar)}</span>
