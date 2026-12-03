@@ -186,6 +186,32 @@ BEGIN
  UPDATE business_agenda_private.appointments SET contact_id=p_contact WHERE scope_id=p_scope AND reservation_id=p_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'Unavailable' USING ERRCODE='42501'; END IF;
 END $$;
+-- Explicit projections for the eventual authenticated gateway. Never return token hashes
+-- or private contact IDs to a customer. No direct exposure to anon/authenticated.
+CREATE FUNCTION business_agenda_private.owner_list(p_scope text,p_actor uuid,p_from timestamptz,p_to timestamptz)
+ RETURNS TABLE(reservation_id uuid,customer_name text,customer_phone text,subject text,starts_at timestamptz,ends_at timestamptz,status text,deadline timestamptz,contact_id uuid,urgent boolean)
+ LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+ IF NOT business_agenda_private.is_owner(p_scope,p_actor) THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ IF p_from IS NULL OR p_to IS NULL OR p_to<=p_from OR p_to>p_from+interval '93 days' THEN RAISE EXCEPTION 'Invalid date range' USING ERRCODE='22023'; END IF;
+ RETURN QUERY SELECT a.reservation_id,r.customer_name,r.customer_phone,r.message,a.starts_at,a.ends_at,
+ CASE WHEN a.status IN ('requested','offered') AND (a.deadline<=statement_timestamp() OR a.starts_at<=statement_timestamp()) THEN 'expired' ELSE a.status END,
+ CASE WHEN a.status IN ('requested','offered') AND (a.deadline<=statement_timestamp() OR a.starts_at<=statement_timestamp()) THEN NULL ELSE a.deadline END,
+ c.id,a.urgent
+ FROM business_agenda_private.appointments a JOIN public.reservations r ON r.id=a.reservation_id
+ LEFT JOIN public.dalil_business_connect_contacts c ON c.id=a.contact_id AND c.scope_id=a.scope_id
+ WHERE a.scope_id=p_scope AND r.business_id=p_scope AND a.starts_at>=p_from AND a.starts_at<p_to
+ ORDER BY a.starts_at,a.reservation_id LIMIT 1000;
+END $$;
+CREATE FUNCTION business_agenda_private.customer_read(p_id uuid,p_hash text)
+ RETURNS TABLE(reservation_id uuid,business_name text,subject text,starts_at timestamptz,ends_at timestamptz,status text,deadline timestamptz)
+ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT a.reservation_id,r.business_name,r.message,a.starts_at,a.ends_at,
+ CASE WHEN a.status IN ('requested','offered') AND (a.deadline<=statement_timestamp() OR a.starts_at<=statement_timestamp()) THEN 'expired' ELSE a.status END,
+ CASE WHEN a.status IN ('requested','offered') AND (a.deadline<=statement_timestamp() OR a.starts_at<=statement_timestamp()) THEN NULL ELSE a.deadline END
+ FROM business_agenda_private.appointments a JOIN public.reservations r ON r.id=a.reservation_id AND r.business_id=a.scope_id
+ WHERE a.reservation_id=p_id AND a.token_hash=p_hash AND a.token_expires_at>statement_timestamp()
+$$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA business_agenda_private FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA business_agenda_private TO service_role;
 -- No configuration or activation for any real establishment here.
