@@ -31,8 +31,15 @@ const accountantEntries = ():CatalogueEntry[] => [
  {id:'demo-consult',title:'Entretien conseil',description:'Consultation de 45 minutes, tarif de démonstration.',category:'Conseil',mode:'order',price:100}
 ].map(item=>({...item,mode:item.mode as 'order'|'quote',kind:'service',published:true,imageUrl:serviceImage,currency:'TND'}));
 
+const labelCopy = {
+ fr:{title:'Intitulé du bouton',custom:'Personnalisé',reset:'Intitulé par défaut',hint:'28 caractères maximum. Seul le texte change.',choices:['Nos services','Nos missions','Nos expertises','Nos accompagnements']},
+ en:{title:'Button label',custom:'Custom',reset:'Default label',hint:'28 characters maximum. Only the text changes.',choices:['Our services','Our missions','Our expertise','Our support']},
+ ar:{title:'عنوان الزر',custom:'عنوان مخصص',reset:'العنوان الافتراضي',hint:'28 حرفًا كحد أقصى. يتغير النص فقط.',choices:['خدماتنا','مهامنا','خبراتنا','مرافقتنا']}
+} as const;
+
 export default function BusinessServicesPreview() {
  const [enabled,setEnabled]=useState(false);
+ const [customLabels,setCustomLabels]=useState<Partial<Record<Language,string>>>({});
  const [accountant,setAccountant]=useState(false);
  const [language,setLanguage]=useState<Language>('fr');
  const [draft,setDraft]=useState<CatalogueDraft>(initial);
@@ -41,10 +48,12 @@ export default function BusinessServicesPreview() {
  const [error,setError]=useState(false);
  const t=copy[language], m=managementCopy[language], a=accountantCopy[language];
  const merchant=accountant?a.name:t.sample;
+ const lc=labelCopy[language], buttonLabel=customLabels[language]?.trim()||t.button;
+ const setButtonLabel=(value:string)=>setCustomLabels(old=>({...old,[language]:value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,28)}));
  const {products,services}=splitBusinessCatalogue(entries,enabled);
  const reset=()=>{setDraft(initial);setEditing(null);setError(false);};
  const loadAccountant=()=>{if(entries.length||editing)return;setEntries(accountantEntries());setAccountant(true);setEnabled(true);reset();};
- const clearPreview=()=>{if(entries.length&&!window.confirm(a.confirm))return;setEntries([]);setAccountant(false);setEnabled(false);reset();};
+ const clearPreview=()=>{if(entries.length&&!window.confirm(a.confirm))return;setEntries([]);setAccountant(false);setEnabled(false);setCustomLabels({});reset();};
  const update=(patch:Partial<CatalogueDraft>)=>{setDraft(old=>({...old,...patch}));setError(false);};
  const add=()=>{
    const value=normalizeServiceDraft(draft);
@@ -57,6 +66,7 @@ export default function BusinessServicesPreview() {
  return <main className="bs-preview" lang={language} dir={language==='ar'?'rtl':'ltr'}>
    <header><small>Dalil Tounes · {t.preview}</small><h1>{t.heading}</h1><label>FR / EN / AR<select value={language} onChange={e=>setLanguage(e.target.value as Language)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select></label><div className="bs-entry-actions"><button type="button" disabled={entries.length>0||Boolean(editing)} onClick={loadAccountant}>{a.load}</button>{(accountant||entries.length>0)&&<button type="button" onClick={clearPreview}>{a.reset}</button>}</div></header>
    <section><h2>{t.settings}</h2><label className="bs-toggle"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>{t.activate}</label><p>{t.hint}</p>
+   <details><summary>{lc.title}</summary><div className="bs-entry-actions">{lc.choices.map(name=><button type="button" key={name} onClick={()=>setButtonLabel(name)}>{name}</button>)}<button type="button" onClick={()=>setButtonLabel('')}>{lc.reset}</button></div><label>{lc.custom}<input value={customLabels[language]??''} maxLength={28} placeholder={t.button} onChange={e=>setButtonLabel(e.target.value)}/></label><small>{lc.hint}</small></details>
    <form onSubmit={e=>{e.preventDefault();add();}}>
    <label>{m.kind}<select value={draft.kind} onChange={e=>update({kind:e.target.value as CatalogueDraft['kind']})}><option value="service">{m.service}</option><option value="product">{m.product}</option></select></label>
    <label>{t.title}<input value={draft.title} maxLength={120} onChange={e=>update({title:e.target.value})}/></label>
@@ -68,6 +78,6 @@ export default function BusinessServicesPreview() {
    {entries.map(entry=><div key={entry.id} className="bs-service"><div><strong>{entry.title}</strong><p>{entry.kind==='service'?m.service:m.product} · {entry.mode==='quote'?t.quote:new Intl.NumberFormat(language,{style:'currency',currency:entry.currency}).format(entry.price!)} · {entry.published?m.published:m.draft}</p><div className="bs-entry-actions"><button type="button" onClick={()=>edit(entry)}>{m.edit}</button><button type="button" onClick={()=>setEntries(old=>old.map(item=>item.id===entry.id?{...item,published:!item.published}:item))}>{entry.published?m.hide:m.publish}</button><button type="button" onClick={()=>{setEntries(old=>old.filter(item=>item.id!==entry.id));if(editing===entry.id)reset();}}>{t.remove}</button></div></div></div>)}</section>
    <section aria-label={t.customer}><h2>{t.customer}</h2><h3>{merchant}</h3><p>{t.intro}</p>{accountant&&<><p>{a.intro}</p><details><summary>{a.presentation}</summary><p>{a.about}</p></details></>}
    {products.length>0&&<BoutiqueInteractive config={{merchantName:merchant,whatsapp:'',products,demoMode:true,paymentsVerified:false}} triggerLabel={m.shop} triggerClassName="bs-cta" />}
-   {enabled && services.length>0?<BoutiqueInteractive config={{merchantName:merchant,whatsapp:'',products:services,catalogueKind:'service',demoMode:true,paymentsVerified:false}} triggerLabel={t.button} triggerClassName="bs-cta" />:<p role="status">{enabled?t.empty:t.off}</p>}</section>
+   {enabled && services.length>0?<BoutiqueInteractive config={{merchantName:merchant,whatsapp:'',products:services,catalogueKind:'service',demoMode:true,paymentsVerified:false}} triggerLabel={buttonLabel} triggerClassName="bs-cta" />:<p role="status">{enabled?t.empty:t.off}</p>}</section>
  </main>;
 }
