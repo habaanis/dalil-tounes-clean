@@ -49,7 +49,7 @@ export default function BusinessServicesPreview() {
  const t=copy[language], m=managementCopy[language], a=accountantCopy[language];
  const merchant=accountant?a.name:t.sample;
  const lc=labelCopy[language], buttonLabel=customLabels[language]?.trim()||t.button;
- const setButtonLabel=(value:string)=>setCustomLabels(old=>({...old,[language]:value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,28)}));
+ const setButtonLabel=(value:string)=>setCustomLabels(old=>({...old,[language]:Array.from(value).filter(c=>{const code=c.codePointAt(0)??0;return code>=32&&code!==127&&!(code>=0x202a&&code<=0x202e)&&!(code>=0x2066&&code<=0x2069);}).join('').slice(0,28)}));
  const {products,services}=splitBusinessCatalogue(entries,enabled);
  const reset=()=>{setDraft(initial);setEditing(null);setError(false);};
  const loadAccountant=()=>{if(entries.length||editing)return;setEntries(accountantEntries());setAccountant(true);setEnabled(true);reset();};
