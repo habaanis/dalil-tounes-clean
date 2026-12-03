@@ -26,6 +26,8 @@ const allowedSubmit=['source','requester_kind','title','description','category',
 const spec={
  balance:{fields:['scope_id'],sql:'select dalil_opportunities_pilot.credit_balance($1::uuid,$2::text) as result',params:b=>[scope(b.scope_id)]},
  list:{fields:['scope_id'],sql:'select request_id,title,description,category,governorate,city,urgency,deadline,budget_min,budget_max,expires_at,slots_used,unlock_status from dalil_opportunities_pilot.list_opportunities($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
+ notifications:{fields:['scope_id'],sql:'select request_id,category,governorate,city,urgency,invited_at,read_at,expires_at from dalil_opportunities_pilot.list_notifications($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
+ mark_notification_read:{fields:['request_id','scope_id'],sql:'select dalil_opportunities_pilot.mark_notification_read($1::uuid,$2::uuid,$3::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id)]},
  unlock:{fields:['request_id','scope_id'],sql:'select dalil_opportunities_pilot.unlock($1::uuid,$2::uuid,$3::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id)]},
  report:{fields:['request_id','scope_id','reason'],sql:'select dalil_opportunities_pilot.report($1::uuid,$2::uuid,$3::text,$4::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id),oneOf(b.reason,reasons)]},
  enroll:{fields:['scope_id','consent'],sql:'select dalil_opportunities_pilot.enroll($1::uuid,$2::text,$3::boolean) as result',params:b=>[scope(b.scope_id),boolean(b.consent)]},
@@ -42,12 +44,13 @@ const spec={
  close_request:{fields:['request_id','withdraw_consent'],sql:'select dalil_opportunities_pilot.close_request($1::uuid,$2::uuid,$3::boolean) as result',params:b=>[uuid(b.request_id),boolean(b.withdraw_consent)]}
 };
 const listFields=['request_id','title','description','category','governorate','city','urgency','deadline','budget_min','budget_max','expires_at','slots_used','unlock_status'];
+const notificationFields=['request_id','category','governorate','city','urgency','invited_at','read_at','expires_at'];
 const response=(status,code,data)=>({status,body:data===undefined?{code}:{code,data}});
 const knownErrors={
  forbidden:403,ineligible:403,ineligible_invitation:403,pilot_disabled:503,unavailable:409,full:409,insufficient:409,duplicate:409,
  consent_required:400,invalid_phone:400,company_required:400,private_text:400,too_many_invitations:400,verification_note_required:400
 };
-const safeResults=['enrolled','already_enrolled','updated','approved','unlocked','already_unlocked','refunded','reported','already_reported','rejected','withdrawn','closed','pending'];
+const safeResults=['enrolled','already_enrolled','updated','approved','unlocked','already_unlocked','refunded','reported','already_reported','rejected','withdrawn','closed','pending','read','already_read'];
 export async function handlePilotAction({auth,db},authorization,body){
  // No HTTP endpoint yet. The future handler must enforce POST, body-size/rate
  // limits, no-store, same-origin policy and safe logs before calling this adapter.
@@ -72,7 +75,10 @@ export async function handlePilotAction({auth,db},authorization,body){
    const query=await db.query(chosen.sql,[user.id,...params]);
    const rows=query?.rows;
    if(!Array.isArray(rows))return response(500,'internal_error');
-   if(action==='list')return response(200,'ok',rows.map(row=>Object.fromEntries(listFields.map(key=>[key,row[key]]))));
+   if(action==='list'||action==='notifications'){
+     const fields=action==='list'?listFields:notificationFields;
+     return response(200,'ok',rows.map(row=>Object.fromEntries(fields.map(key=>[key,row[key]]))));
+   }
    if(rows.length!==1)return response(500,'internal_error');
    const value=rows[0].result;
    if(action==='balance'){
