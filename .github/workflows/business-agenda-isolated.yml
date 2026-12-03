@@ -5,6 +5,8 @@ on:
       - 'docs/business-agenda/**'
       - 'src/lib/businessAgenda*'
       - 'src/pages/BusinessAgendaPreview.tsx'
+      - 'src/components/business-agenda/**'
+      - 'src/pages/CompanyDashboard.tsx'
       - 'scripts/test-business-agenda*.mjs'
       - '.github/workflows/business-agenda-isolated.yml'
 permissions:
@@ -22,9 +24,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: node scripts/test-business-agenda.mjs
+      - run: node scripts/test-business-agenda-pilot-client.mjs
+      - run: node scripts/test-business-agenda-pilot-gateway.mjs
       - run: npm ci
       - name: Type-check the isolated agenda page
-        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx src/pages/BusinessAgendaPreview.tsx
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx --types vite/client src/pages/BusinessAgendaPreview.tsx src/components/business-agenda/BusinessAgendaAccount.tsx
       - run: npm install --no-save --package-lock=false playwright@1.58.0
       - name: Local-only browser test
         run: |
@@ -87,3 +91,15 @@ jobs:
           fi
           test "$(psql -At -c "select count(*) from business_agenda_private.appointments where reservation_id in ('c0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002') and status='offered'")" = 1
           echo "PASS: exactly one offer survived the concurrent acceptance test"
+
+      - name: Test pilot-only gateway RPC in the disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/pilot-gateway-fixture.sql
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test two verified fixture sessions through HTTP and PostgreSQL
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: node scripts/test-business-agenda-pilot-db.mjs
