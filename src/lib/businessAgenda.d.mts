@@ -1,0 +1,17 @@
+export type Status='requested'|'offered'|'awaiting_deposit'|'confirmed'|'expired'|'refused'|'cancelled_customer'|'cancelled_professional'|'completed'|'disputed';
+export type Action='professional_accept'|'professional_refuse'|'customer_confirm'|'demo_payment'|'customer_cancel'|'professional_cancel'|'completed'|'dispute';
+export type Draft={id:string;client:string;subject:string;startAt:number;endAt:number;urgent:boolean;depositMillimes:number};
+export type Party='customer'|'professional';
+export type Reschedule={by:Party;startAt:number;endAt:number;deadline:number};
+export type Appointment=Draft & {status:Status;deadline:number|null;paidDemo:boolean;reviewRequired:boolean;reschedule?:Reschedule|null};
+export type Result={rows:Appointment[];error:'invalid'|'busy'|'transition'|null};
+export function expireAppointments(rows:readonly Appointment[],now:number):Appointment[];
+export function slotAvailable(rows:readonly Appointment[],startAt:number,endAt:number,now:number,exceptId?:string):boolean;
+export function addRequest(rows:readonly Appointment[],draft:Draft,now:number):Result;
+export function agendaAction(rows:readonly Appointment[],id:string,action:Action,now:number):Result;
+export type DayAvailability={open:boolean;from:string;to:string;breakFrom:string;breakTo:string};
+export type Slot={time:string;startAt:number;endAt:number};
+export function defaultWeek():DayAvailability[];
+export function availableSlots(rows:readonly Appointment[],date:string,duration:number,now:number,week:readonly DayAvailability[],closedDates:readonly string[],exceptId?:string):Slot[];
+export function proposeReschedule(rows:readonly Appointment[],id:string,by:Party,startAt:number,now:number):Result;
+export function resolveReschedule(rows:readonly Appointment[],id:string,by:Party,accept:boolean,now:number):Result;
