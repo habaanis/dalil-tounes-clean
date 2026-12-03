@@ -29,7 +29,7 @@ const accountantEntries = ():CatalogueEntry[] => [
  {id:'demo-annual',title:'Bilan annuel',description:'Préparation des comptes annuels.',category:'Comptabilité',mode:'quote'},
  {id:'demo-payroll',title:'Gestion de la paie',description:'Bulletins de salaire et suivi des obligations sociales.',category:'Social',mode:'quote'},
  {id:'demo-consult',title:'Entretien conseil',description:'Consultation de 45 minutes, tarif de démonstration.',category:'Conseil',mode:'order',price:100}
-].map(item=>({...item,mode:item.mode as 'order'|'quote',kind:'service',published:true,imageUrl:serviceImage,currency:'TND'}));
+].map(item=>({...item,mode:item.mode as 'order'|'quote',kind:'service',published:true,imageUrl:'',currency:'TND'}));
 
 const labelCopy = {
  fr:{title:'Intitulé du bouton',custom:'Personnalisé',reset:'Intitulé par défaut',hint:'28 caractères maximum. Seul le texte change.',choices:['Nos services','Nos missions','Nos expertises','Nos accompagnements']},
@@ -58,7 +58,7 @@ export default function BusinessServicesPreview() {
  const add=()=>{
    const value=normalizeServiceDraft(draft);
    if(!value){setError(true);return;}
-   const item:CatalogueEntry={id:editing??crypto.randomUUID(),...value,imageUrl:serviceImage,currency:'TND',published:false};
+   const item:CatalogueEntry={id:editing??crypto.randomUUID(),...value,imageUrl:value.kind==='service'?'':serviceImage,currency:'TND',published:false};
    setEntries(old=>editing?old.map(entry=>entry.id===editing?{...item,published:entry.published}:entry):[...old,item]);
    reset();
  };
