@@ -36,7 +36,7 @@ function decodeSession(token,key,now) {
     if(extra.length||!value||!sig||!safe(mac(value,key),sig))return null;
     const p=JSON.parse(Buffer.from(value,'base64url').toString('utf8'));
     if(p.user!==USER||!Number.isFinite(p.started)||p.started>now||p.started+HOURS*3600000<=now||!Array.isArray(p.events)||p.events.length>12)return null;
-    if(p.events.some(e=>!FIXTURES.some(f=>f.id===e.id)||!['unlock','report'].includes(e.action)||(e.action==='report'&&!reasons.includes(e.reason))))return null;
+    if(p.events.some(e=>!FIXTURES.some(f=>f.id===e.id)||!['unlock','report','mark_read'].includes(e.action)||(e.action==='report'&&!reasons.includes(e.reason))))return null;
     return p;
   }catch{return null;}
 }
@@ -53,6 +53,7 @@ function workflow(p,now) {
     state=approved.state;
   }
   for(const e of p.events) {
+    if(e.action==='mark_read')continue;
     const date=new Date(p.started).toISOString();
     state=(e.action==='unlock'?unlockPilotRequest(state,e.id,PROFILE,date):reportPilotRequest(state,e.id,PROFILE,e.reason,date)).state;
   }
@@ -65,6 +66,13 @@ const hidden=(key,value)=>'<input type="hidden" name="'+escape(key)+'" value="'+
 const login=(message='')=>page('<section class="box"><h2>Connexion professionnelle de test</h2>'+(message?'<p role="alert" class="err">'+escape(message)+'</p>':'')+form('login','<label for="email">Identifiant de recette</label><input id="email" name="email" type="email" autocomplete="off" required maxlength="120" value="'+USER+'"><label for="password">Mot de passe de recette</label><input id="password" name="password" type="password" autocomplete="off" required maxlength="120"><button>Se connecter</button>')+'<p class="tiny">Compte fictif distinct de votre compte Dalil Tounes. Aucun accès Supabase.</p></section>');
 const msg={unlocked:'Opportunité débloquée. Le prospect est dans Mes contacts.',already_unlocked:'Déjà débloquée : aucun deuxième débit.',reported:'Signalement reçu. Aucun crédit restitué automatiquement.',duplicate:'Signalement déjà enregistré.',unavailable:'Action indisponible.',ineligible:'Compte non éligible.',insufficient:'Crédits insuffisants.',full:'Limite de trois professionnels atteinte.'};
 function dashboard(p,state,now,feedback=''){
+ const readIds=new Set(p.events.filter(e=>e.action==='mark_read').map(e=>e.id));
+ const alerts=state.alerts.filter(a=>a.professionalId===PROFILE&&state.requests.some(r=>r.id===a.requestId&&r.status==='published'&&r.consent&&Date.parse(r.expiresAt)>now));
+ const unread=alerts.filter(a=>!readIds.has(a.requestId)).length;
+ const notifications='<details class="box"><summary><strong>Notifications ('+unread+' nouvelles)</strong></summary><p class="tiny">Lire une alerte ne coûte aucun crédit. Aucune notification réelle n’est envoyée.</p>'+alerts.map(a=>{
+   const read=readIds.has(a.requestId);
+   return '<div style="border-top:1px solid #e4d6aa;padding:8px 0"><p><strong>'+escape(a.category)+'</strong> · '+escape(a.governorate)+'</p><p class="tiny">'+(read?'Lue':'Nouvelle demande validée')+'</p>'+(!read?form('mark_read','<button class="alt">Marquer comme lue</button>',hidden('id',a.requestId)):'')+'</div>';
+ }).join('')+'</details>';
  const requests=state.requests.map(row=>{
    const contact=readPilotContact(state,row.id,PROFILE,new Date(now).toISOString());
    const report=state.reports.find(r=>r.requestId===row.id&&r.professionalId===PROFILE);
@@ -79,7 +87,7 @@ function dashboard(p,state,now,feedback=''){
    const row=state.requests.find(r=>r.id===c.requestId);
    return '<div class="box"><strong>'+escape(info.name)+'</strong><p>'+escape(row?.title)+'</p><p>Numéro de démonstration (ne pas appeler) : '+escape(info.phone)+'</p><p>Courriel fictif : '+escape(info.email)+'</p><p class="tiny">Prospect · À contacter</p></div>';
  }).join('');
- return page('<section class="box"><div class="flex"><div><small>Compte professionnel connecté</small><h3>Traiteur de recette · Sousse</h3></div><div><span class="balance">'+escape(state.balances[PROFILE])+'</span><br><small>crédits fictifs</small></div></div><p>5 crédits offerts au début du test.</p>'+form('logout','<button class="alt">Se déconnecter</button>')+'</section>'+(feedback?'<p role="status" class="box green">'+escape(feedback)+'</p>':'')+'<h2>Opportunités reçues</h2>'+requests+'<h2>Mes contacts ('+state.contacts.filter(c=>c.professionalId===PROFILE).length+')</h2>'+(contacts||'<p class="box muted">Aucun prospect pour le moment.</p>')+'<p class="tiny">La progression est conservée dans un cookie signé sur ce navigateur pendant 8 heures. Elle ne constitue pas un solde bancaire ni une base partagée.</p>'+form('reset','<button class="alt">Recommencer la démonstration</button>'));
+ return page('<section class="box"><div class="flex"><div><small>Compte professionnel connecté</small><h3>Traiteur de recette · Sousse</h3></div><div><span class="balance">'+escape(state.balances[PROFILE])+'</span><br><small>crédits fictifs</small></div></div><p>5 crédits offerts au début du test.</p>'+form('logout','<button class="alt">Se déconnecter</button>')+'</section>'+(feedback?'<p role="status" class="box green">'+escape(feedback)+'</p>':'')+notifications+'<h2>Opportunités reçues</h2>'+requests+'<h2>Mes contacts ('+state.contacts.filter(c=>c.professionalId===PROFILE).length+')</h2>'+(contacts||'<p class="box muted">Aucun prospect pour le moment.</p>')+'<p class="tiny">La progression est conservée dans un cookie signé sur ce navigateur pendant 8 heures. Elle ne constitue pas un solde bancaire ni une base partagée.</p>'+form('reset','<button class="alt">Recommencer la démonstration</button>'));
 }
 const response=(status,body,extra={})=>({status,body,headers:{...headers,...extra}});
 function cookie(p,key){return COOKIE+'='+sessionKey(p,key)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+HOURS*3600;}
@@ -114,6 +122,10 @@ export function handleRecipe(request,env,now=Date.now()){
  if(b.action==='logout')return response(200,login('Déconnexion réussie.'),{'Set-Cookie':clearCookie});
  if(b.action==='reset'){p={user:USER,started:now,events:[]};return response(200,dashboard(p,workflow(p,now),now,'Démonstration réinitialisée.'),{'Set-Cookie':cookie(p,cfg.key)});}
  if(!FIXTURES.some(f=>f.id===b.id))return response(400,'Invalid request');
+ if(b.action==='mark_read'){
+   if(!p.events.some(e=>e.action==='mark_read'&&e.id===b.id))p={...p,events:[...p.events,{action:'mark_read',id:b.id}]};
+   return response(200,dashboard(p,workflow(p,now),now,'Alerte lue. Aucun crédit utilisé.'),{'Set-Cookie':cookie(p,cfg.key)});
+ }
  let state=workflow(p,now),transition;
  const date=new Date(now).toISOString();
  if(b.action==='unlock')transition=unlockPilotRequest(state,b.id,PROFILE,date);
