@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/opportunites-recette.yml'
       - 'docs/recette/**'
+      - 'api/recette-opportunites.mjs'
       - 'scripts/test-business-needs-pilot*.mjs'
       - 'src/lib/businessNeedsPilot*'
       - 'src/lib/businessNeedPilotTranslations.ts'
@@ -32,7 +33,7 @@ jobs:
       - name: Tests JavaScript (donnees fictives)
         run: |
           node --version
-          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs docs/recette/test-opportunites-commerciales-gateway.mjs
+          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs
       - name: PostgreSQL local et temporaire
         run: |
           set -euo pipefail
