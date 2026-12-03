@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addRequest, agendaAction, expireAppointments, slotAvailable, type Appointment, type Action, type Status, type Result } from '../lib/businessAgenda.mjs';
+import { addRequest, agendaAction, expireAppointments, availableSlots, defaultWeek, proposeReschedule, resolveReschedule, type DayAvailability, type Appointment, type Action, type Status, type Result } from '../lib/businessAgenda.mjs';
 
 type Lang='fr'|'ar'|'en';
 const labels={
@@ -9,8 +9,11 @@ const labels={
 } as const;
 const minutes=60000;
 const dayFor=(ms:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Tunis',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);
-const startFor=(date:string,time:string)=>Date.parse(date+'T'+time+':00+01:00');
-const hours=Array.from({length:18},(_,i)=>String(9+Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00'));
+const extra={
+ fr:{availability:'Mes disponibilités',working:'Jour ouvert',opening:'Début',closing:'Fin',pauseStart:'Début pause',pauseEnd:'Fin pause',pauseHint:'Les deux horaires de pause sont facultatifs, mais doivent être renseignés ensemble.',closed:'Dates exceptionnelles fermées',addClosed:'Bloquer la date',removeClosed:'Rouvrir',hoursHint:'Les rendez-vous confirmés et les créneaux déjà réservés ne sont pas annulés par ces réglages.',days:['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],noSlot:'Aucun créneau disponible à cette date.',reschedule:'Proposer une autre date',newDate:'Nouvelle date',newSlot:'Nouveau créneau',submitMove:'Envoyer la proposition',dismiss:'Fermer',movePending:'Report proposé',moveHint:'Le rendez-vous confirmé initial reste valable jusqu’à l’accord des deux parties.',moveByCustomer:'Proposition du client',moveByPro:'Proposition du professionnel',acceptMove:'Accepter le report',declineMove:'Refuser le report',oldDate:'Date confirmée',paymentHint:'L’acompte fictif reste associé au rendez-vous. Aucun second paiement.',requestsOnly:'Les demandes non acceptées restent soumises aux nouvelles disponibilités.',invalidHours:'Horaires incorrects : aucun créneau proposé pour ce jour.'},
+ en:{availability:'My availability',working:'Open day',opening:'From',closing:'Until',pauseStart:'Break starts',pauseEnd:'Break ends',pauseHint:'Both break times are optional but must be provided together.',closed:'Exceptional closed dates',addClosed:'Block date',removeClosed:'Reopen',hoursHint:'These settings do not cancel confirmed appointments or existing holds.',days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],noSlot:'No available time on this date.',reschedule:'Propose another date',newDate:'New date',newSlot:'New time',submitMove:'Send proposal',dismiss:'Close',movePending:'Reschedule proposed',moveHint:'The original confirmed booking remains valid until both parties agree.',moveByCustomer:'Customer proposal',moveByPro:'Business proposal',acceptMove:'Accept reschedule',declineMove:'Decline reschedule',oldDate:'Confirmed date',paymentHint:'The simulated deposit stays with the booking. No second payment.',requestsOnly:'Unaccepted requests are subject to the updated availability.',invalidHours:'Invalid hours: no slots offered for this day.'},
+ ar:{availability:'أوقات توفري',working:'يوم عمل',opening:'البداية',closing:'النهاية',pauseStart:'بداية الاستراحة',pauseEnd:'نهاية الاستراحة',pauseHint:'الاستراحة اختيارية ويجب تحديد وقتي البداية والنهاية معًا.',closed:'تواريخ إغلاق استثنائية',addClosed:'حجب التاريخ',removeClosed:'إعادة الفتح',hoursHint:'لا تلغي هذه الإعدادات المواعيد المؤكدة أو الأوقات المحجوزة مسبقًا.',days:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],noSlot:'لا يوجد وقت متاح في هذا التاريخ.',reschedule:'اقتراح موعد آخر',newDate:'التاريخ الجديد',newSlot:'الوقت الجديد',submitMove:'إرسال الاقتراح',dismiss:'إغلاق',movePending:'اقتراح تأجيل',moveHint:'يبقى الموعد الأصلي المؤكد صالحًا حتى موافقة الطرفين.',moveByCustomer:'اقتراح العميل',moveByPro:'اقتراح المهني',acceptMove:'قبول الموعد الجديد',declineMove:'رفض الموعد الجديد',oldDate:'التاريخ المؤكد',paymentHint:'تبقى التسبقة الافتراضية مرتبطة بالموعد دون دفع ثانٍ.',requestsOnly:'تخضع الطلبات غير المقبولة لأوقات التوفر الجديدة.',invalidHours:'الأوقات غير صالحة: لا مواعيد متاحة في هذا اليوم.'}
+} as const;
 const active:Status[]=['requested','offered','awaiting_deposit','confirmed'];
 const actionClass='min-h-11 rounded-xl border border-[#c6ad79] bg-white px-3 py-2 text-sm font-semibold text-[#29443a] disabled:opacity-40';
 const primaryClass='min-h-11 rounded-xl bg-[#164b3c] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40';
@@ -18,7 +21,7 @@ const panelClass='rounded-2xl border border-[#c6ad79] bg-white p-4 shadow-sm';
 const inputClass='min-h-11 w-full rounded-lg border border-[#c6ad79] bg-[#fffdf8] p-2 text-[#222]';
 export default function BusinessAgendaPreview(){
  const [lang,setLang]=useState<Lang>('fr');
- const t=labels[lang];
+ const t=labels[lang], x=extra[lang];
  const [role,setRole]=useState<'customer'|'professional'>('professional');
  const [enabled,setEnabled]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
@@ -31,13 +34,29 @@ export default function BusinessAgendaPreview(){
  const [subject,setSubject]=useState('');
  const [urgent,setUrgent]=useState(false);
  const [feedback,setFeedback]=useState<Result['error']>(null);
+ const [week,setWeek]=useState<DayAvailability[]>(defaultWeek);
+ const [closedDates,setClosedDates]=useState<string[]>([]);
+ const [closeDate,setCloseDate]=useState('');
+ const [moveId,setMoveId]=useState<string|null>(null);
+ const [moveDate,setMoveDate]=useState('');
+ const [moveTime,setMoveTime]=useState('');
+ const editDay=(index:number,patch:Partial<DayAvailability>)=>{setWeek(old=>old.map((d,i)=>i===index?{...d,...patch}:d));setSlot('');setMoveTime('');};
+ const closeDay=()=>{if(closeDate&&closeDate>=dayFor(now)&&!closedDates.includes(closeDate)){setClosedDates(old=>[...old,closeDate].sort());setCloseDate('');setSlot('');setMoveTime('');}};
  const appointments=expireAppointments(rows,now);
  const dt=(ms:number)=>new Intl.DateTimeFormat(lang,{timeZone:'Africa/Tunis',dateStyle:'medium',timeStyle:'short'}).format(ms);
- const available=hours.filter(h=>{const s=startFor(date,h);return Number.isFinite(s)&&s>now&&s+duration*minutes<=startFor(date,'18:00')&&slotAvailable(appointments,s,s+duration*minutes,now);});
+ const choices=availableSlots(appointments,date,duration,now,week,closedDates);
+ const available=choices.map(c=>c.time);
+ const moving=appointments.find(a=>a.id===moveId);
+ const moveChoices=moving?availableSlots(appointments,moveDate,(moving.endAt-moving.startAt)/minutes,now,week,closedDates,moving.id).filter(c=>c.startAt!==moving.startAt):[];
+ const canMove=(a:Appointment)=>!a.reschedule&&now<a.startAt&&(a.status==='confirmed'||a.status==='requested'&&role==='professional');
+ const closeMove=()=>{setMoveId(null);setMoveDate('');setMoveTime('');};
+ const openMove=(a:Appointment)=>{setMoveId(a.id);setMoveDate(dayFor(a.startAt));setMoveTime('');setFeedback(null);};
+ const sendMove=(a:Appointment)=>{const target=moveChoices.find(c=>c.time===moveTime);if(!target||!canMove(a)){setFeedback('invalid');return;}const r=proposeReschedule(appointments,a.id,role,target.startAt,now);apply(r);if(!r.error)closeMove();};
  const apply=(result:Result)=>{setRows(result.rows);setFeedback(result.error);};
  const request=()=>{
    if(!enabled)return;
-   const startAt=startFor(date,slot);
+   const picked=choices.find(c=>c.time===slot);
+   const startAt=picked?.startAt??NaN;
    const amount=Number(deposit);
    const depositMillimes=Math.round(amount*1000);
    if(!available.includes(slot)||!Number.isFinite(amount)||Math.abs(amount*1000-depositMillimes)>0.000001){setFeedback('invalid');return;}
@@ -45,7 +64,10 @@ export default function BusinessAgendaPreview(){
    apply(r);
    if(!r.error){setName('');setSubject('');setSlot('');setUrgent(false);}
  };
- const run=(a:Appointment,action:Action)=>apply(agendaAction(appointments,a.id,action,now));
+ const run=(a:Appointment,action:Action)=>{
+   if(action==='professional_accept'&&!availableSlots(appointments,dayFor(a.startAt),(a.endAt-a.startAt)/minutes,now,week,closedDates,a.id).some(c=>c.startAt===a.startAt)){setFeedback('busy');return;}
+   apply(agendaAction(appointments,a.id,action,now));closeMove();
+ };
  const advance=(m:number)=>{const target=now+m*minutes;setNow(target);setRows(expireAppointments(appointments,target));setFeedback(null);};
  const controls=(a:Appointment):Action[]=>{
    if(role==='customer'){
@@ -68,8 +90,8 @@ export default function BusinessAgendaPreview(){
      <p className="mt-2 text-sm">{t.demo}</p>
    </header>
    <div className="grid grid-cols-2 gap-2">
-     <button type="button" className={role==='professional'?primaryClass:actionClass} aria-pressed={role==='professional'} onClick={()=>{setRole('professional');setFeedback(null)}}>{t.professional}</button>
-     <button type="button" className={role==='customer'?primaryClass:actionClass} aria-pressed={role==='customer'} onClick={()=>{setRole('customer');setFeedback(null)}}>{t.customer}</button>
+     <button type="button" className={role==='professional'?primaryClass:actionClass} aria-pressed={role==='professional'} onClick={()=>{setRole('professional');setFeedback(null);closeMove()}}>{t.professional}</button>
+     <button type="button" className={role==='customer'?primaryClass:actionClass} aria-pressed={role==='customer'} onClick={()=>{setRole('customer');setFeedback(null);closeMove()}}>{t.customer}</button>
    </div>
    {role==='professional'&&<section className={panelClass}>
      <h2 className="font-semibold">{t.settings}</h2>
@@ -77,6 +99,26 @@ export default function BusinessAgendaPreview(){
      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">{t.deposit}<input type="number" min="0" max="100" step="0.001" value={deposit} className={inputClass} onChange={e=>setDeposit(e.target.value)}/></label>
      <label className="grid gap-1 text-sm">{t.duration}<select className={inputClass} value={duration} onChange={e=>{setDuration(Number(e.target.value));setSlot('')}}>{[30,60,90,120].map(v=><option key={v} value={v}>{v} {t.minutes}</option>)}</select></label></div>
      <p className="mt-2 text-sm">{t.hold}</p>
+     <details className="mt-4 rounded-xl border border-[#e5d8bb] p-3">
+       <summary className="cursor-pointer font-semibold text-[#164b3c]">{x.availability}</summary>
+       <p className="mt-2 text-xs">{x.hoursHint} {x.requestsOnly}</p>
+       <div className="mt-3 grid gap-2">
+       {week.map((d,i)=><div key={i} className="rounded-lg border border-[#e5d8bb] p-2">
+         <label className="flex items-center gap-2 font-semibold text-sm"><input type="checkbox" checked={d.open} onChange={e=>editDay(i,{open:e.target.checked})}/>{x.days[i]}</label>
+         {d.open&&<div className="mt-2 grid grid-cols-2 gap-2">
+           <label className="min-w-0 grid gap-1 text-xs">{x.opening}<input aria-label={x.days[i]+' '+x.opening} type="time" value={d.from} className={inputClass} onChange={e=>editDay(i,{from:e.target.value})}/></label>
+           <label className="min-w-0 grid gap-1 text-xs">{x.closing}<input aria-label={x.days[i]+' '+x.closing} type="time" value={d.to} className={inputClass} onChange={e=>editDay(i,{to:e.target.value})}/></label>
+           <label className="min-w-0 grid gap-1 text-xs">{x.pauseStart}<input aria-label={x.days[i]+' '+x.pauseStart} type="time" value={d.breakFrom} className={inputClass} onChange={e=>editDay(i,{breakFrom:e.target.value})}/></label>
+           <label className="min-w-0 grid gap-1 text-xs">{x.pauseEnd}<input aria-label={x.days[i]+' '+x.pauseEnd} type="time" value={d.breakTo} className={inputClass} onChange={e=>editDay(i,{breakTo:e.target.value})}/></label>
+           {(!d.from||!d.to||d.from>=d.to||Boolean(d.breakFrom||d.breakTo)&&(!d.breakFrom||!d.breakTo||d.breakFrom<d.from||d.breakTo>d.to||d.breakFrom>=d.breakTo))&&<p role="status" className="col-span-2 text-xs text-[#812e26]">{x.invalidHours}</p>}
+         </div>}
+       </div>)}
+       </div>
+       <p className="mt-2 text-xs">{x.pauseHint}</p>
+       <div className="mt-4 grid gap-2"><label className="grid gap-1 text-sm font-medium">{x.closed}<input type="date" min={dayFor(now)} value={closeDate} className={inputClass} onChange={e=>setCloseDate(e.target.value)}/></label>
+       <button type="button" className={actionClass} disabled={!closeDate||closeDate<dayFor(now)||closedDates.includes(closeDate)} onClick={closeDay}>{x.addClosed}</button>
+       {closedDates.map(day=><div key={day} className="flex items-center justify-between gap-2 text-sm"><span>{day}</span><button type="button" className={actionClass} onClick={()=>setClosedDates(old=>old.filter(d=>d!==day))}>{x.removeClosed}</button></div>)}</div>
+     </details>
    </section>}
    {role==='customer'&&<section className={panelClass}>
      <h2 className="font-semibold">{t.send}</h2>
@@ -84,7 +126,7 @@ export default function BusinessAgendaPreview(){
        <label className="grid gap-1 text-sm">{t.name}<input className={inputClass} maxLength={100} placeholder={t.sample} value={name} onChange={e=>setName(e.target.value)}/></label>
        <label className="grid gap-1 text-sm">{t.subject}<input className={inputClass} maxLength={120} placeholder={t.sampleSubject} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
        <label className="grid gap-1 text-sm">{t.date}<input required type="date" min={dayFor(now)} value={date} className={inputClass} onChange={e=>{setDate(e.target.value);setSlot('')}}/></label>
-       <fieldset><legend className="mb-2 text-sm">{t.slot}</legend><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{available.map(h=><button type="button" key={h} className={h===slot?primaryClass:actionClass} aria-pressed={h===slot} onClick={()=>setSlot(h)}>{h}</button>)}</div>{!available.length&&<p className="text-sm">{t.busy}</p>}</fieldset>
+       <fieldset><legend className="mb-2 text-sm">{t.slot}</legend><div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{available.map(h=><button type="button" key={h} className={h===slot?primaryClass:actionClass} aria-pressed={h===slot} onClick={()=>setSlot(h)}>{h}</button>)}</div>{!available.length&&<p className="text-sm">{x.noSlot}</p>}</fieldset>
        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={urgent} onChange={e=>setUrgent(e.target.checked)}/>{t.urgent}</label>
        <p className="text-sm">{t.depositLabel}: {deposit||'0'} DT · {duration} {t.minutes}</p>
        <button className={primaryClass} type="submit" disabled={!slot||!available.includes(slot)}>{t.send}</button>
@@ -101,13 +143,29 @@ export default function BusinessAgendaPreview(){
        {a.deadline!==null&&<p className="mt-1 text-sm">{t.deadline}: {dt(a.deadline)}</p>}
        {!!a.depositMillimes&&<p className="text-sm">{t.depositLabel}: {(a.depositMillimes/1000).toLocaleString(lang)} DT</p>}
        {a.reviewRequired&&<p className="mt-2 text-sm">{t.review}</p>}
-       <div className="mt-3 flex flex-wrap gap-2">{controls(a).map(action=><button type="button" key={action} className={actionClass} onClick={()=>run(a,action)}>{t.actions[action]}</button>)}</div>
+       {a.reschedule&&<div className="mt-3 rounded-lg border border-[#c6ad79] bg-[#fbf8f0] p-3 text-sm">
+         <strong>{x.movePending} · {a.reschedule.by==='customer'?x.moveByCustomer:x.moveByPro}</strong>
+         <p className="mt-1">{x.oldDate}: {dt(a.startAt)}</p>
+         <p>{x.newDate}: {dt(a.reschedule.startAt)}</p>
+         <p>{t.deadline}: {dt(a.reschedule.deadline)}</p>
+         <p className="mt-2 text-xs">{x.moveHint}</p>
+         {a.paidDemo&&<p className="mt-1 text-xs">{x.paymentHint}</p>}
+         {a.reschedule.by!==role&&<div className="mt-2 flex flex-wrap gap-2"><button type="button" className={primaryClass} onClick={()=>apply(resolveReschedule(appointments,a.id,role,true,now))}>{x.acceptMove}</button><button type="button" className={actionClass} onClick={()=>apply(resolveReschedule(appointments,a.id,role,false,now))}>{x.declineMove}</button></div>}
+       </div>}
+       <div className="mt-3 flex flex-wrap gap-2">{controls(a).map(action=><button type="button" key={action} className={actionClass} onClick={()=>run(a,action)}>{t.actions[action]}</button>)}{canMove(a)&&<button type="button" className={actionClass} onClick={()=>openMove(a)}>{x.reschedule}</button>}</div>
+       {moving?.id===a.id&&canMove(a)&&<form className="mt-3 grid gap-2 rounded-lg border border-[#c6ad79] p-3" onSubmit={e=>{e.preventDefault();sendMove(a)}}>
+         <label className="grid gap-1 text-sm">{x.newDate}<input type="date" required min={dayFor(now)} className={inputClass} value={moveDate} onChange={e=>{setMoveDate(e.target.value);setMoveTime('')}}/></label>
+         <label className="grid gap-1 text-sm">{x.newSlot}<select required className={inputClass} value={moveTime} onChange={e=>setMoveTime(e.target.value)}><option value="">{t.choose}</option>{moveChoices.map(c=><option key={c.time} value={c.time}>{c.time}</option>)}</select></label>
+         {a.status==='confirmed'&&<p className="text-xs">{x.moveHint}</p>}
+         {!moveChoices.length&&<p className="text-xs">{x.noSlot}</p>}
+         <div className="flex flex-wrap gap-2"><button type="submit" className={primaryClass} disabled={!moveChoices.some(c=>c.time===moveTime)}>{x.submitMove}</button><button type="button" className={actionClass} onClick={closeMove}>{x.dismiss}</button></div>
+       </form>}
      </article>)}</div>
    </section>
    <section className={panelClass}>
      <h2 className="font-semibold">{t.time}</h2><p className="mt-1 text-sm">{dt(now)}</p>
      <div className="mt-3 flex flex-wrap gap-2">{[30,120,1440].map(m=><button key={m} type="button" className={actionClass} onClick={()=>advance(m)}>{t.advance} {m===30?'30 '+t.minutes:(m/60)+' '+t.hours}</button>)}</div>
-     <button type="button" className={'mt-3 '+actionClass} onClick={()=>{if(rows.length&&!window.confirm(t.reset+' ?'))return;setRows([]);setNow(Date.now());setDate(dayFor(Date.now()+24*60*minutes));setSlot('');setFeedback(null);setEnabled(false);setDeposit('0');setDuration(60);setName('');setSubject('');setUrgent(false);setRole('professional')}}>{t.reset}</button>
+     <button type="button" className={'mt-3 '+actionClass} onClick={()=>{if(rows.length&&!window.confirm(t.reset+' ?'))return;setRows([]);setNow(Date.now());setDate(dayFor(Date.now()+24*60*minutes));setSlot('');setFeedback(null);setEnabled(false);setDeposit('0');setDuration(60);setName('');setSubject('');setUrgent(false);setRole('professional');setWeek(defaultWeek());setClosedDates([]);setCloseDate('');closeMove()}}>{t.reset}</button>
    </section>
  </main>;
 }
