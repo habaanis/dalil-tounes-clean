@@ -10,7 +10,10 @@ INSERT INTO public.dalil_boutique_merchant_push_subscriptions VALUES
 ('e0000000-0000-4000-8000-000000000001','36f84b99-2c37-47d1-91ba-4c35cda8c1af','11111111-1111-4111-8111-111111111111','https://fcm.googleapis.com/fcm/send/fixture-a'),
 ('e0000000-0000-4000-8000-000000000002','36f84b99-2c37-47d1-91ba-4c35cda8c1af','22222222-2222-4222-8222-222222222222','https://fcm.googleapis.com/fcm/send/fixture-b'),
 ('e0000000-0000-4000-8000-000000000003','pilot-b','22222222-2222-4222-8222-222222222222','https://fcm.googleapis.com/fcm/send/fixture-c');
-DO $$BEGIN
+INSERT INTO business_agenda_private.agenda_push_devices(id,entreprise_id,user_id,endpoint,p256dh,auth)
+ SELECT id,entreprise_id,user_id,endpoint,repeat('A',87),repeat('B',22)
+ FROM public.dalil_boutique_merchant_push_subscriptions;
+DO $BEGIN
  IF has_table_privilege('authenticated','business_agenda_private.agenda_push_consent','SELECT')
  OR has_function_privilege('anon','business_agenda_private.run_pilot_background(timestamptz)','EXECUTE')
  OR has_function_privilege('authenticated','business_agenda_private.set_pilot_push_consent(uuid,uuid,boolean)','EXECUTE')
