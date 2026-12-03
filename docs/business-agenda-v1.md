@@ -22,3 +22,5 @@ Aucune modification de base, de production, de QR ou de compte réel par ce lot 
 
 ## Port PWA indépendant
 Branche feat/business-agenda-preview-pwa-20261203 : reprise exacte des fichiers du lot site au commit b58888bf97feb3d15ea5649df0d27b808ac4b294, sans recréer la logique. Adapter exclusivement le routeur et la règle de prévisualisation Vercel. Tests propres à cette branche nécessaires ; aucun déploiement de production.
+
+PR #575 ouverte en brouillon. Port code identique au site : CI site run 47181880514 (61 assertions, TypeScript strict et 13 contrôles navigateur réussis). Aperçu PWA Vercel READY au commit b85ddd07c49a24ad2c8fd712122a02c6ee9552f0 : https://dalil-tounes-f0kzt4tqv-haba-anis-projects.vercel.app/preview/business-agenda. CI PWA run 47182059197 au dernier contrôle : in_progress / conclusion en attente. Aucun déploiement de production ni paiement réel. Prochain lot : notifications et raccordement sécurisé au compte pilote, après revue de l'existant et validation de la recette.
