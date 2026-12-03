@@ -53,6 +53,43 @@ try{
  await page.getByRole('checkbox',{name:weekday,exact:true}).uncheck();
  await client.click();await wait(text('Aucun créneau disponible à cette date.'));pass('Weekly closed day hides slots');
 
+
+ // Independent fixture with fixed Tunis time. No real contact or message.
+ await page.clock.setFixedTime(new Date('2027-01-03T08:00:00Z'));
+ await page.reload();await wait(pro);
+ await page.getByRole('checkbox',{name:'Activer les réservations'}).check();
+ await client.click();await page.getByLabel('Date (Tunisie)',{exact:true}).fill('2027-01-05');
+ await button('10:00').click();await submit.click();
+ await pro.click();const inbox=page.getByRole('region',{name:'Notifications et rappels',exact:true});
+ await inbox.locator('summary').click();await wait(inbox.getByText('Notification : Demande reçue',{exact:true}));
+ assert.equal(await inbox.getByText('Notification : Demande reçue',{exact:true}).count(),1);pass('New request notice for business only');
+ await button('Accepter').click();await client.click();
+ await wait(inbox.getByText('Notification : En attente du client',{exact:true}));
+ assert.equal(await inbox.getByText('Notification : Demande reçue',{exact:true}).count(),0);pass('Customer sees acceptance notice, not business notice');
+ await button('Confirmer').click();await wait(text('Rendez-vous confirmé'));
+ await pro.click();
+ const appt=page.locator('article').filter({hasText:'Rendez-vous confirmé'});
+ await appt.getByText('Contact associé: Aucun contact associé',{exact:true}).click();
+ await appt.getByLabel('Choisir un contact fictif',{exact:true}).selectOption('demo-contact-3');
+ await appt.getByRole('button',{name:'Rattacher au contact',exact:true}).click();
+ await wait(appt.getByText('Contact associé: Client démo A · Atelier fictif 3',{exact:true}));
+ const book=page.getByRole('region',{name:'Mes contacts — démonstration',exact:true});
+ await book.locator('summary').click();
+ await wait(book.getByText('Entretien de conseil',{exact:true}));
+ await book.getByLabel('Historique des rendez-vous',{exact:true}).selectOption('demo-contact-1');
+ await wait(book.getByText('Aucun rendez-vous associé.',{exact:true}));pass('Explicit link by stable ID distinguishes contacts with same name');
+ await book.getByLabel('Historique des rendez-vous',{exact:true}).selectOption('demo-contact-3');
+ await wait(book.getByText('Entretien de conseil',{exact:true}));
+ await client.click();assert.equal(await page.getByRole('region',{name:'Mes contacts — démonstration',exact:true}).count(),0);pass('Private contact controls are absent in customer view');
+ await button('Avancer de 24 h').click();await button('Avancer de 2 h').click();
+ await wait(inbox.getByText('Rappel à 24 h',{exact:true}));
+ await button('Avancer de 30 min').click();
+ assert.equal(await inbox.getByText('Rappel à 24 h',{exact:true}).count(),1);pass('24-hour reminder occurs once');
+ for(let i=0;i<11;i++)await button('Avancer de 2 h').click();
+ await wait(inbox.getByText('Rappel à 2 h',{exact:true}));
+ assert.equal(await inbox.getByText('Rappel à 2 h',{exact:true}).count(),1);await wait(text('Rendez-vous confirmé'));pass('2-hour reminder does not cancel a confirmed booking');
+ await pro.click();await wait(inbox.getByText('Rappel à 2 h',{exact:true}));
+ await wait(text('Rendez-vous confirmé'));
  await page.getByLabel('FR / AR / EN').selectOption('ar');assert.equal(await page.locator('main').getAttribute('dir'),'rtl');pass('Arabic RTL');
  assert.deepEqual(errors,[]);assert.equal(writes,0);pass('No client errors or external writes');
  console.log('Business Agenda browser: '+checks+' checks passed');
