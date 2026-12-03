@@ -2,6 +2,7 @@ name: Business Agenda isolated checks
 on:
   pull_request:
     paths:
+      - 'docs/business-agenda/**'
       - 'src/lib/businessAgenda*'
       - 'src/pages/BusinessAgendaPreview.tsx'
       - 'scripts/test-business-agenda*.mjs'
@@ -30,3 +31,56 @@ jobs:
           export BS_CHROME="$(command -v google-chrome || command -v chromium)"
           test -n "$BS_CHROME"
           node scripts/test-business-agenda-browser.mjs
+
+  agenda-disposable-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-agenda-fixture-only
+          POSTGRES_DB: agenda_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agenda_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: ${{ job.services.postgres.ports[5432] }}
+      PGUSER: postgres
+      PGPASSWORD: local-agenda-fixture-only
+      PGDATABASE: agenda_fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test private transactional schema in disposable PostgreSQL only
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/schema-fixture.sql
+      - name: Concurrent acceptance of the same slot
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; BEGIN; SELECT business_agenda_private.owner_action('pilot-a','11111111-1111-4111-8111-111111111111','c0000000-0000-4000-8000-000000000001','accept'); SELECT pg_sleep(2); COMMIT;" > /tmp/agenda-a.log 2>&1 &
+          first=$!
+          sleep 0.3
+          set +e
+          psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT business_agenda_private.owner_action('pilot-a','11111111-1111-4111-8111-111111111111','c0000000-0000-4000-8000-000000000002','accept');" > /tmp/agenda-b.log 2>&1
+          second=$?
+          wait "$first"
+          first_status=$?
+          set -e
+          cat /tmp/agenda-a.log /tmp/agenda-b.log
+          if [ "$first_status" -eq 0 ]; then
+            test "$second" -ne 0
+            grep -q 'Slot occupied' /tmp/agenda-b.log
+          else
+            test "$second" -eq 0
+            grep -q 'Slot occupied' /tmp/agenda-a.log
+          fi
+          test "$(psql -At -c "select count(*) from business_agenda_private.appointments where reservation_id in ('c0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002') and status='offered'")" = 1
+          echo "PASS: exactly one offer survived the concurrent acceptance test"
