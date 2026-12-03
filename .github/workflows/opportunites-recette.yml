@@ -47,6 +47,7 @@ jobs:
           docker cp docs/recette/. dalil-recipe-db:/recipe/
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-commerciales-backend.sql
           bash docs/recette/test-opportunites-concurrence.sh dalil-recipe-db
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-emploi-recommandations.sql
       - name: Installer les dependances verrouillees
         if: ${{ !cancelled() }}
         id: deps
