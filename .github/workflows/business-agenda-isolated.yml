@@ -104,3 +104,7 @@ jobs:
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: node scripts/test-business-agenda-pilot-db.mjs
+      - name: Test background reminder preparation and explicit device consent
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/background-fixture.sql
