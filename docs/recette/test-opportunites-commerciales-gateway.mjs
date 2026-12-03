@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handlePilotAction } from './opportunites-commerciales-gateway.mjs';
+const actor='00000000-0000-0000-0000-000000000001';
+const rid='00000000-0000-0000-0000-000000000002';
+const fixture=(user={id:actor,is_anonymous:false},output={rows:[{result:'unlocked'}]})=>{
+ const calls=[];
+ return {calls,auth:{getUser:async token=>token==='valid'?{data:{user}}:{error:'invalid'}},db:{query:async(sql,params)=>{calls.push({sql,params});if(output instanceof Error)throw output;return output;}}};
+};
+const invoke=(f,body,header='Bearer valid')=>handlePilotAction(f,header,body);
+test('valid session derives actor from Auth only',async()=>{const f=fixture();const x=await invoke(f,{action:'unlock',request_id:rid,scope_id:'demo-1'});assert.equal(x.status,200);assert.deepEqual(f.calls[0].params,[actor,rid,'demo-1']);assert.ok(f.calls[0].sql.includes('$1::uuid'));});
+test('missing and invalid tokens never reach SQL',async()=>{const f=fixture();assert.equal((await invoke(f,{action:'balance',scope_id:'demo-1'},'')).status,401);assert.equal((await invoke(f,{action:'balance',scope_id:'demo-1'},'Bearer bad')).status,401);assert.equal(f.calls.length,0);});
+test('anonymous sessions and missing anonymous flag fail closed',async()=>{for(const user of [{id:actor,is_anonymous:true},{id:actor},null]){const f=fixture(user);assert.equal((await invoke(f,{action:'balance',scope_id:'demo-1'})).status,401);assert.equal(f.calls.length,0);}});
+test('actor spoofing and unknown fields are rejected',async()=>{const f=fixture();for(const extra of [{actor:rid},{user_id:rid},{credits:50}])assert.equal((await invoke(f,{action:'unlock',request_id:rid,scope_id:'demo-1',...extra})).status,400);assert.equal(f.calls.length,0);});
+test('invalid request ID, unknown action and excess invites are rejected',async()=>{const f=fixture();for(const body of [{action:'unlock',request_id:'invalid',scope_id:'demo-1'},{action:'constructor'},{action:'approve',request_id:rid,scope_ids:Array(11).fill('demo-1')}])assert.equal((await invoke(f,body)).status,400);assert.equal(f.calls.length,0);});
+test('scope is a bound parameter, never interpolated into SQL',async()=>{const f=fixture();const suspicious="x'); select 1;--";assert.equal((await invoke(f,{action:'unlock',request_id:rid,scope_id:suspicious})).status,200);assert.equal(f.calls[0].params[2],suspicious);assert.equal(f.calls[0].sql.includes(suspicious),false);});
+test('professional list never forwards contact columns',async()=>{const f=fixture(undefined,{rows:[{request_id:rid,title:'Demo',phone:'secret',email:'secret',private_contacts:{name:'secret'}}]});const x=await invoke(f,{action:'list',scope_id:'demo-1'});assert.equal(x.status,200);assert.equal(x.body.data[0].phone,undefined);assert.equal(x.body.data[0].email,undefined);assert.equal(x.body.data[0].private_contacts,undefined);});
+test('known database denial is stable and unexpected errors are masked',async()=>{const denied=fixture(undefined,new Error('forbidden'));assert.equal((await invoke(denied,{action:'unlock',request_id:rid,scope_id:'demo-1'})).status,403);const secret=fixture(undefined,new Error('PII secret stack SQL'));const x=await invoke(secret,{action:'unlock',request_id:rid,scope_id:'demo-1'});assert.deepEqual(x,{status:500,body:{code:'internal_error'}});});
+test('refund verification must be boolean and uses separate admin operation',async()=>{const f=fixture(undefined,{rows:[{result:'refunded'}]});assert.equal((await invoke(f,{action:'decide_report',report_id:rid,verified:'true',reason:'invalid_contact',verification_note:'Test'})).status,400);assert.equal((await invoke(f,{action:'decide_report',report_id:rid,verified:true,reason:'invalid_contact',verification_note:'Test'})).status,200);assert.deepEqual(f.calls[0].params,[actor,rid,true,'invalid_contact','Test']);});
+test('no top-up or real payment action exposed',async()=>{const f=fixture();for(const action of ['recharge','payment','credit','refund'])assert.equal((await invoke(f,{action,scope_id:'demo-1'})).status,400);assert.equal(f.calls.length,0);});
