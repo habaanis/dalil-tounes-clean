@@ -63,10 +63,24 @@ begin
  rid:=dalil_opportunities_pilot.submit(admin_id,'phone','individual','Demande fictive','Prestation fictive','Coiffure','Mahdia','Mahdia','urgent',current_date+2,null,null,'DEMO','','20000000','','',true);
  begin perform dalil_opportunities_pilot.submit(admin_id,'whatsapp','individual','Demande fictive','Prestation fictive','Coiffure','Mahdia','Mahdia','urgent',current_date+2,null,null,'DEMO','','00216 20 000 000','','',true); raise exception 'expected_failure'; exception when others then if sqlerrm<>'duplicate' then raise; end if; end;
  if (select count(*) from dalil_opportunities_pilot.list_opportunities(p1,'demo-1'))<>0 then raise exception 'pending_visible'; end if;
+ if (select count(*) from dalil_opportunities_pilot.list_notifications(p1,'demo-1'))<>0 then raise exception 'pending_notification'; end if;
  perform dalil_opportunities_pilot.approve(admin_id,rid,array['demo-1','demo-2','demo-3','demo-4']);
  if (select count(*) from dalil_opportunities_pilot.list_opportunities(p1,'demo-1'))<>1 then raise exception 'invitation_missing'; end if;
  if (select count(*) from dalil_opportunities_pilot.list_opportunities(p5,'demo-5'))<>0 then raise exception 'uninvited_visible'; end if;
  if exists(select 1 from public.dalil_business_connect_contacts) then raise exception 'premature_disclosure'; end if;
+ -- In-app invitations: one alert per matching scope, no public contact data or charge.
+ if (select count(*) from dalil_opportunities_pilot.list_notifications(p1,'demo-1'))<>1 then raise exception 'missing_notification'; end if;
+ if (select count(*) from dalil_opportunities_pilot.list_notifications(p5,'demo-5'))<>0 then raise exception 'foreign_notification'; end if;
+ if exists(select 1 from dalil_opportunities_pilot.list_notifications(p1,'demo-1') n where to_jsonb(n)?|array['phone','email','name','description','contact_name','private_contacts']) then raise exception 'notification_private_data'; end if;
+ if exists(select 1 from dalil_opportunities_pilot.list_notifications(p1,'demo-1') n where n.read_at is not null) then raise exception 'initially_read'; end if;
+ begin perform * from dalil_opportunities_pilot.list_notifications(p2,'demo-1'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'forbidden' then raise; end if; end;
+ begin perform dalil_opportunities_pilot.mark_notification_read(p5,rid,'demo-5'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'ineligible' then raise; end if; end;
+ if dalil_opportunities_pilot.mark_notification_read(p1,rid,'demo-1')<>'read' then raise exception 'mark_read_failed'; end if;
+ if dalil_opportunities_pilot.mark_notification_read(p1,rid,'demo-1')<>'already_read' then raise exception 'duplicate_read_failed'; end if;
+ if not exists(select 1 from dalil_opportunities_pilot.list_notifications(p1,'demo-1') n where n.read_at is not null) then raise exception 'read_not_saved'; end if;
+ if exists(select 1 from dalil_opportunities_pilot.list_notifications(p2,'demo-2') n where n.read_at is not null) then raise exception 'another_account_marked_read'; end if;
+ if dalil_opportunities_pilot.credit_balance(p1,'demo-1')<>5 or exists(select 1 from public.dalil_business_connect_contacts) then raise exception 'reading_charged_or_disclosed'; end if;
+
  begin perform dalil_opportunities_pilot.unlock(p1,rid,'demo-2'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'forbidden' then raise; end if; end;
  begin perform dalil_opportunities_pilot.unlock(p5,rid,'demo-5'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'ineligible' then raise; end if; end;
  if dalil_opportunities_pilot.unlock(p1,rid,'demo-1')<>'unlocked' then raise exception 'unlock_failed'; end if;
@@ -89,6 +103,8 @@ begin
  -- Withdrawal removes only auto-generated entries and blocks new unlocks.
  insert into public.dalil_business_connect_contacts(scope_id,name,phone,kind) values('demo-2','Manual DEMO','20000000','prospect');
  perform dalil_opportunities_pilot.close_request(admin_id,rid,true);
+ if exists(select 1 from dalil_opportunities_pilot.list_notifications(p2,'demo-2') n where n.request_id=rid) then raise exception 'withdrawn_notification_visible'; end if;
+ begin perform dalil_opportunities_pilot.mark_notification_read(p2,rid,'demo-2'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'unavailable' then raise; end if; end;
  if exists(select 1 from dalil_opportunities_pilot.private_contacts where request_id=rid) or (select count(*) from public.dalil_business_connect_contacts)<>1 then raise exception 'withdrawal_cleanup_failed'; end if;
  begin perform dalil_opportunities_pilot.unlock(p4,rid,'demo-4'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'unavailable' then raise; end if; end;
  -- Transaction rollback if the existing contact book rejects an insert.
@@ -100,12 +116,15 @@ begin
  rid2:=dalil_opportunities_pilot.submit(admin_id,'site','individual','Test suspension','Fictitious','Coiffure','Mahdia','Mahdia','normal',current_date+7,null,null,'DEMO','','20000002','','',true);
  perform dalil_opportunities_pilot.approve(admin_id,rid2,array['demo-1']);
  perform dalil_opportunities_pilot.set_enrollment(admin_id,'demo-1',false,false);
+ begin perform * from dalil_opportunities_pilot.list_notifications(p1,'demo-1'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'ineligible' then raise; end if; end;
  begin perform dalil_opportunities_pilot.unlock(p1,rid2,'demo-1'); raise exception 'expected_failure'; exception when others then if sqlerrm<>'ineligible' then raise; end if; end;
  perform dalil_opportunities_pilot.set_enrollment(admin_id,'demo-1',true,true);
  perform dalil_opportunities_pilot.unlock(p1,rid2,'demo-1');
  if dalil_opportunities_pilot.credit_balance(p1,'demo-1')<>4 then raise exception 'bad_resume_balance'; end if;
  -- Expiration and financial audit.
  update dalil_opportunities_pilot.requests set expires_at=now()-interval '1 second' where id=rid2;
+ if exists(select 1 from dalil_opportunities_pilot.list_notifications(p1,'demo-1') n where n.request_id=rid2) then raise exception 'expired_notification_visible'; end if;
+ raise notice 'All notification inbox assertions passed';
  if (select count(*) from dalil_opportunities_pilot.list_opportunities(p1,'demo-1'))<>1 then raise exception 'expiry_filter_failed'; end if; -- only fail_id remains visible
  if exists(select 1 from dalil_opportunities_pilot.wallets w where w.balance<>(select coalesce(sum(l.delta),0) from dalil_opportunities_pilot.ledger l where l.scope_id=w.scope_id)) then raise exception 'ledger_mismatch'; end if;
  raise notice 'All sequential backend recipe assertions passed';
