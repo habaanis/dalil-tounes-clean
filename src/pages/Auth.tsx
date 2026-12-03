@@ -30,6 +30,8 @@ export default function Auth({ onNavigate }: AuthProps) {
   const isLoginPath = location.pathname === '/login' || location.pathname === '/connexion';
   const [mode, setMode] = useState<'login' | 'signup'>(isLoginPath ? 'login' : 'signup');
   const navigate = useNavigate();
+  const requestedReturn = (location.state as { from?: string } | null)?.from;
+  const talentReturn = typeof requestedReturn === 'string' && /^\/(?:candidate-profile|candidats)(?:\?talent=[0-9a-f-]{36})?$/i.test(requestedReturn) ? requestedReturn : undefined;
 
   useEffect(() => {
     setMode(isLoginPath ? 'login' : 'signup');
@@ -77,7 +79,7 @@ export default function Auth({ onNavigate }: AuthProps) {
         </div>
 
         {mode === 'signup' ? (
-          <SignupForm onSuccess={handleSignupSuccess} onSwitchToLogin={() => setMode('login')} />
+          <SignupForm returnPath={talentReturn} onSuccess={handleSignupSuccess} onSwitchToLogin={() => setMode('login')} />
         ) : (
           <LoginForm onSuccess={handleLoginSuccess} onSwitchToSignup={() => setMode('signup')} />
         )}

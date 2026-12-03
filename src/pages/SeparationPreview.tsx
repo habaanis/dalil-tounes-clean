@@ -302,6 +302,7 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
   // Read the authoritative aggregate directly; never display the old 2 351 total
   // from a stale client cache while the current RPC is still loading.
   const [activeJobs, setActiveJobs] = useState<number | null>(null);
+  const [activeTalents, setActiveTalents] = useState<number | null>(null);
   useEffect(() => {
     if (view !== 'platform') return;
     let cancelled = false;
@@ -315,8 +316,10 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
         const today = ['year', 'month', 'day'].map(key => parts.find(p => p.type === key)?.value).join('-');
         const { count, error } = await supabase.from('verified_job_offers').select('id', { count: 'exact', head: true }).eq('status', 'published').lte('verified_at', today).gte('review_until', today);
         if (!cancelled) setActiveJobs(error ? null : count);
+        const talents = await supabase.from('emploi_public_talents').select('id', { count: 'exact', head: true });
+        if (!cancelled) setActiveTalents(talents.error ? null : talents.count);
       } catch {
-        if (!cancelled) setActiveJobs(null);
+        if (!cancelled) { setActiveJobs(null); setActiveTalents(null); }
       } finally { busy = false; }
     };
     void refreshJobs();
@@ -331,6 +334,14 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
     it: activeJobs.toLocaleString('it-IT') + (activeJobs === 1 ? ' offerta attiva' : ' offerte attive'),
     ru: 'Активных вакансий: ' + activeJobs.toLocaleString('ru-RU'),
   }[lang];
+  const talentsCountLabel = activeTalents === null ? null : {
+    fr: activeTalents.toLocaleString('fr-FR') + (activeTalents === 1 ? ' talent disponible' : ' talents disponibles'),
+    ar: activeTalents.toLocaleString('ar-TN') + ' كفاءات متاحة',
+    en: activeTalents.toLocaleString('en-GB') + (activeTalents === 1 ? ' available talent' : ' available talents'),
+    it: activeTalents.toLocaleString('it-IT') + (activeTalents === 1 ? ' talento disponibile' : ' talenti disponibili'),
+    ru: 'Доступных специалистов: ' + activeTalents.toLocaleString('ru-RU'),
+  }[lang];
+  const talentLinkLabel = {fr:'Rechercher un talent',ar:'البحث عن كفاءات',en:'Find talent',it:'Cerca talenti',ru:'Найти специалистов'}[lang];
   const [verifiedTotal, setVerifiedTotal] = useState<number | null>(null);
   useEffect(() => {
     if (view !== 'platform') return;
@@ -372,7 +383,7 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
     return <>
       <SEOHead {...getHomeSeoMeta()} currentPath="/" />
       <StructuredData data={[generateOrganizationSchema(), generateWebSiteSchema()]} />
-      <PlatformAppHome jobsCountLabel={jobsCountLabel} totalCount={countsAvailable ? localizedCount : null}
+      <PlatformAppHome jobsCountLabel={jobsCountLabel} talentsCountLabel={talentsCountLabel} totalCount={countsAvailable ? localizedCount : null}
         recommendedCount={localizedRecommendedCount}
         legacyCertifiedCount={countsAvailable ? localizedLegacyCertifiedCount : null} />
     </>;
@@ -477,6 +488,7 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
                 {structure.universes.map((universe, index) => {
                   const Icon = [Users, Compass, Building2, Briefcase][index];
                   const href = ['/citizens', '/citizens/tourism', '/subscription', '/jobs'][index];
+                  if (index === 3) return <div key={href} className="min-w-0 flex flex-col gap-1"><a href={href} className="premium-universe flex-1"><Icon className="premium-universe-icon" strokeWidth={1.4} aria-hidden="true" /><span><span className="premium-universe-title">{universe.title}</span><span className="premium-universe-copy">{jobsCountLabel ?? universe.text}</span></span><ArrowRight className="premium-universe-arrow" aria-hidden="true" /></a><a href="/candidats" className="rounded-lg border border-[#D4AF37]/60 bg-white px-3 py-2 text-center text-xs font-medium text-[#292725]">{talentsCountLabel ?? talentLinkLabel}{talentsCountLabel !== null && <span className="block underline">{talentLinkLabel}</span>}</a></div>;
                   return <a key={href} href={href} className="premium-universe">
                     <Icon className="premium-universe-icon" strokeWidth={1.4} aria-hidden="true" />
                     <span><span className="premium-universe-title">{universe.title}</span><span className="premium-universe-copy">{index === 3 && jobsCountLabel !== null ? jobsCountLabel : universe.text}</span></span>
