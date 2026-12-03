@@ -136,7 +136,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
           <div className="flex-1">
             <div className="bg-white rounded-lg shadow-sm p-6">
-              {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
+              {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} addServiceUrl={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab==='settings' && user && accounts.filter(id=>id===businessServicesPilotScopeId).map(id=><BusinessServicesSettings key={user.id+':'+id} ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab === 'jobs' && (
                 <div>
