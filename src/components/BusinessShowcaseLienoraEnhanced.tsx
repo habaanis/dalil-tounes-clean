@@ -255,6 +255,6 @@ export default function BusinessShowcaseLienoraEnhanced({
     previewPalette={previewPalette}
     previewPresentationModel={previewPresentationModel}
     boutiqueContent={boutiqueContent}
-    servicesContent={servicesContent}
+    servicesContent={servicesContent} serviceLabels={typedCatalogue?.labels}
   />;
 }
