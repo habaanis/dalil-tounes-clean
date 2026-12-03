@@ -12,6 +12,9 @@ trap cleanup EXIT
 docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -c "SELECT current_database();"
 docker exec dalil-recipe-db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE dalil_auth_recipe;"
 docker exec dalil-recipe-db psql -X -U postgres -d dalil_auth_recipe -v ON_ERROR_STOP=1 -c "CREATE SCHEMA auth; CREATE SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA extensions;"
+# Standalone Auth uses unqualified relations (e.g. identities).
+# Configure only this disposable database; keep the business fixture unchanged.
+docker exec dalil-recipe-db psql -X -U postgres -d dalil_auth_recipe -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE dalil_auth_recipe SET search_path TO auth, public, extensions;"
 docker network create dalil-recipe-auth-net >/dev/null
 docker network connect dalil-recipe-auth-net dalil-recipe-db
 # Version pinned from official Supabase self-hosted compose. Local JWT secret
@@ -43,6 +46,8 @@ if [[ "$ready" != true ]]; then
   docker logs --tail 30 dalil-recipe-auth 2>&1 | sed -E 's#postgres://[^ ]+#postgres://[redacted]#g'
   exit 1
 fi
+# Check the actual Auth migration result and schema lookup before the API test.
+docker exec dalil-recipe-db psql -X -U postgres -d dalil_auth_recipe -v ON_ERROR_STOP=1 -c "SHOW search_path; SELECT to_regclass('auth.identities') AS auth_identities, to_regclass('identities') AS visible_identities;"
 if ! node --test docs/recette/test-opportunites-auth.mjs; then
   # Only fixed diagnostic fields from the disposable server; never print
   # credentials, tokens, full requests, response bodies, or SQL parameters.
