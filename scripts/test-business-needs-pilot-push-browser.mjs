@@ -101,14 +101,16 @@ try{
  const payload=buildOpportunityPush({id:'11111111-1111-4111-8111-111111111111',endpoint,p256dh:'A'.repeat(87),auth:'B'.repeat(22),language:'fr'}).notification;
  const tag=payload.tag;
  await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:JSON.stringify(payload)});
- await driver.waitForFunction(async tag=>{
+ // Capture the actual observed notification in the same polling operation.
+ // Chromium's headless notification can be cleared before a second read.
+ const observed=await driver.waitForFunction(async tag=>{
   const reg=await navigator.serviceWorker.getRegistration();
-  return !!reg&&(await reg.getNotifications({tag})).some(n=>n.tag===tag);
+  if(!reg)return false;
+  const notes=(await reg.getNotifications({tag})).filter(n=>n.tag===tag)
+    .map(n=>({title:n.title,body:n.body,tag:n.tag,data:n.data}));
+  return notes.length?notes:false;
  },tag,{timeout:15000});
- const notes=await driver.evaluate(async tag=>{
-  const reg=await navigator.serviceWorker.getRegistration();
-  return (await reg.getNotifications({tag})).map(n=>({title:n.title,body:n.body,tag:n.tag,data:n.data}));
- },tag);
+ const notes=await observed.jsonValue();await observed.dispose();
  assert.equal(notes.length,1);assert.equal(notes[0].title,payload.title);assert.equal(notes[0].body,payload.body);assert.equal(notes[0].data.path||notes[0].data.url,'/dashboard/entreprise');
  console.log('PASS: actual worker displays simulated push after application page closed (not physical Android or network delivery)');
  await real.close();
