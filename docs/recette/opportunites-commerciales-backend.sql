@@ -71,6 +71,7 @@ create table dalil_opportunities_pilot.invitations (
   request_id uuid not null references dalil_opportunities_pilot.requests(id) on delete restrict,
   scope_id text not null references dalil_opportunities_pilot.wallets(scope_id) on delete restrict,
   invited_at timestamptz not null default now(),
+  read_at timestamptz,
   primary key(request_id,scope_id)
 );
 create table dalil_opportunities_pilot.disclosures (
@@ -369,6 +370,42 @@ begin
     verified_at=case when enable_access is true then now() else verified_at end where scope_id=scope;
   if not found then raise exception 'ineligible'; end if;
   return 'updated';
+end $f$;
+
+-- In-app notifications are the existing invitation rows, not a second queue.
+-- No telephone, e-mail, client name, private text or device subscription is exposed.
+-- Reading an invitation never unlocks a prospect or changes the balance.
+create function dalil_opportunities_pilot.list_notifications(actor uuid,scope text)
+returns table(request_id uuid,category text,governorate text,city text,urgency text,invited_at timestamptz,read_at timestamptz,expires_at timestamptz)
+language plpgsql security invoker set search_path=pg_catalog as $f$
+begin
+  perform dalil_opportunities_pilot.require_enabled();
+  perform dalil_opportunities_pilot.require_professional(actor,scope);
+  perform 1 from dalil_opportunities_pilot.wallets w where w.scope_id=scope and w.enabled and w.opted_in for share;
+  if not found then raise exception 'ineligible'; end if;
+  return query select q.id,q.category,q.governorate,q.city,q.urgency,i.invited_at,i.read_at,q.expires_at
+  from dalil_opportunities_pilot.invitations i
+  join dalil_opportunities_pilot.requests q on q.id=i.request_id
+  where i.scope_id=scope and q.status='approved' and q.withdrawn_at is null and q.expires_at>clock_timestamp()
+  order by (i.read_at is not null),i.invited_at desc,q.id limit 100;
+end $f$;
+
+create function dalil_opportunities_pilot.mark_notification_read(actor uuid,rid uuid,scope text) returns text
+language plpgsql security invoker set search_path=pg_catalog as $f$
+begin
+  perform dalil_opportunities_pilot.require_enabled();
+  -- Same ordering as unlock: lock the request before account/wallet and invitation.
+  perform 1 from dalil_opportunities_pilot.requests q
+    where q.id=rid and q.status='approved' and q.withdrawn_at is null and q.expires_at>clock_timestamp() for share;
+  if not found then raise exception 'unavailable'; end if;
+  perform dalil_opportunities_pilot.require_professional(actor,scope);
+  perform 1 from dalil_opportunities_pilot.wallets w where w.scope_id=scope and w.enabled and w.opted_in for share;
+  if not found then raise exception 'ineligible'; end if;
+  update dalil_opportunities_pilot.invitations i set read_at=clock_timestamp()
+    where i.request_id=rid and i.scope_id=scope and i.read_at is null;
+  if found then return 'read'; end if;
+  if exists(select 1 from dalil_opportunities_pilot.invitations i where i.request_id=rid and i.scope_id=scope) then return 'already_read'; end if;
+  raise exception 'ineligible';
 end $f$;
 
 -- Aucune permission aux clients web. Le service_role de la recette a seul accès.
