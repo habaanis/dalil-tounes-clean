@@ -35,6 +35,7 @@ jobs:
           export BS_CHROME="$(command -v google-chrome || command -v chromium)"
           test -n "$BS_CHROME"
           node scripts/test-business-agenda-browser.mjs
+          node scripts/test-business-agenda-account-browser.mjs
 
   agenda-disposable-db:
     runs-on: ubuntu-latest
