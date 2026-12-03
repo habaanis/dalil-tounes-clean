@@ -1,7 +1,7 @@
 // Server-only delivery coordinator. No network access in this module.
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const copy={requested:'Nouvelle demande de rendez-vous',confirmed:'Rendez-vous confirmé',expired:'Demande de rendez-vous expirée',cancelled_customer:'Rendez-vous annulé',cancelled_professional:'Rendez-vous annulé',response_reminder:'Une demande attend votre réponse',reminder_24h:'Rappel : rendez-vous dans moins de 24 h',reminder_2h:'Rappel : rendez-vous dans moins de 2 h'};
-const endpointAllowed=s=>{
+export const endpointAllowed=s=>{
  try{const u=new URL(s);return typeof s==='string'&&s.length<1600&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|webpush\.push\.apple\.com|[\w-]+\.notify\.windows\.com)$/.test(u.hostname);}catch{return false;}
 };
 export function buildAgendaPush(item){
