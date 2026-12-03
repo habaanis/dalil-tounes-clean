@@ -34,9 +34,9 @@ try{
  await wait(entry('Buffet exemple'));await gone(service);pass('Draft hidden');
  await entry('Buffet exemple').getByRole('button',{name:'Publier',exact:true}).click();await gone(service);pass('Published service hidden while disabled');
  await toggle.check();await wait(service);pass('Published service appears after activation');
- await page.getByLabel('Type',{exact:true}).selectOption('product');
+ await page.locator('.bs-preview form select').nth(0).selectOption('product');
  await page.getByLabel('Nom de la prestation',{exact:true}).fill('Produit exemple');
- await page.getByLabel('Tarification',{exact:true}).selectOption('order');
+ await page.locator('.bs-preview form select').nth(1).selectOption('order');
  await page.getByRole('spinbutton').fill('35.50');
  await page.getByRole('button',{name:'Ajouter un élément',exact:true}).click();
  await entry('Produit exemple').getByRole('button',{name:'Publier',exact:true}).click();await wait(shop);
@@ -54,7 +54,7 @@ try{
  await page.getByLabel('Nom de la prestation',{exact:true}).fill('Buffet modifié');
  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
  await entry('Buffet modifié').getByRole('button',{name:'Publier',exact:true}).click();await wait(service);pass('Edit and republish');
- await page.getByLabel('FR / EN / AR').selectOption('ar');await wait(page.getByRole('button',{name:'خدماتي',exact:true}));assert.equal(await page.locator('.bs-preview').getAttribute('dir'),'rtl');
+ await page.locator('.bs-preview header select').selectOption('ar');await wait(page.getByRole('button',{name:'خدماتي',exact:true}));assert.equal(await page.locator('.bs-preview').getAttribute('dir'),'rtl');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');
  pass('Arabic RTL and compact mobile viewport');
  assert.deepEqual(errors,[]);assert.equal(writes,0);console.log('Business Services browser fixture passed: '+checks+' checks, no external writes');
