@@ -9,6 +9,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/preview/business-agenda",
+      "destination": "/index.html"
+    },
+    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -283,8 +287,27 @@
     {
       "source": "/preview/business-services",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/preview/business-agenda",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
