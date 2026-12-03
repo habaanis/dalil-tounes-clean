@@ -74,7 +74,7 @@ try{
  await wait(customer.getByRole('button',{name:'Expertise du cabinet',exact:true}));
  assert.equal(await page.getByLabel('Personnalisé',{exact:true}).getAttribute('maxlength'),'28');
  await page.locator('.bs-preview header select').selectOption('ar');
- await wait(customer.getByRole('button',{name:'خدماتي',exact:true}));
+ await wait(page.getByRole('button',{name:'خدماتي',exact:true}));
  await page.locator('.bs-preview header select').selectOption('fr');
  await wait(customer.getByRole('button',{name:'Expertise du cabinet',exact:true}));
  await page.getByRole('button',{name:'Intitulé par défaut',exact:true}).click();await wait(service);
