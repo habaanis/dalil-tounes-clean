@@ -6,10 +6,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { getBusinessNeedFormTranslations } from '../lib/businessNeedFormTranslations';
 import { getBusinessNeedPilotTranslations } from '../lib/businessNeedPilotTranslations';
 import { pilotExpiry, validatePilotNeed } from '../lib/businessNeedsPilot.mjs';
+import type { PilotNeedInput } from '../lib/businessNeedsPilot.mjs';
 
 interface BusinessNeedFormProps {
   isOpen: boolean;
   onClose: () => void;
+  onPilotSubmit?: (input: PilotNeedInput) => string | null;
 }
 
 interface MatchedCompany {
@@ -22,7 +24,7 @@ interface MatchedCompany {
 const NEED_TYPE_VALUES = ['supplier_search','service_provider_search','equipment_purchase','equipment_sale','liquidation','partnership','business_opportunity','other'] as const;
 const URGENCY_VALUES = ['low','normal','urgent'] as const;
 
-export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormProps) {
+export default function BusinessNeedForm({ isOpen, onClose, onPilotSubmit }: BusinessNeedFormProps) {
   const { language } = useLanguage();
   const t = getBusinessNeedFormTranslations(language);
   const pilotPreview = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
@@ -84,6 +86,8 @@ export default function BusinessNeedForm({ isOpen, onClose }: BusinessNeedFormPr
     if (pilotPreview) {
       const validationError = validatePilotNeed({ ...formData, requesterKind, sameWhatsApp, whatsapp, consent });
       if (validationError) { setError(pilot.errors[validationError]); return; }
+      const submissionError = onPilotSubmit?.({ ...formData, requesterKind, sameWhatsApp, whatsapp, consent });
+      if (submissionError) { setError(submissionError); return; }
       // Deliberately return before any network writes.
       setSimulatedExpiry(pilotExpiry(formData.urgency, new Date()));
       setSuccess(true);
