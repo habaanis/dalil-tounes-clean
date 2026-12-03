@@ -37,6 +37,7 @@ jobs:
           test -n "$BS_CHROME"
           node scripts/test-business-agenda-browser.mjs
           node scripts/test-business-agenda-account-browser.mjs
+          node scripts/test-business-agenda-cors-browser.mjs
 
   agenda-disposable-db:
     runs-on: ubuntu-latest

@@ -53,7 +53,7 @@ export function createAgendaPilotHandler({enabled,origins,verifyUser,dispatch}){
  return async req=>{
    const origin=req.headers.get('origin')??'';
    const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','Vary':'Origin','X-Content-Type-Options':'nosniff'};
-   if(trusted.has(origin))Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'});
+   if(trusted.has(origin))Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info, x-application-name','Access-Control-Allow-Methods':'POST, OPTIONS'});
    const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers});
    if(!trusted.has(origin))return reply(403,{error:'unavailable'});
    if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
