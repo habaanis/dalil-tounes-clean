@@ -14,3 +14,11 @@ test('locked coordinates are not rendered and unlock survives refresh',()=>{cons
 test('repeat unlock, refused quote and unauthorized actions do not alter balance',()=>{const u=post({action:'unlock',id:'mariage'},jar(login()));const d=post({action:'unlock',id:'mariage'},jar(u));assert.match(d.body,/class="balance">4</);assert.match(d.body,/aucun deuxième débit/);const q=post({action:'report',id:'mariage',reason:'quote_refused'},jar(d));assert.match(q.body,/class="balance">4</);assert.match(q.body,/Aucun crédit restitué automatiquement/);assert.equal(post({action:'refund',id:'mariage'},jar(q)).status,400);assert.equal(post({action:'unlock',id:'mariage'}).status,401);});
 test('tampering, cross-origin action and expired cookie are rejected',()=>{const c=jar(login());assert.match(get(c.slice(0,-5)+'xxxxx').body,/Connexion professionnelle de test/);assert.equal(post({action:'unlock',id:'mariage'},c,now,{origin:'https://other.invalid'}).status,403);assert.match(get(c,now+8*3600000).body,/Connexion professionnelle de test/);});
 test('logout and reset are clearly separate from the real account',()=>{const u=post({action:'unlock',id:'mariage'},jar(login()));const reset=post({action:'reset'},jar(u));assert.match(reset.body,/Mes contacts \(0\)/);assert.match(reset.body,/class="balance">5</);const out=post({action:'logout'},jar(reset));assert.match(out.headers['Set-Cookie'],/Max-Age=0/);assert.match(out.body,/Connexion professionnelle de test/);});
+
+test('reading an alert is free, private and persists on the same browser',()=>{
+ const r=login();assert.match(r.body,/Notifications \(3 nouvelles\)/);assert.doesNotMatch(r.body,/contact@example.invalid/);
+ const read=post({action:'mark_read',id:'mariage'},jar(r));assert.equal(read.status,200);assert.match(read.body,/Notifications \(2 nouvelles\)/);assert.match(read.body,/class="balance">5</);assert.match(read.body,/Mes contacts \(0\)/);assert.doesNotMatch(read.body,/contact@example.invalid/);
+ const again=post({action:'mark_read',id:'mariage'},jar(read));assert.match(again.body,/Notifications \(2 nouvelles\)/);assert.match(get(jar(again)).body,/Notifications \(2 nouvelles\)/);
+ const u=post({action:'unlock',id:'mariage'},jar(again));assert.match(u.body,/class="balance">4</);assert.match(u.body,/Mes contacts \(1\)/);
+ assert.equal(post({action:'mark_read',id:'unknown'},jar(u)).status,400);
+});
