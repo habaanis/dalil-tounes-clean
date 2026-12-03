@@ -18,16 +18,33 @@ const managementCopy = {
 } as const;
 const serviceImage = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180"><rect width="320" height="180" fill="#eae4d7"/><path d="M108 118h104M125 90h70M145 62h30" fill="none" stroke="#92733b" stroke-width="5" stroke-linecap="round"/></svg>');
 
+const accountantCopy = {
+ fr:{load:'Charger l’exemple comptable',name:'Cabinet Horizon — Démo',intro:'Comptabilité · Fiscalité · Conseil',presentation:'Présentation du cabinet',about:'Un cabinet fictif qui accompagne les entrepreneurs et les entreprises.',reset:'Revenir à un aperçu vide',confirm:'Effacer les éléments de cette simulation ?'},
+ en:{load:'Load accounting example',name:'Horizon Accounting — Demo',intro:'Accounting · Tax · Advisory',presentation:'About the firm',about:'A fictional practice supporting entrepreneurs and businesses.',reset:'Return to empty preview',confirm:'Clear the items in this simulation?'},
+ ar:{load:'تحميل مثال مكتب المحاسبة',name:'مكتب أفق — عرض تجريبي',intro:'المحاسبة · الضرائب · الاستشارات',presentation:'عن المكتب',about:'مكتب افتراضي يرافق رواد الأعمال والشركات.',reset:'العودة إلى عرض فارغ',confirm:'حذف عناصر هذه المحاكاة؟'}
+} as const;
+const accountantEntries = ():CatalogueEntry[] => [
+ {id:'demo-start',title:'Création d’entreprise',description:'Accompagnement au démarrage et choix de la structure.',category:'Conseil',mode:'quote'},
+ {id:'demo-book',title:'Tenue comptable',description:'Gestion et suivi de votre comptabilité.',category:'Comptabilité',mode:'quote'},
+ {id:'demo-annual',title:'Bilan annuel',description:'Préparation des comptes annuels.',category:'Comptabilité',mode:'quote'},
+ {id:'demo-payroll',title:'Gestion de la paie',description:'Bulletins de salaire et suivi des obligations sociales.',category:'Social',mode:'quote'},
+ {id:'demo-consult',title:'Entretien conseil',description:'Consultation de 45 minutes, tarif de démonstration.',category:'Conseil',mode:'order',price:100}
+].map(item=>({...item,mode:item.mode as 'order'|'quote',kind:'service',published:true,imageUrl:serviceImage,currency:'TND'}));
+
 export default function BusinessServicesPreview() {
  const [enabled,setEnabled]=useState(false);
+ const [accountant,setAccountant]=useState(false);
  const [language,setLanguage]=useState<Language>('fr');
  const [draft,setDraft]=useState<CatalogueDraft>(initial);
  const [entries,setEntries]=useState<CatalogueEntry[]>([]);
  const [editing,setEditing]=useState<string|null>(null);
  const [error,setError]=useState(false);
- const t=copy[language], m=managementCopy[language];
+ const t=copy[language], m=managementCopy[language], a=accountantCopy[language];
+ const merchant=accountant?a.name:t.sample;
  const {products,services}=splitBusinessCatalogue(entries,enabled);
  const reset=()=>{setDraft(initial);setEditing(null);setError(false);};
+ const loadAccountant=()=>{if(entries.length||editing)return;setEntries(accountantEntries());setAccountant(true);setEnabled(true);reset();};
+ const clearPreview=()=>{if(entries.length&&!window.confirm(a.confirm))return;setEntries([]);setAccountant(false);setEnabled(false);reset();};
  const update=(patch:Partial<CatalogueDraft>)=>{setDraft(old=>({...old,...patch}));setError(false);};
  const add=()=>{
    const value=normalizeServiceDraft(draft);
@@ -38,7 +55,7 @@ export default function BusinessServicesPreview() {
  };
  const edit=(entry:CatalogueEntry)=>{setEditing(entry.id);setDraft({title:entry.title,description:entry.description||'',category:entry.category||'',kind:entry.kind,mode:entry.mode,price:entry.price===undefined?'':String(entry.price)});setError(false);};
  return <main className="bs-preview" lang={language} dir={language==='ar'?'rtl':'ltr'}>
-   <header><small>Dalil Tounes · {t.preview}</small><h1>{t.heading}</h1><label>FR / EN / AR<select value={language} onChange={e=>setLanguage(e.target.value as Language)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select></label></header>
+   <header><small>Dalil Tounes · {t.preview}</small><h1>{t.heading}</h1><label>FR / EN / AR<select value={language} onChange={e=>setLanguage(e.target.value as Language)}><option value="fr">FR</option><option value="en">EN</option><option value="ar">AR</option></select></label><div className="bs-entry-actions"><button type="button" disabled={entries.length>0||Boolean(editing)} onClick={loadAccountant}>{a.load}</button>{(accountant||entries.length>0)&&<button type="button" onClick={clearPreview}>{a.reset}</button>}</div></header>
    <section><h2>{t.settings}</h2><label className="bs-toggle"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>{t.activate}</label><p>{t.hint}</p>
    <form onSubmit={e=>{e.preventDefault();add();}}>
    <label>{m.kind}<select value={draft.kind} onChange={e=>update({kind:e.target.value as CatalogueDraft['kind']})}><option value="service">{m.service}</option><option value="product">{m.product}</option></select></label>
@@ -49,8 +66,8 @@ export default function BusinessServicesPreview() {
    {draft.mode==='order'&&<label>{t.price} (TND)<input type="number" min="0.01" max="100000" step="0.01" value={draft.price} onChange={e=>update({price:e.target.value})}/></label>}
    {error&&<p role="alert">{t.invalid}</p>}<button type="submit">{editing?m.save:m.add}</button>{editing&&<button type="button" onClick={reset}>{m.cancel}</button>}</form>
    {entries.map(entry=><div key={entry.id} className="bs-service"><div><strong>{entry.title}</strong><p>{entry.kind==='service'?m.service:m.product} · {entry.mode==='quote'?t.quote:new Intl.NumberFormat(language,{style:'currency',currency:entry.currency}).format(entry.price!)} · {entry.published?m.published:m.draft}</p><div className="bs-entry-actions"><button type="button" onClick={()=>edit(entry)}>{m.edit}</button><button type="button" onClick={()=>setEntries(old=>old.map(item=>item.id===entry.id?{...item,published:!item.published}:item))}>{entry.published?m.hide:m.publish}</button><button type="button" onClick={()=>{setEntries(old=>old.filter(item=>item.id!==entry.id));if(editing===entry.id)reset();}}>{t.remove}</button></div></div></div>)}</section>
-   <section aria-label={t.customer}><h2>{t.customer}</h2><h3>{t.sample}</h3><p>{t.intro}</p>
-   {products.length>0&&<BoutiqueInteractive config={{merchantName:t.sample,whatsapp:'',products,demoMode:true,paymentsVerified:false}} triggerLabel={m.shop} triggerClassName="bs-cta" />}
-   {enabled && services.length>0?<BoutiqueInteractive config={{merchantName:t.sample,whatsapp:'',products:services,demoMode:true,paymentsVerified:false}} triggerLabel={t.button} triggerClassName="bs-cta" />:<p role="status">{enabled?t.empty:t.off}</p>}</section>
+   <section aria-label={t.customer}><h2>{t.customer}</h2><h3>{merchant}</h3><p>{t.intro}</p>{accountant&&<><p>{a.intro}</p><details><summary>{a.presentation}</summary><p>{a.about}</p></details></>}
+   {products.length>0&&<BoutiqueInteractive config={{merchantName:merchant,whatsapp:'',products,demoMode:true,paymentsVerified:false}} triggerLabel={m.shop} triggerClassName="bs-cta" />}
+   {enabled && services.length>0?<BoutiqueInteractive config={{merchantName:merchant,whatsapp:'',products:services,catalogueKind:'service',demoMode:true,paymentsVerified:false}} triggerLabel={t.button} triggerClassName="bs-cta" />:<p role="status">{enabled?t.empty:t.off}</p>}</section>
  </main>;
 }
