@@ -43,8 +43,7 @@ export default function BusinessNeedsPilotAdmin() {
   const [selectedId,setSelectedId] = useState('');
   const [professionalId,setProfessionalId] = useState('demo-a');
   const [reportReason,setReportReason] = useState('invalid_contact');
-  const [decisionReason,setDecisionReason] = useState('invalid_contact');
-  const [verified,setVerified] = useState(false);
+  const [decisions,setDecisions] = useState<Record<string,{reason:string;verified:boolean}>>({});
   const [feedback,setFeedback] = useState('');
   const selected = state.requests.find(row=>row.id===selectedId);
   const contact = selected ? readPilotContact(state,selected.id,professionalId,now()) : null;
@@ -110,14 +109,14 @@ export default function BusinessNeedsPilotAdmin() {
       <section className="space-y-3 rounded-xl border border-[#D4AF37]/30 bg-white p-4">
         <h2 className="font-semibold">{t('4. Vérifier les signalements','٤. التحقق من البلاغات')} ({state.reports.length})</h2>
         <p className="text-xs text-gray-500">{t('Aucun résultat commercial négatif ne déclenche de restitution automatique.','لا تؤدي النتيجة التجارية السلبية إلى إرجاع آلي.')}</p>
-        {state.reports.map(report=><div key={report.id} className="space-y-2 rounded-lg border p-3 text-sm">
+        {state.reports.map(report=>{ const decision=decisions[report.id]??{reason:'invalid_contact',verified:false}; return <div key={report.id} className="space-y-2 rounded-lg border p-3 text-sm">
           <p>{state.profiles.find(p=>p.id===report.professionalId)?.name} · {label(report.reason)} · {label(report.status)}</p>
           {report.status==='pending'&&<div className="space-y-2">
-            <label className="block">{t('Motif vérifié par l’administration','سبب تم التحقق منه')}<select value={decisionReason} onChange={event=>{setDecisionReason(event.target.value);setVerified(false);}} className={field}>{reasons.slice(0,3).map(reason=><option key={reason} value={reason}>{label(reason)}</option>)}</select></label>
-            <label className="flex items-start gap-2"><input type="checkbox" checked={verified} onChange={event=>setVerified(event.target.checked)}/>{t('Je simule une vérification administrative concluante.','أحاكي تحققاً إدارياً مؤكداً.')}</label>
-            <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={!verified} onClick={()=>{run(decidePilotReport(state,report.id,true,decisionReason,now()));setVerified(false);}}>{t('Restituer un crédit fictif','إرجاع رصيد وهمي')}</button><button type="button" className={button} onClick={()=>{run(decidePilotReport(state,report.id,false,report.reason,now()));setVerified(false);}}>{t('Refuser la restitution','رفض الإرجاع')}</button></div>
+            <label className="block">{t('Motif vérifié par l’administration','سبب تم التحقق منه')}<select value={decision.reason} onChange={event=>setDecisions(prev=>({...prev,[report.id]:{reason:event.target.value,verified:false}}))} className={field}>{reasons.slice(0,3).map(reason=><option key={reason} value={reason}>{label(reason)}</option>)}</select></label>
+            <label className="flex items-start gap-2"><input type="checkbox" checked={decision.verified} onChange={event=>setDecisions(prev=>({...prev,[report.id]:{...decision,verified:event.target.checked}}))}/>{t('Je simule une vérification administrative concluante.','أحاكي تحققاً إدارياً مؤكداً.')}</label>
+            <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={!decision.verified} onClick={()=>run(decidePilotReport(state,report.id,true,decision.reason,now()))}>{t('Restituer un crédit fictif','إرجاع رصيد وهمي')}</button><button type="button" className={button} onClick={()=>run(decidePilotReport(state,report.id,false,report.reason,now()))}>{t('Refuser la restitution','رفض الإرجاع')}</button></div>
           </div>}
-        </div>)}
+        </div>;})}
         <p className="text-sm">{t('Mouvements de crédits fictifs','حركات الرصيد الوهمي')} : {state.ledger.length}</p>
       </section>
     </div>
