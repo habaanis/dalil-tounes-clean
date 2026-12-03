@@ -15,6 +15,12 @@ type Settings={enabled:boolean;duration:number;week:DayAvailability[]};
 type Slot={startAt:string;endAt:string;time:string};
 type Appointment={id:string;subject:string;startAt:string;endAt:string;status:string;deadline:string|null;urgent:boolean};
 type Customer={reservation_id:string;subject:string;starts_at:string;ends_at:string;status:string;deadline:string|null};
+type PilotNotice={appointmentId:string;revision:number;kind:string;createdAt:string;startAt:string;currentStatus:string};
+const noticeCopy={
+ fr:{heading:'Notifications',empty:'Aucune notification de test.',hint:'Actualisation automatique pendant que cet écran est ouvert. Aucun message envoyé sur le téléphone.',error:'Notifications indisponibles. Réessayez.',refresh:'Actualiser les notifications',current:'État actuel',requested:'Nouvelle demande de rendez-vous',offered:'Rendez-vous accepté, à confirmer',confirmed:'Rendez-vous confirmé',refused:'Demande refusée',expired:'Demande expirée',cancelled_customer:'Annulation par le client',cancelled_professional:'Annulation par le professionnel',completed:'Rendez-vous terminé',response_reminder:'Une réponse est attendue',reminder_24h:'Rappel : rendez-vous dans moins de 24 h',reminder_2h:'Rappel : rendez-vous dans moins de 2 h'},
+ en:{heading:'Notifications',empty:'No test notifications.',hint:'Automatically refreshes while this screen is open. No messages sent to the phone.',error:'Notifications unavailable. Try again.',refresh:'Refresh notifications',current:'Current status',requested:'New appointment request',offered:'Appointment accepted, please confirm',confirmed:'Appointment confirmed',refused:'Request declined',expired:'Request expired',cancelled_customer:'Cancelled by customer',cancelled_professional:'Cancelled by business',completed:'Appointment completed',response_reminder:'A response is required',reminder_24h:'Reminder: appointment in less than 24 hours',reminder_2h:'Reminder: appointment in less than 2 hours'},
+ ar:{heading:'الإشعارات',empty:'لا توجد إشعارات تجريبية.',hint:'تحديث تلقائي أثناء فتح هذه الشاشة. لا يتم إرسال رسائل إلى الهاتف.',error:'الإشعارات غير متاحة. أعد المحاولة.',refresh:'تحديث الإشعارات',current:'الحالة الحالية',requested:'طلب موعد جديد',offered:'تم قبول الموعد، يرجى التأكيد',confirmed:'تم تأكيد الموعد',refused:'تم رفض الطلب',expired:'انتهت مهلة الطلب',cancelled_customer:'ألغاه العميل',cancelled_professional:'ألغاه المهني',completed:'تم الموعد',response_reminder:'الرد مطلوب',reminder_24h:'تذكير: الموعد خلال أقل من 24 ساعة',reminder_2h:'تذكير: الموعد خلال أقل من ساعتين'}
+} as const;
 const copy={
  fr:{title:'Mon agenda',test:'Espace de test privé — rendez-vous fictifs uniquement. Les deux téléphones doivent être connectés au même compte professionnel. Aucun paiement, message ni contact réel.',pro:'Professionnel',customer:'Client test',refresh:'Actualiser',settings:'Mes disponibilités',enabled:'Autoriser les demandes de test',duration:'Durée (min)',save:'Enregistrer',saved:'Paramètres enregistrés.',days:['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],from:'Début',to:'Fin',pauseFrom:'Début pause',pauseTo:'Fin pause',list:'Demandes de test',empty:'Aucun rendez-vous de test.',date:'Date (Tunisie)',slots:'Voir les créneaux',noSlots:'Aucun créneau disponible.',choose:'Choisir un créneau',urgent:'Demande urgente',create:'Créer une demande fictive',code:'Code de suivi privé',codeHint:'Conservez ce code sur votre téléphone de test. Ne le partagez pas publiquement.',lookup:'Retrouver mon rendez-vous',retry:'Réessayer la même demande',confirm:'Confirmer',cancel:'Annuler',accept:'Accepter',refuse:'Refuser',complete:'Terminer',error:'Action non confirmée. Actualisez ou réessayez ; aucune réussite n’est supposée.',invalid:'Vérifiez les horaires et le code.',disabled:'Les demandes de test sont désactivées.',loading:'Chargement…',deadline:'Réponse avant',status:{requested:'Demande reçue',offered:'En attente du client',confirmed:'Confirmé',expired:'Expiré',refused:'Refusé',cancelled_customer:'Annulé par le client',cancelled_professional:'Annulé par le professionnel',completed:'Terminé'}},
  en:{title:'My agenda',test:'Private test area — fictional appointments only. Both phones must be signed into the same business account. No real payment, message or contact.',pro:'Business',customer:'Test customer',refresh:'Refresh',settings:'My availability',enabled:'Allow test requests',duration:'Duration (min)',save:'Save',saved:'Settings saved.',days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],from:'From',to:'Until',pauseFrom:'Break start',pauseTo:'Break end',list:'Test requests',empty:'No test appointments.',date:'Date (Tunisia)',slots:'Find available times',noSlots:'No available times.',choose:'Choose a time',urgent:'Urgent request',create:'Create test request',code:'Private tracking code',codeHint:'Keep this code on your test phone. Do not share it publicly.',lookup:'Find my appointment',retry:'Retry the same request',confirm:'Confirm',cancel:'Cancel',accept:'Accept',refuse:'Decline',complete:'Complete',error:'Action unconfirmed. Refresh or retry; success is not assumed.',invalid:'Check hours and code.',disabled:'Test requests are disabled.',loading:'Loading…',deadline:'Respond by',status:{requested:'Request received',offered:'Waiting for customer',confirmed:'Confirmed',expired:'Expired',refused:'Declined',cancelled_customer:'Customer cancelled',cancelled_professional:'Business cancelled',completed:'Completed'}},
@@ -33,6 +39,33 @@ function isSettings(v:unknown):v is Settings{
 }
 const rowsOf=<T,>(v:unknown):T[]=>{if(!Array.isArray(v))throw Error('unavailable');return v as T[];};
 
+function PilotInbox({ownerId,scopeId,getClient,language,cap,version}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language:Locale;cap?:Capability;version:number}){
+ const t=noticeCopy[language], statuses=copy[language].status;
+ const [notices,setNotices]=useState<PilotNotice[]>([]);
+ const [failed,setFailed]=useState(false),[reload,setReload]=useState(0),[loading,setLoading]=useState(true);
+ const id=cap?.id,token=cap?.token;
+ useEffect(()=>{
+  let alive=true,active=false;
+  async function refresh(){
+   if(active||document.visibilityState==='hidden')return;
+   active=true;
+   try{
+    const result=await callAgendaPilot(getClient,ownerId,scopeId,id&&token?{op:'customer_notices',id,token}:{op:'owner_notices'});
+    const rows=rowsOf<PilotNotice>(result);
+    if(alive){setNotices(rows);setFailed(false);}
+   }catch{if(alive){setNotices([]);setFailed(true);}}
+   finally{active=false;if(alive)setLoading(false);}
+  }
+  void refresh();
+  const interval=window.setInterval(()=>void refresh(),60000);
+  const resume=()=>{if(document.visibilityState==='visible')void refresh();};
+  document.addEventListener('visibilitychange',resume);
+  return()=>{alive=false;window.clearInterval(interval);document.removeEventListener('visibilitychange',resume);};
+ },[ownerId,scopeId,getClient,id,token,version,reload]);
+ const dt=(v:string)=>new Intl.DateTimeFormat(language,{timeZone:'Africa/Tunis',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
+ return <section className={panel} aria-label={t.heading}><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{t.heading} ({notices.length})</h3><button type="button" className={button} onClick={()=>setReload(n=>n+1)}>{t.refresh}</button></div><p className="mt-1 text-xs">{t.hint}</p>{failed?<p role="alert" className="mt-2 text-sm">{t.error}</p>:loading?<p role="status" className="mt-2 text-sm">{copy[language].loading}</p>:notices.length===0?<p className="mt-2 text-sm">{t.empty}</p>:<div className="mt-2 max-h-80 space-y-2 overflow-y-auto">{notices.map(n=><article key={n.appointmentId+':'+n.revision+':'+n.kind} className="rounded-lg border border-[#e5d8bb] p-2 text-sm"><strong>{t[n.kind as keyof typeof t]??n.kind}</strong><p>{dt(n.startAt)}</p><p className="text-xs">{t.current}: {statuses[n.currentStatus as keyof typeof statuses]??n.currentStatus} · {dt(n.createdAt)}</p></article>)}</div>}</section>;
+}
+
 export default function BusinessAgendaAccount({ownerId,scopeId,getClient,language='fr'}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language?:Locale}){
  const t=copy[language];
  const [role,setRole]=useState<'pro'|'customer'>('pro');
@@ -47,6 +80,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
  const [pending,setPending]=useState<{cap:Capability;startAt:string;urgent:boolean}|null>(null);
  const [customer,setCustomer]=useState<Customer|null>(null);
  const [busy,setBusy]=useState(false);
+ const [noticeVersion,setNoticeVersion]=useState(0);
  const [message,setMessage]=useState<'saved'|'error'|'invalid'|null>(null);
  const gate=useRef(false), generation=useRef(0);
  const dt=(value:string)=>new Intl.DateTimeFormat(language,{timeZone:'Africa/Tunis',dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
@@ -56,7 +90,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
    if(gate.current)return;
    gate.current=true;setBusy(true);setMessage(null);
    const request=generation.current, alive=()=>generation.current===request;
-   try{await fn(alive);}catch{if(alive())setMessage('error');}
+   try{await fn(alive);if(alive())setNoticeVersion(v=>v+1);}catch{if(alive())setMessage('error');}
    finally{if(alive()){gate.current=false;setBusy(false);}}
  };
  const load=()=>run(async alive=>{const [s,l]=await Promise.all([api({op:'settings'}),api({op:'list'})]);if(!isSettings(s))throw Error('unavailable');if(alive()){setSettings(s);setItems(rowsOf<Appointment>(l));}});
@@ -89,6 +123,8 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
  <h2 className="text-xl font-semibold text-[#62212a]">{t.title}</h2><p className="text-sm">{t.test}</p>
  <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className={role==='pro'?primary:button} aria-pressed={role==='pro'} onClick={()=>page('pro')}>{t.pro}</button><button type="button" disabled={busy} className={role==='customer'?primary:button} aria-pressed={role==='customer'} onClick={()=>page('customer')}>{t.customer}</button></div>
  {message&&<p role={message==='saved'?'status':'alert'} className="text-sm">{t[message]}</p>}
+ {role==='pro'&&settings&&<PilotInbox key={ownerId+':'+scopeId+':owner'} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} version={noticeVersion}/>}
+ {role==='customer'&&customer&&cap&&customer.reservation_id===cap.id&&<PilotInbox key={ownerId+':'+scopeId+':'+cap.id} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} cap={cap} version={noticeVersion}/>}
  {!settings?<><p role="status">{t.loading}</p><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></>:role==='pro'?<>
  <details className={panel}><summary className="font-semibold">{t.settings}</summary>
  <fieldset disabled={busy} className="mt-3 space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.enabled} onChange={e=>setSettings({...settings,enabled:e.target.checked})}/>{t.enabled}</label>
