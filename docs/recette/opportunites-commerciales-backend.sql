@@ -2,6 +2,9 @@
 -- Exécuter uniquement dans une base locale dédiée nommée dalil_opportunities_recipe.
 -- Les fonctions sont privées, SECURITY INVOKER, accessibles au serveur seul.
 -- L'identité actor provient du jeton vérifié côté serveur, jamais du corps de requête.
+-- Le service_role actuel ne peut pas lire auth.users. La passerelle doit utiliser Auth
+-- getUser(token), rejeter is_anonymous !== false et dériver actor exclusivement du user.id.
+-- Aucun nouvel accès SQL à auth.users n'est demandé.
 begin;
 do $guard$
 begin
@@ -126,8 +129,7 @@ end $f$;
 create function dalil_opportunities_pilot.require_admin(actor uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog as $f$
 begin
-  perform 1 from public.admins a join auth.users u on u.id=a.id
-    where a.id=actor and u.is_anonymous is false for share of a,u;
+  perform 1 from public.admins a where a.id=actor for share of a;
   if not found then raise exception 'forbidden'; end if;
 end $f$;
 
@@ -135,12 +137,11 @@ create function dalil_opportunities_pilot.require_professional(actor uuid,scope 
 language plpgsql security invoker set search_path=pg_catalog as $f$
 begin
   perform 1 from public.professional_profile_access a
-    join auth.users u on u.id=a.user_id
     join public.entreprise e on e.id=a.entreprise_id
     join public.dalil_business_connect_pilots p on p.scope_id=e.id
-    where a.user_id=actor and a.entreprise_id=scope and u.is_anonymous is false
+    where a.user_id=actor and a.entreprise_id=scope
       and e.approved is true and coalesce(e.cv_business_status,'')<>'suspended' and p.enabled
-    for share of a,u,e,p;
+    for share of a,e,p;
   if not found then raise exception 'forbidden'; end if;
 end $f$;
 
@@ -152,7 +153,7 @@ begin
   if professional_consent is distinct from true then raise exception 'consent_required'; end if;
   perform 1 from public.entreprise e join public.dalil_business_connect_pilots p on p.scope_id=e.id
     where e.id=scope and e.approved is true and coalesce(e.cv_business_status,'')<>'suspended' and p.enabled
-      and exists(select 1 from public.professional_profile_access a join auth.users u on u.id=a.user_id where a.entreprise_id=e.id and u.is_anonymous is false)
+      and exists(select 1 from public.professional_profile_access a where a.entreprise_id=e.id)
     for share of e,p;
   if not found then raise exception 'ineligible'; end if;
   insert into dalil_opportunities_pilot.wallets(scope_id,enabled,opted_in,verified_by,balance)
