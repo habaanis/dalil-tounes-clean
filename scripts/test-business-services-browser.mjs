@@ -67,5 +67,17 @@ try{
  await wait(dialog.getByRole('button',{name:'Demander un devis',exact:true}));
  await dialog.getByRole('button',{name:/Fermer la boutique/}).click();await gone(dialog);
  pass('Fictional accounting cabinet has five services and no empty Boutique');
+ await page.getByText('Intitulé du bouton',{exact:true}).click();
+ await page.getByRole('button',{name:'Nos missions',exact:true}).click();
+ await wait(customer.getByRole('button',{name:'Nos missions',exact:true}));await gone(service);await gone(shop);
+ await page.getByLabel('Personnalisé',{exact:true}).fill('Expertise du cabinet');
+ await wait(customer.getByRole('button',{name:'Expertise du cabinet',exact:true}));
+ assert.equal(await page.getByLabel('Personnalisé',{exact:true}).getAttribute('maxlength'),'28');
+ await page.locator('.bs-preview header select').selectOption('ar');
+ await wait(customer.getByRole('button',{name:'خدماتي',exact:true}));
+ await page.locator('.bs-preview header select').selectOption('fr');
+ await wait(customer.getByRole('button',{name:'Expertise du cabinet',exact:true}));
+ await page.getByRole('button',{name:'Intitulé par défaut',exact:true}).click();await wait(service);
+ pass('Editable label, language isolation and default restoration without structural changes');
  assert.deepEqual(errors,[]);assert.equal(writes,0);console.log('Business Services browser fixture passed: '+checks+' checks, no external writes');
 }finally{await browser?.close();await server?.close();await rm(dir,{recursive:true,force:true});}
