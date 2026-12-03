@@ -13,6 +13,17 @@ eq((await createAgendaPilotHandler({...deps,enabled:false})(req({op:'status'})))
 eq((await createAgendaPilotHandler({...deps,verifyUser:async()=>({id:actor,is_anonymous:true})})(req({op:'status'}))).status,401);
 eq((await handler(req({op:'status'}, {},'GET'))).status,405);
 eq((await handler(req({op:'status'}, {},'OPTIONS'))).status,204);
+ // Match the headers of the actual shared Supabase browser client, not just the SDK defaults.
+ const browserHeaders='apikey,authorization,content-type,x-application-name,x-client-info';
+ const preflight=new Request('https://fixture.supabase.co/functions/v1/dalil-business-agenda-pilot',{method:'OPTIONS',headers:{origin,'access-control-request-method':'POST','access-control-request-headers':browserHeaders}});
+ const pf=await handler(preflight);
+ eq(pf.status,204);eq(pf.headers.get('access-control-allow-origin'),origin);
+ const allowed=new Set((pf.headers.get('access-control-allow-headers')??'').toLowerCase().split(',').map(h=>h.trim()));
+ eq(browserHeaders.split(',').every(h=>allowed.has(h)),true);
+ const denied=await handler(new Request(preflight.url,{method:'OPTIONS',headers:{origin:'https://outside.test','access-control-request-method':'POST','access-control-request-headers':browserHeaders}}));
+ eq(denied.status,403);eq(denied.headers.get('access-control-allow-origin'),null);
+ eq((await handler(req({op:'status'},{authorization:'Bearer invalid','x-application-name':'dalil-tounes'}))).status,401);
+
 eq((await handler(req({op:'status'},{'content-type':'text/plain'}))).status,415);
 eq((await handler(req({op:'status',scopeId:'elsewhere'}))).status,400);
 eq((await handler(req({op:'status',actorId:id}))).status,400);
