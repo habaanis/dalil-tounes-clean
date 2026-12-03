@@ -51,14 +51,14 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
  const seen=new Set<string>();
  for(const item of [...(result.data??[]),...(serviceRows??[])]){
    if(typeof item.id!=='string'||seen.has(item.id)||typeof item.title!=='string'||!item.title.trim()
-      ||typeof item.image_url!=='string'||!item.image_url.startsWith('https://')
+      ||(!(item.catalogue_kind==='service'&&item.image_url===null)&&(typeof item.image_url!=='string'||!item.image_url.startsWith('https://')))
       ||(item.mode!=='order'&&item.mode!=='quote')||item.currency!=='TND'
       ||typeof item.approved_at!=='string'||!Number.isFinite(Date.parse(item.approved_at))||Date.parse(item.approved_at)>Date.now())continue;
    const price=typeof item.price==='number'&&Number.isFinite(item.price)&&item.price>0?item.price:undefined;
    if(item.mode==='order'&&price===undefined)continue;
    if(item.catalogue_kind!=='product'&&item.catalogue_kind!=='service')continue;
    seen.add(item.id);
-   const product:BoutiqueProduct={id:item.id,title:item.title,description:typeof item.description==='string'?item.description:'',category:typeof item.category==='string'?item.category.trim():'',imageUrl:item.image_url,mode:item.mode,currency:'TND',price,approvedAt:item.approved_at,updatedAt:typeof item.updated_at==='string'?item.updated_at:undefined};
+   const product:BoutiqueProduct={id:item.id,title:item.title,description:typeof item.description==='string'?item.description:'',category:typeof item.category==='string'?item.category.trim():'',imageUrl:item.image_url??'',mode:item.mode,currency:'TND',price,approvedAt:item.approved_at,updatedAt:typeof item.updated_at==='string'?item.updated_at:undefined};
    if(item.catalogue_kind==='product')products.push(product);
    else if(serviceVisible)services.push(product);
  }
