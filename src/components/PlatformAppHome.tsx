@@ -7,6 +7,7 @@ import SearchBar from './SearchBar';
 import { Building2, ShieldCheck, Star, Briefcase } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import DalilFAQ from './DalilFAQ';
+import { TravelBookletPromo } from './TravelBooklets';
 
 type Lang = 'fr' | 'ar' | 'en' | 'it' | 'ru';
 const COPY: Record<Lang, {
@@ -148,6 +149,7 @@ export default function PlatformAppHome({ totalCount, legacyCertifiedCount, reco
       <p className="mt-1 text-xs leading-5 text-[#66615D]">{lang === 'fr' ? 'Présentez votre activité, partagez votre QR Business et proposez les produits de votre boutique dans votre mini-appli.' : lang === 'ar' ? 'عرّف بنشاطك، شارك رمز QR Business واعرض منتجات متجرك داخل تطبيقك المصغّر.' : lang === 'en' ? 'Showcase your business, share your Business QR code and offer your shop products in your mini-app.' : lang === 'it' ? 'Presenta la tua attività, condividi il QR Business e proponi i prodotti del negozio nella mini-app.' : 'Представьте свой бизнес, поделитесь QR Business и покажите товары магазина в мини-приложении.'}</p>
       <span className="mt-2 inline-block text-xs font-semibold text-[#07543F]">{t.freeAction} →</span>
     </Link>
+    <TravelBookletPromo lang={lang} placement="home" />
     <DalilFAQ />
     <section aria-label={t.count(totalCount ?? '—')} className="rounded-xl border border-[#C9A65D] bg-[#FFFDF9] px-4 py-4 shadow-[0_2px_12px_rgba(30,25,20,0.025)]" aria-live="polite">
       <div className="flex items-start gap-2.5">

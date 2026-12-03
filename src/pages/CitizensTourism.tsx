@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TourismCircuitPanel } from './TourismGuideTopic';
+import { TravelBookletPromo } from '../components/TravelBooklets';
 import TourismExperienceDiscovery from '../components/TourismExperienceDiscovery';
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import { Link } from 'react-router-dom';
@@ -714,6 +715,7 @@ export default function CitizensTourism() {
             </>}
           </div>
           {journeyMode === 'visit' && circuitsOpen && <TourismCircuitPanel lang={lang} embedded />}
+          {journeyMode === 'visit' && <TravelBookletPromo lang={lang} placement="tourism" />}
 
           {journeyMode === 'settle' && (
             <div className="mt-4 rounded-xl border border-dashed border-[#D4AF37] bg-white px-4 py-3 text-center">

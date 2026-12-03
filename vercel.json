@@ -69,6 +69,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/carnets-de-voyage",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/carnets-de-voyage/route-des-ksour",
+      "destination": "/index.html"
+    },
+    {
       "source": "/citizens",
       "destination": "/index.html"
     },
@@ -243,10 +251,29 @@
   ],
   "headers": [
     {
+      "source": "/carnets-de-voyage/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/preview/business-connect",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
