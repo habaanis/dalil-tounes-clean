@@ -183,3 +183,41 @@ DO $$BEGIN
 END$$;
 RESET ROLE;
 \echo 'Business Services pilot allowlist and direct-update protection fixture passed'
+
+-- Existing clients use the table, current clients request services explicitly.
+ALTER TABLE public.dalil_boutique_products ADD COLUMN title text DEFAULT 'Fixture',
+ ADD COLUMN description text DEFAULT '', ADD COLUMN category text DEFAULT '',
+ ADD COLUMN image_url text DEFAULT 'https://example.invalid/fixture.png',
+ ADD COLUMN position integer DEFAULT 0, ADD COLUMN updated_at timestamptz DEFAULT now();
+-- Simulate even a broad legacy administrator SELECT policy.
+CREATE POLICY fixture_admin_select ON public.dalil_boutique_products FOR SELECT TO authenticated USING(true);
+\ir legacy-compatibility.sql
+SET ROLE anon;
+DO $$BEGIN
+ IF (SELECT count(*) FROM public.dalil_boutique_products)<>1 THEN RAISE EXCEPTION 'Legacy catalogue altered'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dalil_public_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')) THEN RAISE EXCEPTION 'Hidden service exposed'; END IF;
+ BEGIN PERFORM public.dalil_owner_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'); RAISE EXCEPTION 'Anon owner reader accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END$$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ IF (SELECT count(*) FROM public.dalil_owner_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))<>1 THEN RAISE EXCEPTION 'Hidden service not manageable'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dalil_owner_services('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')) THEN RAISE EXCEPTION 'Unlisted scope visible'; END IF;
+ IF public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true) IS NOT TRUE THEN RAISE EXCEPTION 'Enable failed'; END IF;
+ IF (SELECT count(*) FROM public.dalil_boutique_products)<>1 THEN RAISE EXCEPTION 'Legacy authenticated catalogue leaked service'; END IF;
+ IF (SELECT count(*) FROM public.dalil_public_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))<>1 THEN RAISE EXCEPTION 'New reader missing service'; END IF;
+END$$;
+SELECT set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',false);
+DO $$BEGIN IF EXISTS(SELECT 1 FROM public.dalil_owner_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')) THEN RAISE EXCEPTION 'Other owner read service'; END IF; END$$;
+RESET ROLE;
+SET ROLE anon;
+DO $$BEGIN
+ IF (SELECT count(*) FROM public.dalil_boutique_products)<>1 THEN RAISE EXCEPTION 'Legacy anonymous catalogue leaked service'; END IF;
+ IF (SELECT count(*) FROM public.dalil_public_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))<>1 THEN RAISE EXCEPTION 'Public reader wrong number'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dalil_public_services('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')) THEN RAISE EXCEPTION 'Other scope exposed'; END IF;
+ IF EXISTS(SELECT 1 FROM public.dalil_public_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',0)) THEN RAISE EXCEPTION 'Invalid limit'; END IF;
+END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+\echo 'Business Services legacy separation and owner reader fixture passed'

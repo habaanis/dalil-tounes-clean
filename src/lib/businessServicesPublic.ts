@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BoutiqueProduct } from '../components/boutique/BoutiqueInteractive';
 
 export const businessServicesPilotScopeId='36f84b99-2c37-47d1-91ba-4c35cda8c1af';
-export const businessServicesPilotBuildEnabled=import.meta.env.VITE_BUSINESS_SERVICES_PILOT==='true';
+export const businessServicesPilotBuildEnabled=import.meta.env.VITE_BUSINESS_SERVICES_PILOT!=='false';
 export type PilotCatalogue={products:BoutiqueProduct[];services:BoutiqueProduct[];labels?:ServiceLabels};
 const missingColumn=(code:string|undefined)=>code==='42703'||code==='PGRST204';
 
@@ -14,7 +14,7 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
  if(scopeId!==businessServicesPilotScopeId)return null;
  let query=client.from('dalil_boutique_products')
    .select('id,title,description,category,image_url,mode,currency,price,approved_at,updated_at,catalogue_kind')
-   .eq('entreprise_id',scopeId).eq('status','approved').lte('approved_at',new Date().toISOString())
+   .eq('entreprise_id',scopeId).eq('status','approved').eq('catalogue_kind','product').lte('approved_at',new Date().toISOString())
    .order('position',{ascending:true}).limit(limit);
  if(signal)query=query.abortSignal(signal);
  const result=await query;
@@ -40,8 +40,16 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
    }catch{/* Default labels keep existing authorized services usable. */}
    if(signal?.aborted)throw new DOMException('Lecture annulée','AbortError');
  }
+ let serviceRows:typeof result.data=[];
+ if(serviceVisible){
+   let serviceQuery=client.rpc('dalil_public_services',{p_scope:scopeId,p_limit:limit});
+   if(signal)serviceQuery=serviceQuery.abortSignal(signal);
+   const serviceResult=await serviceQuery;
+   if(signal?.aborted)throw new DOMException('Lecture annulée','AbortError');
+   if(!serviceResult.error&&Array.isArray(serviceResult.data))serviceRows=serviceResult.data;
+ }
  const seen=new Set<string>();
- for(const item of result.data??[]){
+ for(const item of [...(result.data??[]),...(serviceRows??[])]){
    if(typeof item.id!=='string'||seen.has(item.id)||typeof item.title!=='string'||!item.title.trim()
       ||typeof item.image_url!=='string'||!item.image_url.startsWith('https://')
       ||(item.mode!=='order'&&item.mode!=='quote')||item.currency!=='TND'
