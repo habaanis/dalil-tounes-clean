@@ -1,3 +1,4 @@
+import BusinessAgendaPushAlerts from './BusinessAgendaPushAlerts';
 import { useEffect, useRef, useState } from 'react';
 import { businessAgendaPilotScopeId, callAgendaPilot, verifyAgendaPilot, makePilotCapability, parsePilotCapability, type AgendaPilotClient, type Capability } from '../../lib/businessAgendaPilot.mjs';
 import type { DayAvailability } from '../../lib/businessAgenda.mjs';
@@ -123,6 +124,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
  <h2 className="text-xl font-semibold text-[#62212a]">{t.title}</h2><p className="text-sm">{t.test}</p>
  <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className={role==='pro'?primary:button} aria-pressed={role==='pro'} onClick={()=>page('pro')}>{t.pro}</button><button type="button" disabled={busy} className={role==='customer'?primary:button} aria-pressed={role==='customer'} onClick={()=>page('customer')}>{t.customer}</button></div>
  {message&&<p role={message==='saved'?'status':'alert'} className="text-sm">{t[message]}</p>}
+ {role==='pro'&&settings&&<BusinessAgendaPushAlerts key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language}/>}
  {role==='pro'&&settings&&<PilotInbox key={ownerId+':'+scopeId+':owner'} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} version={noticeVersion}/>}
  {role==='customer'&&customer&&cap&&customer.reservation_id===cap.id&&<PilotInbox key={ownerId+':'+scopeId+':'+cap.id} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} cap={cap} version={noticeVersion}/>}
  {!settings?<><p role="status">{t.loading}</p><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></>:role==='pro'?<>
