@@ -1,3 +1,4 @@
+import {serviceButtonLabel,type ServiceLabels} from '../lib/businessServiceLabels';
 import GoogleRatingSummary from './GoogleRatingSummary';
 import { createPortal } from 'react-dom';
 import { cloneElement, isValidElement, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
@@ -160,6 +161,7 @@ export interface CvPortfolioPresentationProps {
   practicalContent?: ReactNode;
   boutiqueContent?: ReactNode;
   servicesContent?: ReactNode;
+  serviceLabels?: ServiceLabels;
   contactShareContent?: ReactNode;
   onShare: () => void;
   socialActions?: PortfolioAction[];
@@ -190,6 +192,7 @@ export function CvPortfolioPresentation({
   practicalContent,
   boutiqueContent,
   servicesContent,
+  serviceLabels,
   contactShareContent,
   onShare,
   socialActions = [],
@@ -409,7 +412,7 @@ export function CvPortfolioPresentation({
               )}
               {servicesContent && (isValidElement(servicesContent)
                 ? cloneElement(servicesContent as ReactElement<{triggerClassName?:string;triggerIcon?:ReactNode;triggerLabel?:string}>,{
-                    key:'business-services-tab',triggerClassName:'cvp-boutique-nav-trigger',triggerIcon:<Store aria-hidden="true"/>,triggerLabel:language==='ar'?'خدماتي':language==='en'?'My services':'Mes prestations',
+                    key:'business-services-tab',triggerClassName:'cvp-boutique-nav-trigger',triggerIcon:<Store aria-hidden="true"/>,triggerLabel:serviceButtonLabel(serviceLabels,language),
                   })
                 : <div className="cvp-boutique-nav-wrapper">{servicesContent}</div>)}
             </nav>
