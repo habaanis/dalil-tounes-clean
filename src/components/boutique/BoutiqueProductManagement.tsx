@@ -1,10 +1,11 @@
+import {businessServicesPilotBuildEnabled,businessServicesPilotScopeId} from '../../lib/businessServicesPublic';
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { useLanguage } from '../../context/LanguageContext';
 
 type Product = {
   id:string; entreprise_id:string; title:string; description:string; category:string|null;
-  mode:'quote'|'order'; price:number|null; position:number;
+  mode:'quote'|'order'; price:number|null; position:number; catalogue_kind?:'product'|'service';
 };
 type Change = {id:string;product_id:string;action:'edit'|'archive'|'reorder';status:string;created_at:string};
 
@@ -36,11 +37,12 @@ export default function BoutiqueProductManagement({entrepriseIds,userId}:{entrep
       supabase.from('dalil_boutique_products').select('id,entreprise_id,title,description,category,mode,price,position')
         .in('entreprise_id',ids).eq('status','approved').order('position',{ascending:true}),
       supabase.from('dalil_boutique_change_requests').select('id,product_id,action,status,created_at')
-        .in('entreprise_id',ids).order('created_at',{ascending:false}).limit(30)
-    ]).then(([p,c])=>{
+        .in('entreprise_id',ids).order('created_at',{ascending:false}).limit(30),
+      businessServicesPilotBuildEnabled&&ids.includes(businessServicesPilotScopeId)?supabase.rpc('dalil_owner_services',{p_scope:businessServicesPilotScopeId,p_limit:100}):Promise.resolve({data:[],error:null})
+    ]).then(([p,c,services])=>{
       if(!active)return;
       if(p.error || c.error){setLoadError(true);return;}
-      setProducts((p.data??[]) as Product[]);
+      setProducts([...(p.data??[]),...(!services.error&&Array.isArray(services.data)?services.data:[])] as Product[]);
       setChanges((c.data??[]) as Change[]);
     }).catch(()=>{if(active)setLoadError(true);})
       .finally(()=>{if(active)setLoading(false);});
@@ -100,7 +102,7 @@ export default function BoutiqueProductManagement({entrepriseIds,userId}:{entrep
   const current=products.find(p=>p.id===selected);
   const hasPending=current && changes.some(c=>c.product_id===current.id&&c.status==='pending');
   return <section dir={language === 'ar' ? 'rtl' : 'ltr'} className="mt-5 rounded-xl border border-[#dfcda8] bg-white p-4 sm:p-5">
-    <h3 className="font-semibold text-[#62212a]">{tr("Gérer mes produits publiés","إدارة منتجاتي المنشورة")}</h3>
+    <h3 className="font-semibold text-[#62212a]">{products.some(p=>p.catalogue_kind==='service')?tr("Gérer mes produits et prestations","إدارة المنتجات والخدمات"):tr("Gérer mes produits publiés","إدارة منتجاتي المنشورة")}</h3>
     <p className="mt-1 text-sm text-gray-600">{tr("Modifiez directement vos produits existants : nom, prix, description, ordre ou retrait. Votre compte doit être vérifié. Les nouveaux produits restent soumis à une première validation.","عدّل منتجاتك الحالية مباشرةً: الاسم والسعر والوصف وترتيب العرض أو الإزالة. يجب التحقق من حسابك. وتظل المنتجات الجديدة خاضعة للموافقة الأولية.")}</p>
     {loading?<p role="status" className="mt-3 text-sm">{tr("Chargement des produits…","جارٍ تحميل المنتجات…")}</p>:loadError?<div className="mt-3 text-sm" role="alert"><p>{tr("Le chargement des produits a échoué. Votre Boutique publique n'est pas modifiée.","تعذّر تحميل المنتجات. لم يتغيّر متجرك العام.")}</p><button type="button" className="mt-2 min-h-11 rounded-xl border border-[#dfcda8] bg-white px-4 py-2 font-semibold" onClick={()=>setRetryKey(v=>v+1)}>{tr("Réessayer","إعادة المحاولة")}</button></div>:products.length===0
       ?<p className="mt-3 text-sm text-gray-600">{tr("Aucun produit publié à modifier pour le moment.","لا توجد منتجات منشورة لتعديلها حاليًا.")}</p>
@@ -109,7 +111,7 @@ export default function BoutiqueProductManagement({entrepriseIds,userId}:{entrep
           <select required value={selected} onChange={event=>choose(event.target.value)}
             className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900">
             <option value="">{tr("Choisir un produit…","اختر منتجًا…")}</option>
-            {products.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+            {products.map(p=><option key={p.id} value={p.id}>{p.catalogue_kind==='service'?tr('Prestation · ','خدمة · '):''}{p.title}</option>)}
           </select>
         </label>
         {current&&<>
