@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase, supabaseUrl } from '../lib/supabaseClient';
-import { useVerifiedAdmin } from '../lib/useVerifiedAdmin';
 import { useLanguage } from '../context/LanguageContext';
 import { SEOHead } from './SEOHead';
 import { BookOpen, Download, FileText, Lock, CreditCard, Landmark } from 'lucide-react';
@@ -496,6 +496,15 @@ const TRANSFER_COPY = {
  en: { method:'Transfer method', proof:'Payment receipt (PDF, JPEG or PNG · max. 1.5 MB)', send:'Submit receipt', sent:'Receipt received. An administrator will verify your payment.', view:'Download receipt', ready:'Your guide is available. You can download the PDF.', invalid:'Choose a PDF, JPEG or PNG file up to 1.5 MB.' },
 };
 
+const ADMIN_EMAIL_COPY = {
+ fr: ['Courriels de confirmation en attente', 'Relancer le courriel', 'Courriel accepté par le prestataire.', 'Paiement confirmé. Le courriel reste en attente.', 'Vérifier l’envoi auprès du prestataire.', 'Envoi par courriel désactivé.', 'Mot de passe du compte de test', 'Quitter le compte de test'],
+ ar: ['رسائل التأكيد في الانتظار', 'أعد إرسال الرسالة', 'تم قبول الرسالة لدى مزوّد الإرسال.', 'تم تأكيد الدفع. البريد الإلكتروني قيد الانتظار.', 'تحقق من الإرسال لدى مزوّد الخدمة.', 'إرسال البريد الإلكتروني معطّل.', 'كلمة مرور حساب الاختبار', 'تسجيل الخروج من حساب الاختبار'],
+ en: ['Pending confirmation emails', 'Retry email', 'Email accepted by the provider.', 'Payment confirmed. Email is pending.', 'Check delivery with the email provider.', 'Email delivery is disabled.', 'Test account password', 'Sign out of test account'],
+ it: ['Email di conferma in attesa', 'Riprova l’invio', 'Email accettata dal fornitore.', 'Pagamento confermato. Email in attesa.', 'Verifica l’invio presso il fornitore.', 'Invio email disattivato.', 'Password dell’account di test', 'Esci dall’account di test'],
+ ru: ['Письма с подтверждением в очереди', 'Повторить отправку', 'Письмо принято поставщиком.', 'Оплата подтверждена. Письмо в очереди.', 'Уточните статус у поставщика.', 'Отправка писем отключена.', 'Пароль тестовой учётной записи', 'Выйти из тестовой учётной записи'],
+} as const;
+type PendingEmail={id:string;paid_at:string;retryable:boolean};
+
 const API='/api/travel-booklets';
 const OFF:Readiness={backend:false,stripe:false,transfer:false};
 async function callApi(name:string,token:string,body?:unknown,signal?:AbortSignal,extra=''){
@@ -511,17 +520,53 @@ export default function TravelBookletAccount({checkout=false}:{checkout?:boolean
   fetch(API+'?action=config',{cache:'no-store',signal:c.signal}).then(async r=>{if(!r.ok)throw new Error('not_ready');const x=await r.json();return x&&typeof x.backend==='boolean'&&typeof x.stripe==='boolean'&&typeof x.transfer==='boolean'?x:OFF;}).then(x=>{if(alive)setReady(x)}).catch(()=>{if(alive)setReady(OFF)});
   return()=>{alive=false;c.abort()};
  },[]);
+ const testClient=useMemo(()=>{
+  const host=window.location.hostname;
+  if((host!=='localhost'&&!host.endsWith('.vercel.app'))||ready?.testMode!==true
+   ||!ready.authOrigin||ready.authOrigin===supabaseUrl||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(ready.authOrigin)||!ready.authKey)return null;
+  return createClient(ready.authOrigin,ready.authKey,{auth:{storageKey:'dalil-carnets-test-session',detectSessionInUrl:false}});
+ },[ready]);
  if(ready===null)return <div className="mx-auto max-w-xl p-4 text-sm" role="status">{w[0]}</div>;
  const host=window.location.hostname;
  const demoHost=(host==='localhost'||host.endsWith('.vercel.app'))&&!['dalil-tounes-pwa.vercel.app','dalil-tounes-clean.vercel.app','dalil-tounes-pwa-haba-anis-projects.vercel.app','dalil-tounes-clean-haba-anis-projects.vercel.app'].includes(host);
- // Never send a production account token, or create an account, on a mismatched test backend.
- if(!ready.backend||ready.authOrigin!==supabaseUrl){
+ if(ready.backend&&testClient)return <PreviewBookletAccount client={testClient} checkout={checkout} readiness={ready}/>;
+ // The production session belongs only on the matching production backend.
+ if(!ready.backend||ready.testMode!==false||ready.authOrigin!==supabaseUrl){
    if(demoHost)return <DemoTravelBookletAccount checkout={checkout}/>;
    return <div dir={language==='ar'?'rtl':'ltr'} className="bg-[#FAF6EB] px-3 py-5"><SEOHead title={t.mine+' | Dalil Tounes'} description={w[2]} currentPath={checkout?BOOKLET_CHECKOUT:MY_BOOKLETS} noindex={true}/><div className="mx-auto max-w-xl space-y-3"><h1 className="font-serif text-2xl">{checkout?t.buy:t.mine}</h1><p className={panel}>{w[2]}</p><Link to={DETAIL} className={secondary}>{t.read}</Link></div></div>;
  }
  if(loading)return <div className="mx-auto max-w-xl p-4 text-sm" role="status">{w[0]}</div>;
  if(!user||!session?.access_token)return <TravelBookletSignIn checkout={checkout} testMode={ready.testMode===true}/>;
  return <LiveTravelBooklets key={user.id} checkout={checkout} readiness={ready} token={session.access_token}/>;
+}
+function PreviewBookletAccount({client,checkout,readiness}:{client:SupabaseClient;checkout:boolean;readiness:Readiness}){
+ const {language}=useLanguage();
+ const t=bookletLabels(language),w=liveWords(language),mail=ADMIN_EMAIL_COPY[language];
+ const [session,setSession]=useState<Session|null>(null),[checking,setChecking]=useState(true);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ useEffect(()=>{
+  const {data:{subscription}}=client.auth.onAuthStateChange((_event,current)=>{setSession(current);setChecking(false);});
+  return ()=>subscription.unsubscribe();
+ },[client]);
+ async function signIn(event:React.FormEvent){
+  event.preventDefault();
+  setBusy(true);setError(false);
+  try{
+   const result=await client.auth.signInWithPassword({email:email.trim(),password});
+   if(result.error)setError(true);
+   else setPassword('');
+  }catch{setError(true);}
+  finally{setBusy(false);}
+ }
+ if(checking)return <p role="status">{w[0]}</p>;
+ if(session)return <><div className="mx-auto max-w-xl p-3"><button onClick={()=>void client.auth.signOut()} className={secondary}>{mail[7]}</button></div><LiveTravelBooklets key={session.user.id} checkout={checkout} readiness={readiness} token={session.access_token}/></>;
+ return <div dir={language==='ar'?'rtl':'ltr'} className="mx-auto max-w-xl p-3"><h1 className="font-serif text-2xl">{t.mine}</h1><p>{w[29]}</p>
+  <form className={panel} onSubmit={signIn}>
+   <label className="block text-sm">{w[11]}<input className="mt-1 block w-full rounded border p-2" required type="email" autoComplete="email" value={email} onChange={event=>setEmail(event.target.value)}/></label>
+   <label className="mt-3 block text-sm">{mail[6]}<input className="mt-1 block w-full rounded border p-2" required type="password" autoComplete="off" value={password} onChange={event=>setPassword(event.target.value)}/></label>
+   <button className={action+' mt-3 w-full'} type="submit" disabled={busy}>{t.connect}</button>
+   {error&&<p role="alert">{w[1]}</p>}
+  </form></div>;
 }
 function TravelBookletSignIn({checkout,testMode}:{checkout:boolean,testMode:boolean}){
  const {language}=useLanguage();const t=bookletLabels(language),w=liveWords(language);
@@ -538,7 +583,16 @@ function TravelBookletSignIn({checkout,testMode}:{checkout:boolean,testMode:bool
 function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readiness:Readiness,token:string}){
  const {language}=useLanguage();const t=bookletLabels(language),w=liveWords(language);
  const transferCopy=language==='ar'?TRANSFER_COPY.ar:language==='fr'?TRANSFER_COPY.fr:TRANSFER_COPY.en;
- const isAdmin=useVerifiedAdmin();
+ const mail=ADMIN_EMAIL_COPY[language];
+ const [adminForToken,setAdminForToken]=useState('');
+ const isAdmin=adminForToken===token;
+ useEffect(()=>{
+  const c=new AbortController();
+  void callApi('admin-status',token,undefined,c.signal).then(r=>r.json()).then(data=>{
+   if(!c.signal.aborted)setAdminForToken(data.admin===true?token:'');
+  }).catch(()=>{if(!c.signal.aborted)setAdminForToken('');});
+  return ()=>c.abort();
+ },[token]);
  const [d17,setD17]=useState(false),[receiptChannel,setReceiptChannel]=useState<'biat'|'d17'>('biat');
  const [receiptFile,setReceiptFile]=useState<File|null>(null);
 
@@ -547,6 +601,7 @@ function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readine
  const [method,setMethod]=useState<'stripe'|'transfer'>(readiness.stripe?'stripe':'transfer');
  const [bank,setBank]=useState<{details:Bank,reference:string}|null>(null),[reader,setReader]=useState<string|null>(null);
  const [adminOrders,setAdminOrders]=useState<Order[]|null>(null),[adminBusy,setAdminBusy]=useState(false);
+ const [pendingEmails,setPendingEmails]=useState<PendingEmail[]>([]);
  const path=checkout?BOOKLET_CHECKOUT:MY_BOOKLETS;
  const paid=orders.find(o=>o.slug==='route-des-ksour'&&o.status==='paid');
  const pending=orders.find(o=>o.slug==='route-des-ksour'&&o.status==='pending');
@@ -558,7 +613,7 @@ function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readine
   try{const r=await callApi('list',token,undefined,signal);const d=await r.json();if(!Array.isArray(d.orders))throw new Error('invalid_orders');if(!signal?.aborted){setOrders(d.orders);setD17(d.d17===true);if(!d.orders.some((o:Order)=>o.status==='paid'))setReader(null);}}
   catch{if(!signal?.aborted){setOrders([]);setReader(null);setError(w[1])}}finally{if(!signal?.aborted)setLoading(false)}
  }
- useEffect(()=>{const c=new AbortController();setOrders([]);setReader(null);setBank(null);setAdminOrders(null);void load(c.signal);return()=>c.abort();},[token]);
+ useEffect(()=>{const c=new AbortController();setOrders([]);setReader(null);setBank(null);setAdminOrders(null);setPendingEmails([]);void load(c.signal);return()=>c.abort();},[token]);
  async function start(){
   if(!readiness[method]||busy)return;
   setBusy(true);setError('');setNotice('');
@@ -620,13 +675,33 @@ function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readine
  }
  async function loadAdmin(){
   setAdminBusy(true);setError('');
-  try{const d=await(await callApi('admin-list',token)).json();if(!Array.isArray(d.orders))throw new Error('invalid_orders');setAdminOrders(d.orders);}
+  try{
+   const [d,n]=await Promise.all(['admin-list','admin-notifications'].map(async name=>(await callApi(name,token)).json()));
+   if(!Array.isArray(d.orders)||!Array.isArray(n.orders))throw new Error('invalid_orders');
+   setAdminOrders(d.orders);setPendingEmails(n.orders);
+  }
   catch{setError(w[1])}finally{setAdminBusy(false)}
+ }
+ function setEmailStatus(status:unknown){
+  setNotice(status==='sent'?mail[2]:status==='review'?mail[4]:status==='disabled'?mail[5]:mail[3]);
+ }
+ async function retryEmail(orderId:string){
+  if(!isAdmin||adminBusy)return;
+  setAdminBusy(true);setError('');
+  try{
+   const result=await (await callApi('admin-retry-notification',token,{orderId})).json();
+   setEmailStatus(result.notification);
+   await loadAdmin();
+  }catch{setError(w[1]);}finally{setAdminBusy(false);}
  }
  async function approve(orderId:string,bankReference:string,confirmedReceived:boolean){
   if(!isAdmin||!confirmedReceived||adminBusy)return;
   setAdminBusy(true);setError('');
-  try{await callApi('admin-confirm',token,{orderId,bankReference,confirmedReceived,amount:9900});await loadAdmin();await load();}
+  try{
+   const result=await (await callApi('admin-confirm',token,{orderId,bankReference,confirmedReceived,amount:9900})).json();
+   setEmailStatus(result.notification);
+   await loadAdmin();await load();
+  }
   catch{setError(w[1])}finally{setAdminBusy(false)}
  }
  return <div dir={language==='ar'?'rtl':'ltr'} className="bg-[#FAF6EB] px-3 py-4 pb-8 text-[#292725]"><SEOHead title={(checkout?t.buy:t.mine)+' | Dalil Tounes'} description={t.intro} currentPath={path} noindex={true}/>
@@ -654,7 +729,10 @@ function LiveTravelBooklets({checkout,readiness,token}:{checkout:boolean,readine
   {paid?<div className="mt-3 grid gap-2"><p role="status" className="text-sm font-medium">{transferCopy.ready}</p><button type="button" disabled={busy} className={action+' w-full disabled:opacity-50'} onClick={()=>void getFile('html',true)}><BookOpen className="h-4 w-4"/>{t.app}</button><button type="button" disabled={busy} className={secondary+' w-full disabled:opacity-50'} onClick={()=>void getFile('html')}><Download className="h-4 w-4"/>{t.offline}</button><button type="button" disabled={busy} className={secondary+' w-full disabled:opacity-50'} onClick={()=>void getFile('pdf')}><FileText className="h-4 w-4"/>{t.pdf}</button></div>:<><p className="mt-2 flex items-center gap-2 text-xs text-gray-600"><Lock className="h-4 w-4"/>{pending?t.waitText:t.locked}</p>{!checkout&&<Link to={BOOKLET_CHECKOUT} className={action+' mt-3 w-full'}>{t.buy}</Link>}</>}
   </section>
   {reader&&paid&&<section className={panel}><button type="button" className={secondary+' mb-2 text-xs'} onClick={()=>setReader(null)}>{w[20]}</button><p className="mb-2 text-xs text-gray-600">{w[28]}</p><iframe title={t.app} srcDoc={reader} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" className="h-[75vh] w-full rounded-lg border border-[#D9C9A4] bg-white"/></section>}
-  {isAdmin&&<section className={panel}><h2 className="font-serif text-lg">{w[21]}</h2><button type="button" disabled={adminBusy} className={secondary+' mt-2'} onClick={()=>void loadAdmin()}>{w[22]}</button>{adminOrders&&adminOrders.length===0&&<p className="mt-2 text-xs">{w[23]}</p>}{adminOrders?.map(o=><TransferReview key={o.id} order={o} busy={adminBusy} words={w} proofLabel={transferCopy.view} onView={viewReceipt} onApprove={approve}/>)}</section>}
+  {isAdmin&&<section className={panel}><h2 className="font-serif text-lg">{w[21]}</h2><button type="button" disabled={adminBusy} className={secondary+' mt-2'} onClick={()=>void loadAdmin()}>{w[22]}</button>{adminOrders&&adminOrders.length===0&&<p className="mt-2 text-xs">{w[23]}</p>}{adminOrders?.map(o=><TransferReview key={o.id} order={o} busy={adminBusy} words={w} proofLabel={transferCopy.view} onView={viewReceipt} onApprove={approve}/>)}{pendingEmails.length>0&&<div className="mt-4"><h3 className="font-medium">{mail[0]}</h3>
+   {pendingEmails.map(o=><div key={o.id} className="mt-2 text-sm"><p className="break-all">{date(o.paid_at)} · {o.id}</p>{o.retryable?
+    <button className={secondary} disabled={adminBusy} onClick={()=>void retryEmail(o.id)}>{mail[1]}</button>:<p>{mail[4]}</p>}</div>)}
+  </div>}</section>}
   <Link to={DETAIL} className={secondary+' w-full'}>{t.read}</Link>
  </div></div>;
 }
