@@ -57,5 +57,15 @@ try{
  await page.locator('.bs-preview header select').selectOption('ar');await wait(page.getByRole('button',{name:'خدماتي',exact:true}));assert.equal(await page.locator('.bs-preview').getAttribute('dir'),'rtl');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');
  pass('Arabic RTL and compact mobile viewport');
+ await page.reload();await wait(page.getByRole('button',{name:'Charger l’exemple comptable',exact:true}));
+ await page.getByRole('button',{name:'Charger l’exemple comptable',exact:true}).click();
+ await wait(customer.getByRole('heading',{name:'Cabinet Horizon — Démo'}));
+ await wait(service);await gone(shop);assert.equal(await page.locator('.bs-service').count(),5);
+ await service.click();dialog=page.getByRole('dialog');
+ await wait(dialog.getByRole('button',{name:/Tenue comptable/}));
+ await dialog.getByRole('button',{name:/Tenue comptable/}).click();
+ await wait(dialog.getByRole('button',{name:'Demander un devis',exact:true}));
+ await dialog.getByRole('button',{name:/Fermer la boutique/}).click();await gone(dialog);
+ pass('Fictional accounting cabinet has five services and no empty Boutique');
  assert.deepEqual(errors,[]);assert.equal(writes,0);console.log('Business Services browser fixture passed: '+checks+' checks, no external writes');
 }finally{await browser?.close();await server?.close();await rm(dir,{recursive:true,force:true});}
