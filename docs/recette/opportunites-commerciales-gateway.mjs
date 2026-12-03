@@ -31,6 +31,7 @@ const spec={
  list:{fields:['scope_id'],sql:'select request_id,title,description,category,governorate,city,urgency,deadline,budget_min,budget_max,expires_at,slots_used,unlock_status from dalil_opportunities_pilot.list_opportunities($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
  notifications:{fields:['scope_id'],sql:'select request_id,category,governorate,city,urgency,invited_at,read_at,expires_at from dalil_opportunities_pilot.list_notifications($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
  mark_notification_read:{fields:['request_id','scope_id'],sql:'select dalil_opportunities_pilot.mark_notification_read($1::uuid,$2::uuid,$3::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id)]},
+ push_config:{fields:['scope_id'],sql:'select dalil_opportunities_pilot.push_config($1::uuid,$2::text) as result',params:b=>[scope(b.scope_id)]},
  push_status:{fields:['scope_id','endpoint'],sql:'select dalil_opportunities_pilot.push_status($1::uuid,$2::text,$3::text) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint)]},
  push_subscribe:{fields:['scope_id','endpoint','p256dh','auth','language','consent'],sql:'select dalil_opportunities_pilot.push_subscribe($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::boolean) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint),pushKey(b.p256dh,87),pushKey(b.auth,22),oneOf(b.language,['fr','ar','en','it','ru']),boolean(b.consent)]},
  push_unsubscribe:{fields:['scope_id','endpoint'],sql:'select dalil_opportunities_pilot.push_unsubscribe($1::uuid,$2::text,$3::text) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint)]},
@@ -89,6 +90,10 @@ export async function handlePilotAction({auth,db},authorization,body){
    const value=rows[0].result;
    if(action==='balance'){
      if(!Number.isInteger(value)||value<0)return response(500,'internal_error');
+   }else if(action==='push_config'){
+     if(!value||typeof value.enabled!=='boolean')return response(500,'internal_error');
+     if(value.enabled&& (typeof value.publicKey!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(value.publicKey)))return response(500,'internal_error');
+     return response(200,'ok',value.enabled?{enabled:true,publicKey:value.publicKey}:{enabled:false});
    }else if(action==='push_status'){
      if(typeof value!=='boolean')return response(500,'internal_error');
    }else if(action==='submit'){
