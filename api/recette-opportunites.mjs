@@ -10,9 +10,9 @@ const BRANCHES=['preview/opportunites-commerciales-site','preview/opportunites-c
 const HOURS=8;
 const PROFILE='demo-pro';
 const FIXTURES=[
- {id:'mariage',title:'Buffet pour un mariage fictif',description:'120 invités à Sousse. Recherche d’un traiteur.',phone:'00000000',budget_min:'2500',budget_max:'3500'},
- {id:'entreprise',title:'Repas pour une entreprise fictive',description:'30 repas pour une réunion professionnelle à Sousse.',phone:'00000001',budget_min:'300',budget_max:'600'},
- {id:'anniversaire',title:'Buffet pour un anniversaire fictif',description:'20 personnes à Sousse.',phone:'00000002',budget_min:'200',budget_max:'400'},
+ {id:'mariage',title:'Buffet pour un mariage fictif',description:'120 invités à Sousse. Recherche d’un traiteur.',phone:'+21600000000',budget_min:'2500',budget_max:'3500'},
+ {id:'entreprise',title:'Repas pour une entreprise fictive',description:'30 repas pour une réunion professionnelle à Sousse.',phone:'+21600000001',budget_min:'300',budget_max:'600'},
+ {id:'anniversaire',title:'Buffet pour un anniversaire fictif',description:'20 personnes à Sousse.',phone:'+21600000002',budget_min:'200',budget_max:'400'},
 ];
 const reasons=['invalid_contact','quote_refused','no_reply','other'];
 const safe=(a,b)=>timingSafeEqual(createHash('sha256').update(String(a)).digest(),createHash('sha256').update(String(b)).digest());
@@ -47,9 +47,9 @@ function workflow(p,now) {
   for(const f of FIXTURES){
     const input={requesterKind:'individual',type:'service_provider_search',urgency:'normal',title:f.title,description:f.description,contact_name:'Client DEMO '+f.id,city:'Sousse',governorate:'Sousse',category:'Traiteur',deadline,company_name:'',contact_phone:f.phone,contact_email:'contact@example.invalid',sameWhatsApp:true,whatsapp:'',budget_min:f.budget_min,budget_max:f.budget_max,consent:true};
     const submitted=submitPilotRequest(state,input,'phone',f.id,start);
-    if(submitted.result!=='submitted')throw new Error('fixture_invalid');
+    if(submitted.result!=='submitted')throw new Error('recipe_fixture_submission_failed');
     const approved=approvePilotRequest(submitted.state,f.id,start);
-    if(approved.result!=='approved')throw new Error('fixture_invalid');
+    if(approved.result!=='approved')throw new Error('recipe_fixture_approval_failed');
     state=approved.state;
   }
   for(const e of p.events) {
@@ -127,5 +127,12 @@ export default function handler(req,res) {
   const result=handleRecipe(req,process.env);
   for(const [k,v] of Object.entries(result.headers))res.setHeader(k,v);
   res.status(result.status).send(result.body);
- }catch{res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex');res.status(500).send('Recette temporairement indisponible.');}
+ }catch(error){
+  // Log only a fixed classification; never log cookies, form contents, credentials or contact details.
+  const code=['recipe_fixture_submission_failed','recipe_fixture_approval_failed'].includes(error?.message)?error.message:'recipe_internal_error';
+  console.error('[opportunities-recipe]',code);
+  for(const [k,v] of Object.entries(headers))res.setHeader(k,v);
+  res.setHeader('Set-Cookie',clearCookie);
+  res.status(500).send(login('La recette a rencontré une erreur. Votre session fictive a été réinitialisée.'));
+ }
 }
