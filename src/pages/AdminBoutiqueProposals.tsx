@@ -7,7 +7,7 @@ import AdminBoutiqueChanges from './AdminBoutiqueChanges';
 type Proposal = {
   id: string; user_id: string; entreprise_id: string; title: string;
   category: string | null; description: string; mode: 'quote'|'order';
-  price: number|null; photo_path: string|null; status: 'pending'|'approved'|'rejected';
+  price: number|null; photo_path: string|null; catalogue_kind:'product'|'service'; status: 'pending'|'approved'|'rejected';
   created_at: string;
 };
 
@@ -24,7 +24,7 @@ export default function AdminBoutiqueProposals() {
   const load = useCallback(async () => {
     if (!user?.id || !admin) return;
     const {data,error} = await supabase.from('dalil_boutique_product_requests')
-      .select('id,user_id,entreprise_id,title,category,description,mode,price,photo_path,status,created_at')
+      .select('id,user_id,entreprise_id,title,category,description,mode,price,photo_path,catalogue_kind,status,created_at')
       .eq('status','pending').order('created_at',{ascending:true}).limit(100);
     if (error) { setFeedback('Impossible de charger les propositions.'); return; }
     const proposals = (data ?? []) as Proposal[];
@@ -111,9 +111,10 @@ export default function AdminBoutiqueProposals() {
         {row.category && <p className="mt-2 text-sm">Catégorie : {row.category}</p>}
         <p className="mt-2 whitespace-pre-wrap text-sm">{row.description || 'Aucune description'}</p>
         <p className="mt-2 text-sm">{row.mode==='quote'?'Sur devis':`Prix proposé : ${row.price ?? '—'} TND`}</p>
+        {row.catalogue_kind==='service'&&!row.photo_path&&<p className="mt-3 text-xs">Prestation sans photo</p>}
         {row.photo_path && (images[row.id] ? <img src={images[row.id]} alt={`Photo proposée pour ${row.title}`} className="mt-3 max-h-64 w-full rounded-lg object-contain" /> : <p className="mt-3 text-xs">Photo privée en cours de chargement ou inaccessible</p>)}
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={busy===row.id || !row.photo_path || !images[row.id]} onClick={()=>void publish(row.id)} className="rounded-lg bg-[#8f2530] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy===row.id || (!row.photo_path ? row.catalogue_kind!=='service' : !images[row.id])} onClick={()=>void publish(row.id)} className="rounded-lg bg-[#8f2530] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {busy===row.id?'Traitement…':'Valider et publier'}
           </button>
           <button type="button" disabled={busy===row.id} onClick={()=>void reject(row.id)} className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800 disabled:opacity-60">
