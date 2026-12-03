@@ -33,7 +33,7 @@ jobs:
       - name: Tests JavaScript (donnees fictives)
         run: |
           node --version
-          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs
+          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs docs/recette/test-opportunites-push-worker.mjs
       - name: PostgreSQL local et temporaire
         run: |
           set -euo pipefail
@@ -50,6 +50,7 @@ jobs:
           bash docs/recette/test-opportunites-concurrence.sh dalil-recipe-db
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-emploi-recommandations.sql
           bash docs/recette/test-opportunites-auth.sh dalil-recipe-db
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-push.sql
       - name: Installer les dependances verrouillees
         if: ${{ !cancelled() }}
         id: deps
