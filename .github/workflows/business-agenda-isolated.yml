@@ -113,3 +113,7 @@ jobs:
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-delivery-fixture.sql
+      - name: Test independent agenda device registration and opt-out
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-device-fixture.sql
