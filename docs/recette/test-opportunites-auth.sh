@@ -43,4 +43,19 @@ if [[ "$ready" != true ]]; then
   docker logs --tail 30 dalil-recipe-auth 2>&1 | sed -E 's#postgres://[^ ]+#postgres://[redacted]#g'
   exit 1
 fi
-node --test docs/recette/test-opportunites-auth.mjs
+if ! node --test docs/recette/test-opportunites-auth.mjs; then
+  # Only fixed diagnostic fields from the disposable server; never print
+  # credentials, tokens, full requests, response bodies, or SQL parameters.
+  docker logs --tail 80 dalil-recipe-auth 2>&1 | node --input-type=module -e '
+    let input="";
+    for await(const part of process.stdin)input+=part;
+    for(const line of input.split("\n")){
+      try{
+        const entry=JSON.parse(line);
+        if(!["error","fatal","warn","panic"].includes(entry.level))continue;
+        const clean=value=>String(value??"").replace(/postgres(?:ql)?:\/\/[^\s]+/g,"[db-url]").replace(/eyJ[A-Za-z0-9._-]+/g,"[jwt]").replace(/Bearer\s+\S+/gi,"[token]").replace(/password\s*[:=]\s*[^\s,]+/gi,"password=[redacted]").slice(0,800);
+        console.log(JSON.stringify({level:entry.level,msg:clean(entry.msg),error:clean(entry.error),status:entry.status}));
+      }catch{}
+    }'
+  exit 1
+fi
