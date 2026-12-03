@@ -47,7 +47,9 @@ BEGIN
  IF c IS NULL THEN RAISE EXCEPTION 'Third claim missing'; END IF;
  delivery:=(c->>'id')::uuid;claim:=(c->>'claim')::uuid;
  UPDATE business_agenda_private.agenda_push_queue SET claim_until=clock_timestamp()-interval '1 second' WHERE delivery_id=delivery;
- IF public.dalil_agenda_push_claim() IS NOT NULL OR (SELECT delivery_state FROM business_agenda_private.agenda_push_queue WHERE delivery_id=delivery)<>'unknown' THEN RAISE EXCEPTION 'Ambiguous send retried'; END IF;
+ second:=public.dalil_agenda_push_claim();
+ IF second IS NOT NULL THEN RAISE EXCEPTION 'Abandoned claim reused'; END IF;
+ IF (SELECT delivery_state FROM business_agenda_private.agenda_push_queue WHERE delivery_id=delivery) IS DISTINCT FROM 'unknown' THEN RAISE EXCEPTION 'Abandoned claim not marked unknown'; END IF;
  PERFORM public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_action','id',appt3,'hash',repeat('7',64),'action','cancel'));
  PERFORM public.dalil_agenda_push_tick(); c:=public.dalil_agenda_push_claim();
  IF c IS NULL THEN RAISE EXCEPTION 'Cancellation claim missing'; END IF;
