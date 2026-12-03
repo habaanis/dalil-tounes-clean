@@ -124,7 +124,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
  <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className={role==='pro'?primary:button} aria-pressed={role==='pro'} onClick={()=>page('pro')}>{t.pro}</button><button type="button" disabled={busy} className={role==='customer'?primary:button} aria-pressed={role==='customer'} onClick={()=>page('customer')}>{t.customer}</button></div>
  {message&&<p role={message==='saved'?'status':'alert'} className="text-sm">{t[message]}</p>}
  {role==='pro'&&settings&&<PilotInbox key={ownerId+':'+scopeId+':owner'} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} version={noticeVersion}/>}
- {role==='customer'&&customer&&cap&&customer.reservation_id===cap.id&&<PilotInbox key={ownerId+':'+scopeId+':'+cap.id+':'+cap.token} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} cap={cap} version={noticeVersion}/>}
+ {role==='customer'&&customer&&cap&&customer.reservation_id===cap.id&&<PilotInbox key={ownerId+':'+scopeId+':'+cap.id} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} cap={cap} version={noticeVersion}/>}
  {!settings?<><p role="status">{t.loading}</p><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></>:role==='pro'?<>
  <details className={panel}><summary className="font-semibold">{t.settings}</summary>
  <fieldset disabled={busy} className="mt-3 space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.enabled} onChange={e=>setSettings({...settings,enabled:e.target.checked})}/>{t.enabled}</label>
