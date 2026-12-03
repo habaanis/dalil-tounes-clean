@@ -13,8 +13,8 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 });
 import { Tables } from '../lib/dbTables';
 import { detectIntent, getCategoryRoute, getCategoryDisplayName, PageCategorie } from '../lib/intentDetection';
-import { FORCE_ENTERPRISE_ONLY } from '../config/searchMode';
-import { expandQuery, rankItemByQuery, MIN_CHARS } from '../lib/searchSynonyms';
+import '../config/searchMode';
+import { MIN_CHARS } from '../lib/searchSynonyms';
 import { expandCityVariants } from '../lib/geoAliases';
 import { buildEntrepriseUrl } from '../lib/url';
 import { useLanguage } from '../context/LanguageContext';

@@ -2,7 +2,7 @@ import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertificati
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import { useState } from 'react';
 import { Clock, Phone, ChevronDown } from 'lucide-react';
-import { isCurrentlyOpen, translateOpenStatus, translateClosedStatus } from '../lib/horaireUtils';
+import { isCurrentlyOpen } from '../lib/horaireUtils';
 import { cleanArabicField } from '../lib/textNormalization';
 import GoogleRatingSummary from './GoogleRatingSummary';
 import { getCoverImageUrl } from '../lib/imagekitUtils';

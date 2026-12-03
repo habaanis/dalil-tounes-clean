@@ -1,17 +1,6 @@
 import { motion } from 'framer-motion';
 import { useLanguage } from '../context/LanguageContext';
-import {
-  Building2,
-  Users,
-  Briefcase,
-  GraduationCap,
-  HeartPulse,
-  ShoppingBag,
-  ShoppingCart,
-  Landmark,
-  PartyPopper,
-  Home
-} from 'lucide-react';
+import { Users, GraduationCap, HeartPulse, ShoppingBag, Landmark, PartyPopper } from 'lucide-react';
 
 interface NavButton {
   id: string;

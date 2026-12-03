@@ -2,7 +2,7 @@ import { applyCertificationFilter } from '../lib/businessCertification';
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import { hasGreenBusinessCard } from '../lib/businessCardPresentation';
 import { getShopFilterId, getShopFilterLabel, matchesShopFilter, SHOP_PAGE } from '../lib/shopFilters';
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { dedupeByAirtableId } from '../lib/dedupeByAirtableId';
@@ -14,12 +14,12 @@ import { submitLegacySuggestion } from '../lib/businessRegistration';
 import { getHashQueryParams } from '../lib/url';
 import { readParams } from '../lib/urlParams';
 import { buildEntrepriseUrl } from '../lib/slugify';
-import { RPC, Tables } from '../lib/dbTables';
+import { Tables } from '../lib/dbTables';
 import { FINANCE_SUBCATEGORIES } from '../lib/entrepriseCategories';
 import { Search, MapPin, Phone, Mail, Building2, X, Award, ArrowRight, ShieldCheck, Clock, QrCode, Calendar, Network, PackageSearch } from 'lucide-react';
 import { Toast } from '../components/Toast';
 import BusinessNeedForm from '../components/BusinessNeedForm';
-import { normalizeText, removeArabicDiacritics, extractFrenchName, cleanSearchTerm, cleanArabicField } from '../lib/textNormalization';
+import { normalizeText, extractFrenchName, cleanSearchTerm, cleanArabicField } from '../lib/textNormalization';
 import { getSearchVariants } from '../lib/searchVariants';
 import { rankBusinessSearchRows } from '../lib/businessSearchRelevance';
 import { findSearchCorrection, isArabicSearch, isNewSearchSuggestion, type SearchCorrection } from '../lib/searchCorrection';
@@ -27,13 +27,8 @@ import { BusinessCardWithActivity, type BusinessActivity } from '../components/B
 import { BusinessCardPreview, type BusinessCardPreviewLanguage } from '../components/BusinessCardPreview';
 import { CvBusinessSharingInfo } from '../components/CvBusinessSharingInfo';
 import SearchBar from '../components/SearchBar';
-import { getSubscriptionPriority } from '../lib/subscriptionHelper';
-import {
-  readBusinessesCache,
-  prefetchBusinessesData,
-  subscribeBusinessesData,
-  type BusinessRow,
-} from '../lib/businessesCache';
+import '../lib/subscriptionHelper';
+import { readBusinessesCache, prefetchBusinessesData, subscribeBusinessesData } from '../lib/businessesCache';
 import { extractMainCategory, getAllKeywords } from '../lib/categoryDisplay';
 import StructuredData from '../components/StructuredData';
 import { generateCollectionPageSchema } from '../lib/structuredDataSchemas';

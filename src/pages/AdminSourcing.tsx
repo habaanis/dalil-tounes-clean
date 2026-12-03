@@ -4,7 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { supabase, SUPABASE_URL } from '../lib/BoltDatabase';
-import { CheckCircle, MapPin, Phone, Building2, Tag, Map, Navigation, Maximize2, Minimize2, Filter, ExternalLink, AlertCircle, Loader, Eye } from 'lucide-react';
+import { CheckCircle, MapPin, Tag, Navigation, Maximize2, Minimize2, Filter, ExternalLink, AlertCircle, Loader, Eye } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTranslation } from '../lib/i18n';
 
