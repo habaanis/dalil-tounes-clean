@@ -68,3 +68,9 @@ Chaque exécution doit consigner dans le journal durable : date/heure, sources c
 - CVthèque : 0 profil public et 0 demande de contact au contrôle. Règles d'accès et transitions contrôlées précédemment ; recette réelle avec deux comptes distincts non effectuée. Alertes publiques désactivées, 0 abonnement actif et 0 livraison au contrôle précédent. Ne pas activer sans preuve de réception. Lien candidat : https://dalil-tounes.com/candidate-profile ; PWA : https://appli.dalil-tounes.com/candidate-profile.
 - Règle permanente de communication inscrite et relue dans AGENTS.md des deux branches Dalil et de la branche France : terminer chaque bilan par « Ce que je dois faire » et « Ce que tu dois faire ». Aucun changement de fonctionnalité dans cette mise à jour documentaire.
 - Clôture suspendue : recontrôle des sources des offres, bilan automatique réel, recette contact et notifications. Aucun faux candidat ni notification à un tiers.
+
+
+### Recette du 04/12/2026 à 00h36
+- Propriétaire : confirmation verte reçue puis validation administrative du profil de test. Supabase : 1 profil public, métier cuisinier à Sousse, 0 demande de mise en relation. Enregistrement et publication confirmés ; test recruteur depuis une session distincte encore requis.
+- Echéances : 93 offres published hors délai et 184 arrivant à échéance les 4 (4) et 5 décembre (180). Tentatives d'ouverture des quatre sources du 4 décembre (Tanitjobs 2070127, 2070258, 2070262 et Keejob 249498) : accès impossible via le navigateur de recherche. Aucune validité renouvelée ni suppression effectuée. Les 180 autres restent à contrôler.
+- Tâche Emploi active, prochaine exécution 04/12 à 08h ; dernier bilan disponible 27/11, partial. Réception effective des notifications non prouvée, alertes publiques maintenues désactivées. Clôture non validée.
