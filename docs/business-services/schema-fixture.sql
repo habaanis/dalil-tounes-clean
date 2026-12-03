@@ -123,3 +123,41 @@ DO $$BEGIN
 END$$;
 RESET ROLE;
 \echo 'Business Services proposal permission fixture passed'
+
+-- Label storage: fictitious owners and published scopes only.
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('is_anonymous',COALESCE(current_setting('request.jwt.claim.anonymous',true),'false')='true')$$;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+GRANT SELECT ON public.professional_profile_access TO authenticated;
+
+\ir labels-proposed.sql
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ IF public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fr','Nos missions') IS DISTINCT FROM 'Nos missions' THEN RAISE EXCEPTION 'Label not saved'; END IF;
+ PERFORM public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ar','خدماتنا');
+ IF (SELECT count(*) FROM public.dalil_business_services_labels)<>2 THEN RAISE EXCEPTION 'Owner cannot read saved languages'; END IF;
+ BEGIN PERFORM public.dalil_owner_set_services_label('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','fr','Invalid'); RAISE EXCEPTION 'Non-pilot label accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','xx','Invalid'); RAISE EXCEPTION 'Invalid locale accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN PERFORM public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fr',repeat('x',29)); RAISE EXCEPTION 'Long label accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN PERFORM public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fr','<script>'); RAISE EXCEPTION 'Markup accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN UPDATE public.dalil_business_services_labels SET label='Direct write'; RAISE EXCEPTION 'Direct write accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END$$;
+SELECT set_config('request.jwt.claim.anonymous','true',false);
+DO $$BEGIN BEGIN PERFORM public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fr','Invalid'); RAISE EXCEPTION 'Anonymous session accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END$$;
+SELECT set_config('request.jwt.claim.anonymous','false',false);
+RESET ROLE;
+SET ROLE anon;
+DO $$BEGIN IF EXISTS(SELECT 1 FROM public.dalil_business_services_labels) THEN RAISE EXCEPTION 'Hidden labels public'; END IF; END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SET ROLE anon;
+DO $$BEGIN IF (SELECT count(*) FROM public.dalil_business_services_labels)<>2 THEN RAISE EXCEPTION 'Published labels unavailable'; END IF; END$$;
+RESET ROLE;
+SET ROLE authenticated;
+DO $$BEGIN
+ IF public.dalil_owner_set_services_label('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','fr','') IS DISTINCT FROM '' THEN RAISE EXCEPTION 'Reset not confirmed'; END IF;
+ IF (SELECT count(*) FROM public.dalil_business_services_labels)<>1 THEN RAISE EXCEPTION 'Reset affected other language'; END IF;
+END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+\echo 'Business Services label permissions and reset fixture passed'
