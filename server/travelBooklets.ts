@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { validId, isUuid, stripeSessionMatches, stripePriceMatches, saleEnvironmentAllowed, safeAssetPath } from './carnets-policy.mjs';
+import { validId, isUuid, stripeSessionMatches, stripePriceMatches, saleEnvironmentAllowed, safeAssetPath, receiptMime } from './carnets-policy.mjs';
 
 const SLUG = 'route-des-ksour';
 const BUCKET = 'dalil-travel-booklets';
@@ -13,7 +13,14 @@ function config(){
   const service=E.TRAVEL_BOOKLETS_SUPABASE_SERVICE_ROLE_KEY||'';
   // Preview must never connect to the production Dalil Tounes project.
   if(E.VERCEL_ENV!=='production'&&url==='https://kmvjegbtroksjqaqliyv.supabase.co')return null;
-  return E.TRAVEL_BOOKLETS_BACKEND_ENABLED==='true' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && anon && service ? {url,anon,service}:null;
+  const publicKey=anon.startsWith('sb_publishable_')||anonJwt(anon,url);
+  return E.TRAVEL_BOOKLETS_BACKEND_ENABLED==='true' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && publicKey && service ? {url,anon,service}:null;
+}
+function anonJwt(key:string,url:string){
+  try{
+    const claims=JSON.parse(Buffer.from(key.split('.')[1]||'','base64url').toString('utf8'));
+    return claims.role==='anon'&&claims.ref===new URL(url).hostname.split('.')[0];
+  }catch{return false;}
 }
 function dbConfig(){const c=config();if(!c)fail(503,'backend_closed');return c;}
 function stripeConfig(){
@@ -21,14 +28,20 @@ function stripeConfig(){
   const webhook=E.TRAVEL_BOOKLETS_STRIPE_WEBHOOK_SECRET||'';
   const account=E.TRAVEL_BOOKLETS_STRIPE_ACCOUNT_ID||'';
   const live=E.TRAVEL_BOOKLETS_STRIPE_MODE==='live';
-  if(!['live','test'].includes(E.TRAVEL_BOOKLETS_STRIPE_MODE||'')||!secret.startsWith(live?'sk_live_':'sk_test_')||!webhook.startsWith('whsec_')||!validId(account,'acct_'))return null;
+  if(!['live','test'].includes(E.TRAVEL_BOOKLETS_STRIPE_MODE||'')||!(live?secret.startsWith('sk_live_'):/^(sk_test_|rk_test_|rkcs_)/.test(secret))||!webhook.startsWith('whsec_')||!validId(account,'acct_'))return null;
   if(live&&(E.VERCEL_ENV!=='production'||E.TRAVEL_BOOKLETS_LIVE_APPROVED!=='true'))return null;
   if(!live&&E.VERCEL_ENV==='production')return null;
   return {secret,webhook,account,live};
 }
 function bankConfig(){
+  if(E.VERCEL_ENV!=='production'){
+    return E.TRAVEL_BOOKLETS_TEST_TRANSFER_ENABLED==='true'&&saleEnvironmentAllowed(E)
+      ? {beneficiary:'DALIL TOUNES — TEST / TEST ONLY',bank:'BIAT — TEST ONLY',rib:'TEST — AUCUN VIREMENT',d17:'TEST — AUCUN TRANSFERT'}
+      : null;
+  }
   const beneficiary=E.TRAVEL_BOOKLETS_BANK_BENEFICIARY?.trim(),bank=E.TRAVEL_BOOKLETS_BANK_NAME?.trim(),rib=E.TRAVEL_BOOKLETS_BANK_RIB?.trim();
-  return beneficiary&&bank&&rib?{beneficiary,bank,rib}:null;
+  const d17=E.TRAVEL_BOOKLETS_D17_NUMBER?.trim();
+  return beneficiary&&bank&&rib?{beneficiary,bank,rib,d17}:null;
 }
 async function auth(req:Request){
   const c=dbConfig(),token=req.headers.get('authorization')||'';
@@ -47,7 +60,7 @@ async function admin(user:{id:string,token:string}){
 async function db(path:string,body?:unknown){
   const c=dbConfig();
   const r=await fetch(c.url+'/rest/v1/'+path,{method:body===undefined?'GET':'POST',headers:{apikey:c.service,Authorization:'Bearer '+c.service,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
-  if(!r.ok){const e=await r.json().catch(()=>({}));if(['sales_closed','existing_pending_order','order_not_pending','payment_mismatch','edition_missing','session_conflict','transfer_reference_conflict','duplicate_payment_conflict'].includes(e.message)||e.code==='23505')fail(409,'order_conflict');fail(503,'database_unavailable');}
+  if(!r.ok){const e=await r.json().catch(()=>({}));if(['sales_closed','existing_pending_order','order_not_pending','payment_mismatch','edition_missing','session_conflict','transfer_reference_conflict','duplicate_payment_conflict','receipt_order_unavailable','receipt_required'].includes(e.message)||e.code==='23505')fail(409,'order_conflict');fail(503,'database_unavailable');}
   return await r.json();
 }
 function query(table:string,params:Record<string,string>){return table+'?'+new URLSearchParams(params).toString();}
@@ -62,15 +75,17 @@ async function readiness(){
   const open=saleEnvironmentAllowed(E)&&c.sales_enabled===true&&editions.length>0;
   const taxMode=E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE;
   const stripe=!!(open&&c.stripe_enabled&&c.stripe_price_id&&stripeConfig()&&['inclusive_automatic','confirmed_manual'].includes(taxMode||''));
-  const transfer=!!(open&&c.transfer_enabled&&bankConfig()&&E.VERCEL_ENV==='production');
-  return {backend:true,stripe,transfer,testMode:E.VERCEL_ENV!=='production',authOrigin:dbConfig().url};
+  const transfer=!!(open&&c.transfer_enabled&&bankConfig());
+  const testMode=E.VERCEL_ENV!=='production';
+  return {backend:true,stripe,transfer,testMode,authOrigin:dbConfig().url,
+    ...(testMode&&E.TRAVEL_BOOKLETS_PREVIEW_TEST_ENABLED==='true'?{authKey:dbConfig().anon}:{})};
 }
 async function stripeFetch(path:string,body?:URLSearchParams,idempotencyKey?:string){
   const s=stripeConfig();if(!s)fail(503,'stripe_closed');
-  const headers:Record<string,string>={Authorization:'Bearer '+s.secret};
+  const headers:Record<string,string>={Authorization:'Bearer '+s.secret,'Stripe-Version':'2026-09-30.endive'};
   if(body)headers['Content-Type']='application/x-www-form-urlencoded';
   if(idempotencyKey)headers['Idempotency-Key']=idempotencyKey;
-  const r=await fetch('https://api.stripe.com/v1/'+path,{method:body?'POST':'GET',headers,body,cache:'no-store'});
+  const r=await fetch('https://api.stripe.com/v1/'+path,{method:body?'POST':'GET',headers,body,cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!r.ok)fail(502,'stripe_unavailable');
   return await r.json();
 }
@@ -83,7 +98,7 @@ async function verifyStripeAccount(){
 async function stripeSession(id:string){if(!validId(id,'cs_'))fail(400,'invalid_session');return stripeFetch('checkout/sessions/'+encodeURIComponent(id)+'?expand%5B%5D=line_items.data.price');}
 function returnOrigin(){
   const origin=E.TRAVEL_BOOKLETS_RETURN_ORIGIN||'';
-  const allowed=['https://dalil-tounes.com','https://appli.dalil-tounes.com'];
+  const allowed=E.VERCEL_ENV==='production'?['https://dalil-tounes.com','https://appli.dalil-tounes.com']:[];
   if(E.VERCEL_ENV!=='production'&&E.VERCEL_URL)allowed.push('https://'+E.VERCEL_URL);
   if(!allowed.includes(origin))fail(503,'return_origin_not_configured');
   return origin;
@@ -122,7 +137,7 @@ async function checkout(req:Request,user:{id:string,email:string}){
   const origin=returnOrigin();
   const form=new URLSearchParams({
     mode:'payment','line_items[0][price]':o.stripe_price_id,'line_items[0][quantity]':'1',
-    'payment_method_types[0]':'card','automatic_tax[enabled]':E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE==='inclusive_automatic'?'true':'false',
+    'allowed_payment_method_types[0]':'card','automatic_tax[enabled]':E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE==='inclusive_automatic'?'true':'false',
     'adaptive_pricing[enabled]':'false',
     customer_email:user.email,client_reference_id:o.id,
     'metadata[dalil_booklet_order_id]':o.id,'metadata[dalil_booklet_slug]':SLUG,
@@ -153,6 +168,90 @@ async function file(req:Request,user:{id:string}){
   if(format==='html'&&!/^\s*(?:<!doctype html>|<html\b)/i.test(new TextDecoder().decode(buffer.slice(0,512))))fail(503,'invalid_asset');
   return new Response(buffer,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="Dalil-Tounes-route-des-ksour.'+format+'"','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'X-Robots-Tag':'noindex, nofollow'}});
 }
+async function orderReceipt(orderId:string,withContent=false){
+  return (await db(query('dalil_booklet_receipts',{order_id:'eq.'+orderId,
+    select:withContent?'channel,mime_type,content,submitted_at':'channel,submitted_at',limit:'1'})))[0]??null;
+}
+async function submitReceipt(req:Request,user:{id:string}){
+  const params=new URL(req.url).searchParams;
+  const orderId=params.get('order'),channel=params.get('channel');
+  if(!isUuid(orderId)||(channel!=='biat'&&channel!=='d17'))fail(400,'invalid_receipt');
+  const o=await findOrder(orderId as string);
+  if(!o||o.user_id!==user.id||o.slug!==SLUG||o.method!=='transfer'||o.status!=='pending')fail(404,'receipt_order_unavailable');
+  if(await orderReceipt(o.id))return json({submitted:true});
+  if(channel==='d17'&&!bankConfig()?.d17)fail(400,'invalid_receipt');
+  const cap=1500000;
+  if(Number(req.headers.get('content-length'))>cap)fail(413,'receipt_too_large');
+  const reader=req.body?.getReader();
+  if(!reader)fail(400,'invalid_receipt');
+  const chunks:Uint8Array[]=[];
+  let size=0;
+  while(true){
+    const chunk=await reader.read();
+    if(chunk.done)break;
+    size+=chunk.value.byteLength;
+    if(size>cap){await reader.cancel();fail(413,'receipt_too_large');}
+    chunks.push(chunk.value);
+  }
+  const bytes=Buffer.concat(chunks,size),mime=receiptMime(bytes);
+  if(!mime||mime!==req.headers.get('content-type'))fail(415,'invalid_receipt_type');
+  await rpc('dalil_booklet_submit_receipt',{p_user_id:user.id,p_order_id:o.id,p_channel:channel,
+    p_mime_type:mime,p_content:'\\x'+bytes.toString('hex')});
+  return json({submitted:true});
+}
+async function downloadReceipt(req:Request,user:{id:string,token:string}){
+  await admin(user);
+  const orderId=new URL(req.url).searchParams.get('order');
+  if(!isUuid(orderId))fail(400,'invalid_receipt');
+  const o=await findOrder(orderId as string);
+  if(!o||o.slug!==SLUG||o.method!=='transfer')fail(404,'receipt_unavailable');
+  const receipt=await orderReceipt(o.id,true);
+  if(!receipt||typeof receipt.content!=='string'||!/^\\x[0-9a-f]{16,3000000}$/i.test(receipt.content))fail(404,'receipt_unavailable');
+  const bytes=Buffer.from(receipt.content.slice(2),'hex');
+  const mime=receiptMime(bytes);
+  if(!mime||mime!==receipt.mime_type)fail(503,'invalid_receipt_type');
+  const ext=mime==='application/pdf'?'pdf':mime==='image/png'?'png':'jpg';
+  return new Response(new Uint8Array(bytes),{headers:{
+    'Content-Type':mime,'Content-Disposition':'attachment; filename="justificatif.'+ext+'"',
+    'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'
+  }});
+}
+function transferEmailConfig(){
+  const apiKey=E.TRAVEL_BOOKLETS_EMAIL_API_KEY?.trim();
+  const from=E.TRAVEL_BOOKLETS_EMAIL_FROM?.trim();
+  if(E.VERCEL_ENV!=='production'||E.TRAVEL_BOOKLETS_TRANSFER_EMAIL_ENABLED!=='true'||!apiKey||!from)return null;
+  return {apiKey,from};
+}
+async function notifyTransfer(orderId:string){
+  const cfg=transferEmailConfig();
+  if(!cfg)return 'disabled';
+  try{
+    const o=await rpc('dalil_booklet_transfer_email',{p_order_id:orderId,p_provider_id:null});
+    if(o?.email_sent_at)return 'sent';
+    const start=Date.parse(o?.email_first_attempt_at||'');
+    if(!isUuid(o?.user_id)||!Number.isFinite(start)||Date.now()-start>=23*60*60*1000)return 'review';
+    const c=dbConfig();
+    const account=await fetch(c.url+'/auth/v1/admin/users/'+o.user_id,{
+      headers:{apikey:c.service,Authorization:'Bearer '+c.service},cache:'no-store',signal:AbortSignal.timeout(5000)
+    });
+    if(!account.ok)return 'pending';
+    const recipient=await account.json();
+    if(recipient.id!==o.user_id||!recipient.email_confirmed_at||typeof recipient.email!=='string')return 'review';
+    const url='https://dalil-tounes.com/carnets-de-voyage/mes-carnets';
+    const result=await fetch('https://api.resend.com/emails',{
+      method:'POST',headers:{Authorization:'Bearer '+cfg.apiKey,'Content-Type':'application/json',
+        'Idempotency-Key':'dalil-carnet-virement/'+o.id},signal:AbortSignal.timeout(5000),
+      body:JSON.stringify({from:cfg.from,to:[recipient.email],subject:'Dalil Tounes · Votre carnet est disponible | دليلك متاح',
+        text:'Votre paiement a été confirmé. Téléchargez La route des ksour dans Mes carnets : '+url+
+        '\n\nتم تأكيد الدفع. يمكنك تنزيل دليل طريق القصور من صفحة دفاتري: '+url})
+    });
+    if(!result.ok)return 'pending';
+    const delivery=await result.json();
+    if(typeof delivery.id!=='string'||!delivery.id)return 'pending';
+    await rpc('dalil_booklet_transfer_email',{p_order_id:orderId,p_provider_id:delivery.id});
+    return 'sent';
+  }catch{return 'pending';}
+}
 async function approveTransfer(req:Request,user:{id:string,token:string}){
   await admin(user);
   const b=await req.json().catch(()=>null);
@@ -162,7 +261,7 @@ async function approveTransfer(req:Request,user:{id:string,token:string}){
   const o=await findOrder(b.orderId);
   if(!o||o.slug!==SLUG||o.method!=='transfer'||o.amount!==9900||o.currency!=='tnd')fail(409,'order_conflict');
   const paid=await rpc('dalil_booklet_mark_paid',{p_order_id:o.id,p_method:'transfer',p_amount:9900,p_currency:'tnd',p_reference:reference,p_payment_intent:null,p_actor:user.id,p_paid_at:new Date().toISOString(),p_event_id:null});
-  return json({order:publicOrder(paid)});
+  return json({order:publicOrder(paid),notification:await notifyTransfer(o.id)});
 }
 export async function handleTravelBooklets(req:Request){
   try{
@@ -173,14 +272,43 @@ export async function handleTravelBooklets(req:Request){
     const u=await auth(req);
     if(action==='checkout'&&req.method==='POST')return await checkout(req,u);
     if(action==='file'&&req.method==='GET')return await file(req,u);
+    if(action==='submit-receipt'&&req.method==='POST')return await submitReceipt(req,u);
+    if(action==='admin-receipt'&&req.method==='GET')return await downloadReceipt(req,u);
     if(action==='list'&&req.method==='GET'){
       const rows=await db(query('dalil_booklet_orders',{user_id:'eq.'+u.id,slug:'eq.'+SLUG,select:'id,slug,method,amount,currency,status,created_at,paid_at,updates_until',order:'created_at.desc',limit:'50'}));
-      return json({orders:rows});
+      const receipts=rows.filter((o:any)=>o.method==='transfer'&&o.status==='pending');
+      const ids=receipts.map((o:any)=>o.id);
+      const submitted=ids.length?await db(query('dalil_booklet_receipts',{order_id:'in.('+ids.join(',')+')',select:'order_id,channel,submitted_at'})):[];
+      const byId=new Map(submitted.map((r:any)=>[r.order_id,r]));
+      return json({orders:rows.map((o:any)=>({...o,receipt:byId.get(o.id)??null})),d17:!!bankConfig()?.d17});
     }
     if(action==='admin-list'&&req.method==='GET'){
       await admin(u);
-      const rows=await db(query('dalil_booklet_orders',{slug:'eq.'+SLUG,method:'eq.transfer',status:'eq.pending',select:'id,slug,method,amount,currency,status,created_at',order:'created_at.asc',limit:'100'}));
+      const rows=await db(query('dalil_booklet_orders',{slug:'eq.'+SLUG,method:'eq.transfer',status:'eq.pending',
+        select:'id,slug,method,amount,currency,status,created_at,receipt:dalil_booklet_receipts!inner(channel,submitted_at)',
+        order:'created_at.asc,id.asc',limit:'100'}));
       return json({orders:rows});
+    }
+    if(action==='admin-status'&&req.method==='GET'){
+      try{await admin(u);return json({admin:true});}
+      catch(e){if(e instanceof ApiError&&e.status===403)return json({admin:false});throw e;}
+    }
+    if(action==='admin-notifications'&&req.method==='GET'){
+      await admin(u);
+      if(!transferEmailConfig())return json({orders:[]});
+      const rows=await db(query('dalil_booklet_orders',{slug:'eq.'+SLUG,method:'eq.transfer',status:'eq.paid',
+        email_sent_at:'is.null',select:'id,paid_at,email_first_attempt_at',
+        order:'paid_at.desc,id.desc',limit:'100'}));
+      return json({orders:rows.map((o:any)=>({id:o.id,paid_at:o.paid_at,
+        retryable:!o.email_first_attempt_at||Date.now()-Date.parse(o.email_first_attempt_at)<23*60*60*1000}))});
+    }
+    if(action==='admin-retry-notification'&&req.method==='POST'){
+      await admin(u);
+      const b=await req.json().catch(()=>null);
+      if(!isUuid(b?.orderId))fail(400,'invalid_confirmation');
+      const o=await findOrder(b.orderId);
+      if(!o||o.slug!==SLUG||o.method!=='transfer'||o.status!=='paid')fail(404,'unknown_order');
+      return json({notification:await notifyTransfer(o.id)});
     }
     if(action==='admin-confirm'&&req.method==='POST')return await approveTransfer(req,u);
     fail(405,'method_not_allowed');

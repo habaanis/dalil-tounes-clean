@@ -40,12 +40,26 @@ create table public.dalil_booklet_orders (
   transfer_reference text unique,
   verified_by uuid references auth.users(id),
   verified_event text unique,
+  email_first_attempt_at timestamptz,
+  email_sent_at timestamptz,
+  email_provider_id text,
+  check ((email_sent_at is null) = (email_provider_id is null)),
   check ((method='stripe' and currency='eur' and stripe_price_id is not null) or (method='transfer' and currency='tnd')),
   check (status <> 'paid' or (paid_at is not null and updates_until is not null and purchased_edition is not null)),
   check (paid_at is null or updates_until >= paid_at)
 );
 create unique index dalil_booklet_one_open_order on public.dalil_booklet_orders(user_id,slug) where status in ('pending','paid');
 create index dalil_booklet_owner on public.dalil_booklet_orders(user_id,created_at desc);
+create table public.dalil_booklet_receipts (
+  order_id uuid primary key references public.dalil_booklet_orders(id) on delete cascade,
+  channel text not null check (channel in ('biat','d17')),
+  mime_type text not null check (mime_type in ('image/jpeg','image/png','application/pdf')),
+  content bytea not null check (octet_length(content) between 8 and 1500000),
+  submitted_at timestamptz not null default now()
+);
+alter table public.dalil_booklet_receipts enable row level security;
+revoke all on public.dalil_booklet_receipts from public,anon,authenticated;
+grant select,insert on public.dalil_booklet_receipts to service_role;
 create table public.dalil_booklet_revocations (
   payment_intent text primary key,
   reason text not null check(reason in ('refunded','disputed')),
@@ -110,6 +124,23 @@ begin
   return found;
 end $$;
 
+-- Serialize against manual approval. A retry preserves the original item and timestamp.
+create function public.dalil_booklet_submit_receipt(
+  p_user_id uuid,p_order_id uuid,p_channel text,p_mime_type text,p_content bytea
+)
+returns boolean language plpgsql security invoker set search_path='' as $$
+begin
+  perform 1 from public.dalil_booklet_orders where id=p_order_id and user_id=p_user_id
+    and method='transfer' and status='pending' for update;
+  if not found then raise exception 'receipt_order_unavailable'; end if;
+  insert into public.dalil_booklet_receipts(order_id,channel,mime_type,content)
+  values(p_order_id,p_channel,p_mime_type,p_content)
+  on conflict (order_id) do nothing;
+  return true;
+end $$;
+revoke all on function public.dalil_booklet_submit_receipt(uuid,uuid,text,text,bytea) from public,anon,authenticated;
+grant execute on function public.dalil_booklet_submit_receipt(uuid,uuid,text,text,bytea) to service_role;
+
 -- Atomic confirmation. Browser parameters are never forwarded directly to this function.
 create function public.dalil_booklet_mark_paid(p_order_id uuid,p_method text,p_amount integer,p_currency text,
   p_reference text,p_payment_intent text,p_actor uuid,p_paid_at timestamptz,p_event_id text)
@@ -134,6 +165,7 @@ begin
     if p_actor is null or p_reference is null or length(p_reference)<6 or length(p_reference)>120 or p_payment_intent is not null then raise exception 'invalid_transfer_confirmation'; end if;
     if not exists(select 1 from public.admins a where a.id=p_actor and a.role in ('admin','super_admin')) then raise exception 'admin_required'; end if;
     if o.transfer_reference is not null and o.transfer_reference<>p_reference then raise exception 'transfer_reference_conflict'; end if;
+    if not exists(select 1 from public.dalil_booklet_receipts r where r.order_id=o.id) then raise exception 'receipt_required'; end if;
   else raise exception 'invalid_method'; end if;
   if o.status in ('refunded','disputed') then return o; end if;
   if rev is not null then
@@ -158,6 +190,27 @@ begin
   where id=o.id returning * into o;
   return o;
 end $$;
+
+-- A durable record keeps an ambiguous provider response separate from payment status.
+-- Resend keeps an idempotency key for 24 hours. Never blindly replay beyond that window.
+create function public.dalil_booklet_transfer_email(p_order_id uuid,p_provider_id text default null)
+returns public.dalil_booklet_orders language plpgsql security invoker set search_path='' as $$
+declare o public.dalil_booklet_orders%rowtype;
+begin
+  select * into o from public.dalil_booklet_orders
+  where id=p_order_id and method='transfer' and status='paid' for update;
+  if not found or o.email_sent_at is not null then return o; end if;
+  if p_provider_id is null then
+    update public.dalil_booklet_orders set email_first_attempt_at=coalesce(email_first_attempt_at,now())
+    where id=p_order_id returning * into o;
+  elsif o.email_first_attempt_at is not null and length(p_provider_id) between 1 and 200 then
+    update public.dalil_booklet_orders set email_sent_at=now(),email_provider_id=p_provider_id
+    where id=p_order_id returning * into o;
+  end if;
+  return o;
+end $$;
+revoke all on function public.dalil_booklet_transfer_email(uuid,text) from public,anon,authenticated;
+grant execute on function public.dalil_booklet_transfer_email(uuid,text) to service_role;
 
 create function public.dalil_booklet_revoke_stripe(p_payment_intent text,p_reason text,p_event_id text)
 returns boolean language plpgsql security invoker set search_path='' as $$
