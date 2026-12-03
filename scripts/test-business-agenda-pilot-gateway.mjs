@@ -33,4 +33,13 @@ eq((await handler(req({op:'configure',enabled:true,duration:60,week:Array.from({
 eq((await handler(req({op:'configure',enabled:true,duration:60.5,week:Array.from({length:7},()=>day)}))).status,400);
 eq((await handler(req({op:'configure',enabled:true,duration:60,week:Array.from({length:7},()=>({...day,breakTo:''}))}))).status,400);
 eq((await createAgendaPilotHandler({...deps,dispatch:async()=>({error:{code:'42501',message:'sensitive'}})})(req({op:'status'}))).status,403);
+const endpoint='https://fcm.googleapis.com/fcm/send/fixture', device={op:'push_subscribe',endpoint,p256dh:'A'.repeat(87),auth:'B'.repeat(22)};
+eq((await handler(req({op:'push_config'}))).status,200);
+eq((await handler(req(device))).status,200);eq(last.a,actor);eq(last.b,device);
+eq((await handler(req({...device,endpoint:'https://fcm.googleapis.com.evil.test/x'}))).status,400);
+eq((await handler(req({...device,auth:'bad'}))).status,400);
+eq((await handler(req({...device,scopeId:'elsewhere'}))).status,400);
+eq((await handler(req({op:'push_status',endpoint}))).status,200);
+eq((await handler(req({op:'push_unsubscribe',endpoint}))).status,200);
+eq((await handler(req({op:'push_unsubscribe',endpoint},{authorization:'Bearer invalid'}))).status,401);
 console.log('Business Agenda pilot gateway: '+n+' checks passed');
