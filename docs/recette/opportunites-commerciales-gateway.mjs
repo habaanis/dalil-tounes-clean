@@ -1,6 +1,7 @@
 // Candidate server-only gateway. Not imported by the website, not deployed.
 // auth: trusted Supabase Auth client (getUser(token)); db: trusted parameterized
 // SQL adapter limited to the private recipe functions. Never accept either from a client.
+import {endpointAllowed} from './opportunites-commerciales-push-worker.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const text=(v,max,optional=false)=>{
@@ -10,6 +11,8 @@ const text=(v,max,optional=false)=>{
 };
 const uuid=v=>{if(typeof v!=='string'||!UUID.test(v))throw new Error('invalid_input');return v;};
 const scope=v=>text(v,200);
+const endpoint=v=>{if(!endpointAllowed(v))throw Error('invalid_input');return v;};
+const pushKey=(v,length)=>{if(typeof v!=='string'||v.length!==length||!/^[A-Za-z0-9_-]+$/.test(v))throw Error('invalid_input');return v;};
 const boolean=v=>{if(typeof v!=='boolean')throw new Error('invalid_input');return v;};
 const oneOf=(v,allowed)=>{if(!allowed.includes(v))throw new Error('invalid_input');return v;};
 const amount=v=>{if(v===null||v===undefined||v==='')return null;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>999999999)throw new Error('invalid_input');return v;};
@@ -28,6 +31,9 @@ const spec={
  list:{fields:['scope_id'],sql:'select request_id,title,description,category,governorate,city,urgency,deadline,budget_min,budget_max,expires_at,slots_used,unlock_status from dalil_opportunities_pilot.list_opportunities($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
  notifications:{fields:['scope_id'],sql:'select request_id,category,governorate,city,urgency,invited_at,read_at,expires_at from dalil_opportunities_pilot.list_notifications($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
  mark_notification_read:{fields:['request_id','scope_id'],sql:'select dalil_opportunities_pilot.mark_notification_read($1::uuid,$2::uuid,$3::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id)]},
+ push_status:{fields:['scope_id','endpoint'],sql:'select dalil_opportunities_pilot.push_status($1::uuid,$2::text,$3::text) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint)]},
+ push_subscribe:{fields:['scope_id','endpoint','p256dh','auth','language','consent'],sql:'select dalil_opportunities_pilot.push_subscribe($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::boolean) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint),pushKey(b.p256dh,87),pushKey(b.auth,22),oneOf(b.language,['fr','ar','en','it','ru']),boolean(b.consent)]},
+ push_unsubscribe:{fields:['scope_id','endpoint'],sql:'select dalil_opportunities_pilot.push_unsubscribe($1::uuid,$2::text,$3::text) as result',params:b=>[scope(b.scope_id),endpoint(b.endpoint)]},
  unlock:{fields:['request_id','scope_id'],sql:'select dalil_opportunities_pilot.unlock($1::uuid,$2::uuid,$3::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id)]},
  report:{fields:['request_id','scope_id','reason'],sql:'select dalil_opportunities_pilot.report($1::uuid,$2::uuid,$3::text,$4::text) as result',params:b=>[uuid(b.request_id),scope(b.scope_id),oneOf(b.reason,reasons)]},
  enroll:{fields:['scope_id','consent'],sql:'select dalil_opportunities_pilot.enroll($1::uuid,$2::text,$3::boolean) as result',params:b=>[scope(b.scope_id),boolean(b.consent)]},
@@ -48,9 +54,9 @@ const notificationFields=['request_id','category','governorate','city','urgency'
 const response=(status,code,data)=>({status,body:data===undefined?{code}:{code,data}});
 const knownErrors={
  forbidden:403,ineligible:403,ineligible_invitation:403,pilot_disabled:503,unavailable:409,full:409,insufficient:409,duplicate:409,
- consent_required:400,invalid_phone:400,company_required:400,private_text:400,too_many_invitations:400,verification_note_required:400
+ consent_required:400,invalid_phone:400,company_required:400,private_text:400,too_many_invitations:400,verification_note_required:400,push_disabled:503,device_conflict:409,invalid_device:400,device_limit:409
 };
-const safeResults=['enrolled','already_enrolled','updated','approved','unlocked','already_unlocked','refunded','reported','already_reported','rejected','withdrawn','closed','pending','read','already_read'];
+const safeResults=['enrolled','already_enrolled','updated','approved','unlocked','already_unlocked','refunded','reported','already_reported','rejected','withdrawn','closed','pending','read','already_read','subscribed','already_subscribed','unsubscribed'];
 export async function handlePilotAction({auth,db},authorization,body){
  // No HTTP endpoint yet. The future handler must enforce POST, body-size/rate
  // limits, no-store, same-origin policy and safe logs before calling this adapter.
@@ -83,6 +89,8 @@ export async function handlePilotAction({auth,db},authorization,body){
    const value=rows[0].result;
    if(action==='balance'){
      if(!Number.isInteger(value)||value<0)return response(500,'internal_error');
+   }else if(action==='push_status'){
+     if(typeof value!=='boolean')return response(500,'internal_error');
    }else if(action==='submit'){
      if(typeof value!=='string'||!UUID.test(value))return response(500,'internal_error');
    }else if(!safeResults.includes(value))return response(500,'internal_error');
