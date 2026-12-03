@@ -446,7 +446,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     </>}
                   </div>}
                   {activeTab === 'boutique' && stats.length > 0 && !statsLoading && !statsError && <>
-                    {user && stats.filter(row=>row.entreprise_id===businessServicesPilotScopeId && (!accountId||row.entreprise_id===accountId)).map(row=><BusinessServicesSettings key={user.id+':'+row.entreprise_id} ownerId={user.id} scopeId={row.entreprise_id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'} onChange={enabled=>{setServicesActive(enabled);invalidateShowcaseRecord(row.entreprise_id);}}/>)}
+                    {user && stats.filter(row=>row.entreprise_id===businessServicesPilotScopeId && (!accountId||row.entreprise_id===accountId)).map(row=><BusinessServicesSettings key={user.id+':'+row.entreprise_id} ownerId={user.id} scopeId={row.entreprise_id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'} onAddService={()=>{setProductBusiness(row.entreprise_id);setProductKind('service');setProductMode('quote');setProductMessage('');setBoutiquePanel('create');}} onChange={enabled=>{setServicesActive(enabled);invalidateShowcaseRecord(row.entreprise_id);}}/>)}
                     <div className="mt-5 grid grid-cols-2 gap-2" aria-label={tr("Gestion de la boutique", "إدارة المتجر")}>
                       <button type="button" aria-expanded={boutiquePanel==='manage'}
                         onClick={()=>setBoutiquePanel(current=>current==='manage'?null:'manage')}
