@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {expireAppointments,slotAvailable,addRequest,agendaAction,defaultWeek,availableSlots,proposeReschedule,resolveReschedule} from '../src/lib/businessAgenda.mjs';
+import {expireAppointments,slotAvailable,addRequest,agendaAction,defaultWeek,availableSlots,proposeReschedule,resolveReschedule,collectAgendaNotices,linkAgendaContact,agendaContactHistory} from '../src/lib/businessAgenda.mjs';
 function runTests(assert, equal) {
  const now=1800000000000, m=60000, draft={id:'a',client:'Demo A',subject:'Demo',startAt:now+240*m,endAt:now+300*m,urgent:false,depositMillimes:0};
  let a=addRequest([],draft,now);
@@ -70,6 +70,52 @@ function runTests(assert, equal) {
  equal(availableSlots([],date,60,fixed,week,[])[0].startAt,Date.parse('2027-01-04T09:00:00Z'));
  week[1].open=false;equal(availableSlots([],date,60,fixed,week,[]).length,0);
  week[1]={open:true,from:'10:00',to:'17:00',breakFrom:'12:00',breakTo:''};equal(availableSlots([],date,60,fixed,week,[]).length,0);
+
+ const eventDraft={...draft,scopeId:'demo',startAt:now+48*60*m,endAt:now+49*60*m};
+ const req=addRequest([],eventDraft,now).rows;
+ let notices=collectAgendaNotices([],req,[],now);
+ equal(notices.length,1);equal(notices[0].kind,'requested');equal(notices[0].recipient,'professional');
+ equal(collectAgendaNotices([],req,notices,now).length,1);
+ notices=collectAgendaNotices(req,req,notices,now+12*60*m);
+ equal(notices.length,2);equal(notices.at(-1).kind,'response_reminder');
+ equal(collectAgendaNotices(req,req,notices,now+13*60*m).length,2);
+ const expiredReq=expireAppointments(req,now+24*60*m);
+ const expiredNotices=collectAgendaNotices(req,expiredReq,notices,now+24*60*m);
+ equal(expiredNotices.filter(n=>n.kind==='expired').length,2);
+ const hold2=agendaAction(req,'a','professional_accept',now).rows;
+ const conf2=agendaAction(hold2,'a','customer_confirm',now).rows;
+ let confirmedNotices=collectAgendaNotices(hold2,conf2,[],now);
+ equal(confirmedNotices.length,2);
+ confirmedNotices=collectAgendaNotices(conf2,conf2,confirmedNotices,eventDraft.startAt-1440*m);
+ equal(confirmedNotices.filter(n=>n.kind==='reminder_24h').length,2);
+ equal(collectAgendaNotices(conf2,conf2,confirmedNotices,eventDraft.startAt-1430*m).length,4);
+ confirmedNotices=collectAgendaNotices(conf2,conf2,confirmedNotices,eventDraft.startAt-120*m);
+ equal(confirmedNotices.filter(n=>n.kind==='reminder_2h').length,2);
+ equal(conf2[0].status,'confirmed');
+ equal(collectAgendaNotices(conf2,conf2,[],eventDraft.startAt-60*m).filter(n=>n.kind==='reminder_24h').length,0);
+ equal(collectAgendaNotices(conf2,conf2,[],eventDraft.startAt).length,0);
+ const cancel2=agendaAction(conf2,'a','professional_cancel',now+10*m).rows;
+ equal(collectAgendaNotices(cancel2,cancel2,[],eventDraft.startAt-120*m).length,0);
+ const lateConfirm=agendaAction(agendaAction(req,'a','professional_accept',now).rows,'a','customer_confirm',now+5*m).rows;
+ const later=proposeReschedule(lateConfirm,'a','professional',eventDraft.startAt+24*60*m,now+10*m).rows;
+ let moveNotices=collectAgendaNotices(lateConfirm,later,[],now+10*m);
+ equal(moveNotices[0].kind,'reschedule_proposed');equal(moveNotices[0].recipient,'customer');
+ const moved2=resolveReschedule(later,'a','customer',true,now+11*m).rows;
+ moveNotices=collectAgendaNotices(later,moved2,moveNotices,now+11*m);
+ equal(moveNotices.filter(n=>n.kind==='reschedule_accepted').length,2);
+ equal(moved2[0].scheduleVersion,2);
+ const noticesNew=collectAgendaNotices(moved2,moved2,confirmedNotices,moved2[0].startAt-120*m);
+ equal(noticesNew.filter(n=>n.kind==='reminder_2h').length,4);
+ const contacts=[{id:'one',scopeId:'demo',name:'Same name',company:'A'},{id:'two',scopeId:'demo',name:'Same name',company:'B'},{id:'outside',scopeId:'other',name:'Other',company:'C'}];
+ equal(linkAgendaContact(conf2,'a','demo','outside',contacts).error,'invalid');
+ equal(linkAgendaContact(conf2,'a','other','outside',contacts).error,'invalid');
+ equal(agendaContactHistory(conf2,'demo','one').length,0);
+ const linked=linkAgendaContact(conf2,'a','demo','two',contacts).rows;
+ equal(agendaContactHistory(linked,'demo','one').length,0);
+ equal(agendaContactHistory(linked,'demo','two').length,1);
+ equal(agendaContactHistory(linked,'other','two').length,0);
+ equal(collectAgendaNotices(conf2,linked,[],now).length,0);
+ equal(agendaContactHistory(linkAgendaContact(linked,'a','demo',null,contacts).rows,'demo','two').length,0);
 
 }
 let count=0;
