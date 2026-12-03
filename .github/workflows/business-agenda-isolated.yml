@@ -51,7 +51,6 @@ jobs:
           --health-retries 10
     env:
       PGHOST: 127.0.0.1
-      PGPORT: ${{ job.services.postgres.ports[5432] }}
       PGUSER: postgres
       PGPASSWORD: local-agenda-fixture-only
       PGDATABASE: agenda_fixture
@@ -60,8 +59,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Test private transactional schema in disposable PostgreSQL only
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/schema-fixture.sql
       - name: Concurrent acceptance of the same slot
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         shell: bash
         run: |
           set -euo pipefail
