@@ -1,5 +1,8 @@
 -- Synthetic data only, same disposable DB as the preceding opportunity tests.
 \set ON_ERROR_STOP on
+create table public.dalil_push_config(id smallint primary key,vapid_public_key text,vapid_private_key text);
+insert into public.dalil_push_config values(1,repeat('A',87),'fixture_not_a_private_key');
+grant select(id,vapid_public_key) on public.dalil_push_config to service_role;
 \ir opportunites-commerciales-push.sql
 begin;
 do $test$
@@ -21,7 +24,9 @@ begin
  perform dalil_opportunities_pilot.enroll(admin,'push-demo-b',true);
  before_balance:=dalil_opportunities_pilot.credit_balance(a,'push-demo-a');
  begin perform dalil_opportunities_pilot.push_subscribe(a,'push-demo-a',ep,pubkey,authkey,'fr',true); raise exception 'expected_failure'; exception when others then if sqlerrm<>'push_disabled' then raise; end if; end;
+ if dalil_opportunities_pilot.push_config(a,'push-demo-a')<>jsonb_build_object('enabled',false) then raise exception 'push_config_not_closed'; end if;
  update dalil_opportunities_pilot.push_settings set enabled=true where singleton;
+ if dalil_opportunities_pilot.push_config(a,'push-demo-a')<>jsonb_build_object('enabled',true,'publicKey',pubkey) then raise exception 'push_config_invalid'; end if;
  begin perform dalil_opportunities_pilot.push_subscribe(a,'push-demo-a',ep,pubkey,authkey,'fr',false); raise exception 'expected_failure'; exception when others then if sqlerrm<>'consent_required' then raise; end if; end;
  begin perform dalil_opportunities_pilot.push_subscribe(a,'push-demo-a','https://127.0.0.1/secret',pubkey,authkey,'fr',true); raise exception 'expected_failure'; exception when others then if sqlerrm<>'invalid_device' then raise; end if; end;
  if dalil_opportunities_pilot.push_subscribe(a,'push-demo-a',ep,pubkey,authkey,'fr',true)<>'subscribed' then raise exception 'subscription_failed'; end if;

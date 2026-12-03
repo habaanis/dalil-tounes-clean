@@ -39,3 +39,5 @@ test('push status exposes only boolean and unsubscribe is separate from other se
  assert.equal((await invoke(u,{action:'push_ack',request_id:rid,scope_id:'demo-1'})).status,400);
  const d=fixture(undefined,new Error('push_disabled'));assert.equal((await invoke(d,{action:'push_status',scope_id:'demo-1',endpoint})).status,503);
 });
+
+test('push config returns only the public key for the authenticated professional',async()=>{const f=fixture(undefined,{rows:[{result:{enabled:true,publicKey:'A'.repeat(87),privateKey:'secret'}}]});const x=await invoke(f,{action:'push_config',scope_id:'demo-1'});assert.equal(x.status,200);assert.deepEqual(x.body.data,{enabled:true,publicKey:'A'.repeat(87)});assert.deepEqual(f.calls[0].params,[actor,'demo-1']);});
