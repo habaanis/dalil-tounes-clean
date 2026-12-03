@@ -1,3 +1,4 @@
+import {serviceButtonLabel,type ServiceLabels} from '../lib/businessServiceLabels';
 import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertification';
 import { cachedShowcaseRecord, rememberShowcaseRecord } from '../lib/showcaseRecordCache';
 import {
@@ -850,6 +851,7 @@ export default function BusinessShowcaseLienoraDetail({
   previewPresentationModel,
   boutiqueContent,
   servicesContent,
+  serviceLabels,
 }: {
   embeddedPreview?: boolean;
   previewSlug?: string;
@@ -858,6 +860,7 @@ export default function BusinessShowcaseLienoraDetail({
   previewPresentationModel?: 'business' | 'portfolio';
   boutiqueContent?: ReactNode;
   servicesContent?: ReactNode;
+  serviceLabels?: ServiceLabels;
 } = {}) {
   const routeParams = useParams<{
     id?: string;
@@ -1521,7 +1524,7 @@ export default function BusinessShowcaseLienoraDetail({
         ? cloneElement(servicesContent as ReactElement<{triggerClassName?:string;triggerIcon?:ReactNode;triggerLabel?:string}>, {
             triggerClassName:'dt-accordion-trigger dt-boutique-trigger',
             triggerIcon:<Briefcase aria-hidden="true"/>,
-            triggerLabel:language==='ar'?'خدماتي':language==='en'?'My services':'Mes prestations',
+            triggerLabel:serviceButtonLabel(serviceLabels,language),
           })
         : servicesContent}
     </section>
@@ -1709,7 +1712,7 @@ export default function BusinessShowcaseLienoraDetail({
           certification={certification}
           actions={portfolioActions}
           boutiqueContent={boutiqueContent}
-          servicesContent={servicesContent}
+          servicesContent={servicesContent} serviceLabels={serviceLabels}
           gallery={galleryItems}
           onBack={handleBack}
           bookingContent={sections.find(section => section.id === 'booking')?.content}
