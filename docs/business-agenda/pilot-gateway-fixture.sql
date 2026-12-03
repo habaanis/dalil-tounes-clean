@@ -69,4 +69,4 @@ END $$;
 RESET ROLE;
 \echo 'PASS private pilot disabled by default, verified scope, settings, slots, unique request, confirmation, cancellation'
 
-\echo 'PASS private notification recipient separation, due reminders, deduplication and cancellation'\n
+\echo 'PASS private notification recipient separation, due reminders, deduplication and cancellation'
