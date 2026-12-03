@@ -1,3 +1,4 @@
+import {serviceButtonLabel,type ServiceLabels} from '../lib/businessServiceLabels';
 import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertification';
 import { cachedShowcaseRecord, rememberShowcaseRecord } from '../lib/showcaseRecordCache';
 import {
@@ -849,6 +850,8 @@ export default function BusinessShowcaseLienoraDetail({
   previewPalette,
   previewPresentationModel,
   boutiqueContent,
+  servicesContent,
+  serviceLabels,
 }: {
   embeddedPreview?: boolean;
   previewSlug?: string;
@@ -856,6 +859,8 @@ export default function BusinessShowcaseLienoraDetail({
   previewPalette?: PaletteId;
   previewPresentationModel?: 'business' | 'portfolio';
   boutiqueContent?: ReactNode;
+  servicesContent?: ReactNode;
+  serviceLabels?: ServiceLabels;
 } = {}) {
   const routeParams = useParams<{
     id?: string;
@@ -1513,6 +1518,18 @@ export default function BusinessShowcaseLienoraDetail({
     </section>
   );
 
+  const servicesAccordion = servicesContent && (
+    <section className="dt-accordion dt-boutique-accordion" key="business-services">
+      {isValidElement(servicesContent)
+        ? cloneElement(servicesContent as ReactElement<{triggerClassName?:string;triggerIcon?:ReactNode;triggerLabel?:string}>, {
+            triggerClassName:'dt-accordion-trigger dt-boutique-trigger',
+            triggerIcon:<Briefcase aria-hidden="true"/>,
+            triggerLabel:serviceButtonLabel(serviceLabels,language),
+          })
+        : servicesContent}
+    </section>
+  );
+
   const sharingContent = (
     <div className="dt-qr-card">
       <div className="dt-qr-copy">
@@ -1695,6 +1712,7 @@ export default function BusinessShowcaseLienoraDetail({
           certification={certification}
           actions={portfolioActions}
           boutiqueContent={boutiqueContent}
+          servicesContent={servicesContent} serviceLabels={serviceLabels}
           gallery={galleryItems}
           onBack={handleBack}
           bookingContent={sections.find(section => section.id === 'booking')?.content}
@@ -1977,10 +1995,10 @@ export default function BusinessShowcaseLienoraDetail({
                     open={openSection === section.id}
                     onToggle={() => setOpenSection(current => current === section.id ? null : section.id)}
                   />
-                  {section.id === 'gallery' && boutiqueAccordion}
+                  {section.id === 'gallery' && <>{boutiqueAccordion}{servicesAccordion}</>}
                 </Fragment>
               ))}
-              {boutiqueContent && !sections.some(section => section.id === 'gallery') && boutiqueAccordion}
+              {!sections.some(section => section.id === 'gallery') && <>{boutiqueAccordion}{servicesAccordion}</>}
               {openSection === 'reviews' && sections.filter(section => section.id === 'reviews').map(section => (
                 <section className="dt-accordion open" id="dt-section-reviews" key={section.id}>
                   <button type="button" className="dt-accordion-trigger" onClick={() => setOpenSection(null)} aria-label={language === 'ar' ? 'إغلاق الآراء' : 'Fermer les avis'}>

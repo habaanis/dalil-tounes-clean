@@ -1,3 +1,4 @@
+import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
 import { useState, useEffect, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -53,7 +54,8 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [presentationFeedback, setPresentationFeedback] = useState('');
   const [productTitle, setProductTitle] = useState('');
   const [boutiquePanel, setBoutiquePanel] = useState<'manage'|'create'|'sales'|null>(null);
-  const [productKind, setProductKind] = useState<'product'|'gift_pack'|'gift_card'>('product');
+  const [productKind, setProductKind] = useState<'product'|'gift_pack'|'gift_card'|'service'>('product');
+  const [servicesActive,setServicesActive]=useState(false);
   const [productCategory, setProductCategory] = useState('');
   const [productDescription, setProductDescription] = useState('');
   const [productMode, setProductMode] = useState<'quote' | 'order'>('quote');
@@ -61,6 +63,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
   const [productPhotoInputKey, setProductPhotoInputKey] = useState(0);
   const [productBusiness, setProductBusiness] = useState('');
+  const serviceChoiceAvailable=servicesActive && (productBusiness || stats[0]?.entreprise_id)===businessServicesPilotScopeId;
   const [productSaving, setProductSaving] = useState(false);
   const [productMessage, setProductMessage] = useState('');
   const [productRequests, setProductRequests] = useState<{id:string;entreprise_id:string;title:string;status:string;created_at:string}[]>([]);
@@ -167,6 +170,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
     if (!user?.id || productSaving) return;
     const entrepriseId = productBusiness || stats[0]?.entreprise_id;
     if (!entrepriseId || !stats.some(record => record.entreprise_id === entrepriseId)) return;
+    if(productKind==='service'&&!serviceChoiceAvailable){setProductMessage(tr('Module de prestations indisponible.','وحدة الخدمات غير متاحة.'));return;}
     const title = productTitle.trim();
     const category = productKind === 'gift_pack' ? 'Packs cadeaux' : productKind === 'gift_card' ? 'Cartes cadeaux' : productCategory.trim();
     const description = productDescription.trim();
@@ -176,7 +180,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
       setProductMessage(tr("Photo refusée : utilisez JPG, PNG ou WebP, 5 Mo maximum.", "تم رفض الصورة: استخدم JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.")); return;
     }
     if (title.length < 2 || title.length > 120 || category.length > 60 || description.length > 800 ||
-      (productKind !== 'product' && (description.length < 5 || productMode !== 'order')) ||
+      ((productKind === 'gift_pack' || productKind === 'gift_card') && (description.length < 5 || productMode !== 'order')) ||
       (productMode === 'order' && (!Number.isFinite(price) || price <= 0 || price > 100000))) {
       setProductMessage(tr("Vérifiez le nom, la catégorie et le prix.", "تحقّق من الاسم والفئة والسعر.")); return;
     }
@@ -193,7 +197,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
       }
       const {data,error} = await supabase.from('dalil_boutique_product_requests')
         .insert({user_id:user.id,entreprise_id:entrepriseId,title,description,category:category || null,
-          mode:productMode,price:productMode === 'quote' ? null : price,photo_path:uploadedPath || null})
+          mode:productMode,price:productMode === 'quote' ? null : price,photo_path:uploadedPath || null,...(productKind==='service'?{catalogue_kind:'service'}:{})})
         .select('id,entreprise_id,title,status,created_at').single();
       if (error || !data) throw error ?? new Error('Insertion échouée');
       setProductRequests(current => [data,...current]);
@@ -442,6 +446,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     </>}
                   </div>}
                   {activeTab === 'boutique' && stats.length > 0 && !statsLoading && !statsError && <>
+                    {user && stats.filter(row=>row.entreprise_id===businessServicesPilotScopeId && (!accountId||row.entreprise_id===accountId)).map(row=><BusinessServicesSettings key={user.id+':'+row.entreprise_id} ownerId={user.id} scopeId={row.entreprise_id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'} onChange={enabled=>{setServicesActive(enabled);invalidateShowcaseRecord(row.entreprise_id);}}/>)}
                     <div className="mt-5 grid grid-cols-2 gap-2" aria-label={tr("Gestion de la boutique", "إدارة المتجر")}>
                       <button type="button" aria-expanded={boutiquePanel==='manage'}
                         onClick={()=>setBoutiquePanel(current=>current==='manage'?null:'manage')}
@@ -471,35 +476,35 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                       <fieldset className="grid gap-2">
                         <legend className="mb-1 text-sm font-semibold text-[#62212a]">{tr("Je propose", "أقترح")}</legend>
                         <div className="grid grid-cols-3 gap-2">
-                          {([['product',tr("Produit", "منتج")],['gift_pack',tr("Pack cadeau", "حزمة هدايا")],['gift_card',tr("Carte cadeau", "بطاقة هدية")]] as const).map(([value,label])=>
+                          {([['product',tr("Produit", "منتج")],['gift_pack',tr("Pack cadeau", "حزمة هدايا")],['gift_card',tr("Carte cadeau", "بطاقة هدية")],['service',tr("Prestation", "خدمة")]] as const).filter(([value])=>value!=='service'||serviceChoiceAvailable).map(([value,label])=>
                             <button key={value} type="button" aria-pressed={productKind===value}
-                              onClick={()=>{setProductKind(value);setProductMessage('');setProductMode('order');}}
+                              onClick={()=>{setProductKind(value);setProductMessage('');setProductMode(value==='service'?'quote':'order');}}
                               className={`min-h-11 rounded-xl border px-2 py-2 text-sm ${productKind===value?'border-[#b28b43] bg-[#fbf1df] font-semibold text-[#62212a]':'border-[#dfcda8] bg-white text-gray-700'}`}>
                               {label}
                             </button>)}
                         </div>
                       </fieldset>
                       {stats.length > 1 && <label className="grid gap-1 text-sm">{tr("Établissement", "المؤسسة")}
-                        <select className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productBusiness || stats[0].entreprise_id} onChange={e => setProductBusiness(e.target.value)}>
+                        <select className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productBusiness || stats[0].entreprise_id} onChange={e => {setProductBusiness(e.target.value);if(productKind==='service')setProductKind('product');}}>
                           {stats.map(record => <option key={record.entreprise_id} value={record.entreprise_id}>{record.entreprise_id}</option>)}
                         </select>
                       </label>}
-                      <label className="grid gap-1 text-sm">{productKind==='gift_pack'?tr("Nom du pack cadeau", "اسم حزمة الهدايا"):productKind==='gift_card'?tr("Nom de la carte cadeau", "اسم بطاقة الهدية"):tr("Nom du produit", "اسم المنتج")}
+                      <label className="grid gap-1 text-sm">{productKind==='gift_pack'?tr("Nom du pack cadeau", "اسم حزمة الهدايا"):productKind==='gift_card'?tr("Nom de la carte cadeau", "اسم بطاقة الهدية"):productKind==='service'?tr("Nom de la prestation", "اسم الخدمة"):tr("Nom du produit", "اسم المنتج")}
                         <input required minLength={2} maxLength={120} className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productTitle} onChange={e => setProductTitle(e.target.value)} placeholder={productKind==='gift_pack'?tr("Ex. Coffret gourmand", "مثال: صندوق حلويات"):productKind==='gift_card'?tr("Ex. Carte cadeau 50 DT", "مثال: بطاقة هدية بـ50 د.ت"):tr("Ex. Plateaux traiteur", "مثال: أطباق ضيافة")} />
                       </label>
-                      {productKind==='product' && <label className="grid gap-1 text-sm">{tr("Catégorie (facultative)", "الفئة (اختيارية)")}
+                      {(productKind==='product'||productKind==='service') && <label className="grid gap-1 text-sm">{tr("Catégorie (facultative)", "الفئة (اختيارية)")}
                         <input maxLength={60} className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productCategory} onChange={e => setProductCategory(e.target.value)} placeholder={tr("Ex. Traiteur, Desserts, Créations", "مثال: ضيافة، حلويات، إبداعات")} />
                       </label>}
-                      {productKind==='product' && <label className="grid gap-1 text-sm">{tr("Type de demande", "نوع الطلب")}
+                      {(productKind==='product'||productKind==='service') && <label className="grid gap-1 text-sm">{tr("Type de demande", "نوع الطلب")}
                         <select className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productMode} onChange={e => setProductMode(e.target.value as 'quote'|'order')}>
                           <option value="quote">{tr("Sur devis", "حسب عرض السعر")}</option><option value="order">{tr("Commande avec prix indicatif", "طلب بسعر تقديري")}</option>
                         </select>
                       </label>}
-                      {(productMode === 'order' || productKind!=='product') && <label className="grid gap-1 text-sm">{productKind==='gift_pack'?tr("Prix du pack en TND", "سعر الحزمة بالدينار التونسي"):productKind==='gift_card'?tr("Montant de la carte en DT", "قيمة البطاقة بالدينار"):tr("Prix en TND", "السعر بالدينار التونسي")}
+                      {(productMode === 'order' || productKind==='gift_pack' || productKind==='gift_card') && <label className="grid gap-1 text-sm">{productKind==='gift_pack'?tr("Prix du pack en TND", "سعر الحزمة بالدينار التونسي"):productKind==='gift_card'?tr("Montant de la carte en DT", "قيمة البطاقة بالدينار"):tr("Prix en TND", "السعر بالدينار التونسي")}
                         <input required type="number" min="0.01" max="100000" step="0.01" className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productPrice} onChange={e => setProductPrice(e.target.value)} />
                       </label>}
                       <label className="grid gap-1 text-sm">{productKind==='gift_pack'?tr("Contenu du pack", "محتوى الحزمة"):productKind==='gift_card'?tr("Conditions de la carte cadeau", "شروط بطاقة الهدية"):tr("Description", "الوصف")}
-                        <textarea rows={3} required={productKind!=='product'} minLength={productKind!=='product'?5:undefined} maxLength={800} className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder={productKind==='gift_pack'?tr("Ex. Pâtisseries, dattes et chocolats ; préciser les quantités.", "مثال: حلويات وتمور وشوكولاتة؛ حدّد الكميات."):productKind==='gift_card'?tr("Ex. Valable sur les prestations. Carte activée après vérification du paiement.", "مثال: صالحة للخدمات. تُفعّل البطاقة بعد التحقق من الدفع."):''} />
+                        <textarea rows={3} required={productKind==='gift_pack'||productKind==='gift_card'} minLength={productKind==='gift_pack'||productKind==='gift_card'?5:undefined} maxLength={800} className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder={productKind==='gift_pack'?tr("Ex. Pâtisseries, dattes et chocolats ; préciser les quantités.", "مثال: حلويات وتمور وشوكولاتة؛ حدّد الكميات."):productKind==='gift_card'?tr("Ex. Valable sur les prestations. Carte activée après vérification du paiement.", "مثال: صالحة للخدمات. تُفعّل البطاقة بعد التحقق من الدفع."):''} />
                       </label>
                       <label className="grid gap-1 text-sm">{tr("Photo requise pour publication (JPG, PNG ou WebP, 5 Mo max.)", "الصورة مطلوبة للنشر (JPG أو PNG أو WebP، بحد أقصى 5 ميغابايت).")}
                         <input required key={productPhotoInputKey} type="file" accept="image/jpeg,image/png,image/webp" className="rounded-lg border border-[#dfcda8] bg-white p-3 text-gray-900" onChange={event => setProductPhoto(event.target.files?.[0] ?? null)} />

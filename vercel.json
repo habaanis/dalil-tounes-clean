@@ -5,6 +5,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/preview/business-services",
+      "destination": "/index.html"
+    },
+    {
       "source": "/apercu-ouverture-prestige",
       "destination": "/index.html"
     },
@@ -294,6 +298,13 @@
           "key": "Cache-Control",
           "value": "no-store"
         }
+      ]
+    },
+    {
+      "source": "/preview/business-services",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
       ]
     },
     {
