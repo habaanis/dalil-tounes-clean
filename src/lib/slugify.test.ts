@@ -1,6 +1,5 @@
 import {
   generateSlug,
-  extractIdFromSlugUrl,
   extractShortIdFromSlug,
   isValidSlug,
   buildEntrepriseUrl,

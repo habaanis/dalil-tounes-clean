@@ -1,4 +1,4 @@
-import type { Lang } from '@/lib/i18n';
+import type { Lang } from './i18n';
 
 /** Normalisation (FR/EN/IT/RU + diacritiques arabes) */
 const stripLatinAccents = (s: string) =>

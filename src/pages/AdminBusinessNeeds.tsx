@@ -87,7 +87,6 @@ function ExistingAdminBusinessNeeds() {
   const [needs, setNeeds] = useState<BusinessNeed[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterStatus>('all');
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [lastFetchCount, setLastFetchCount] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
@@ -129,9 +128,6 @@ function ExistingAdminBusinessNeeds() {
     setLastFetchCount(data?.count ?? rows.length);
     setNeeds(rows);
 
-    const c: Record<string, number> = { all: rows.length };
-    rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
-    setCounts(c);
     setLoading(false);
   }, []);
 
