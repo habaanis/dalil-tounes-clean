@@ -21,3 +21,21 @@ test('no top-up or real payment action exposed',async()=>{const f=fixture();for(
 
 test('notification list is account scoped, contains only non-private metadata and never contacts',async()=>{const f=fixture(undefined,{rows:[{request_id:rid,category:'Coiffure',governorate:'Mahdia',city:'Mahdia',urgency:'normal',invited_at:'2026-12-03T10:00:00Z',read_at:null,expires_at:'2026-12-10T10:00:00Z',phone:'secret',email:'secret',description:'private',contact_name:'secret'}]});const x=await invoke(f,{action:'notifications',scope_id:'demo-1'});assert.equal(x.status,200);assert.deepEqual(f.calls[0].params,[actor,'demo-1']);assert.equal(x.body.data[0].category,'Coiffure');assert.equal(x.body.data[0].read_at,null);for(const field of ['phone','email','description','contact_name'])assert.equal(x.body.data[0][field],undefined);});
 test('mark read uses authenticated actor, request ID and own scope; no credit field allowed',async()=>{const f=fixture(undefined,{rows:[{result:'read'}]});const x=await invoke(f,{action:'mark_notification_read',request_id:rid,scope_id:'demo-1'});assert.equal(x.status,200);assert.equal(x.body.data,'read');assert.deepEqual(f.calls[0].params,[actor,rid,'demo-1']);assert.equal((await invoke(f,{action:'mark_notification_read',request_id:rid,scope_id:'demo-1',credits:1})).status,400);});
+
+test('push consent uses authenticated scope and refuses unknown devices or implicit permission',async()=>{
+ const endpoint='https://fcm.googleapis.com/fcm/send/fixture';
+ const input={action:'push_subscribe',scope_id:'demo-1',endpoint,p256dh:'A'.repeat(87),auth:'B'.repeat(22),language:'ar',consent:true};
+ const f=fixture(undefined,{rows:[{result:'subscribed'}]});
+ const result=await invoke(f,input);
+ assert.equal(result.status,200);assert.deepEqual(f.calls[0].params,[actor,'demo-1',endpoint,input.p256dh,input.auth,'ar',true]);
+ for(const invalid of [{...input,consent:undefined},{...input,endpoint:'https://evil.invalid/a'},{...input,p256dh:'short'},{...input,actor:rid}])assert.equal((await invoke(f,invalid)).status,400);
+ assert.equal(f.calls.length,1);
+});
+test('push status exposes only boolean and unsubscribe is separate from other services',async()=>{
+ const endpoint='https://fcm.googleapis.com/fcm/send/fixture';
+ const f=fixture(undefined,{rows:[{result:false}]});assert.equal((await invoke(f,{action:'push_status',scope_id:'demo-1',endpoint})).body.data,false);
+ assert.deepEqual(f.calls[0].params,[actor,'demo-1',endpoint]);
+ const u=fixture(undefined,{rows:[{result:'unsubscribed'}]});assert.equal((await invoke(u,{action:'push_unsubscribe',scope_id:'demo-1',endpoint})).body.data,'unsubscribed');
+ assert.equal((await invoke(u,{action:'push_ack',request_id:rid,scope_id:'demo-1'})).status,400);
+ const d=fixture(undefined,new Error('push_disabled'));assert.equal((await invoke(d,{action:'push_status',scope_id:'demo-1',endpoint})).status,503);
+});
