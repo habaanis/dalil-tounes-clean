@@ -103,14 +103,20 @@ try{
  await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:JSON.stringify(payload)});
  // Capture the actual observed notification in the same polling operation.
  // Chromium's headless notification can be cleared before a second read.
- const observed=await driver.waitForFunction(async tag=>{
-  const reg=await navigator.serviceWorker.getRegistration();
-  if(!reg)return false;
-  const notes=(await reg.getNotifications({tag})).filter(n=>n.tag===tag)
-    .map(n=>({title:n.title,body:n.body,tag:n.tag,data:n.data}));
-  return notes.length?notes:false;
- },tag,{timeout:15000});
- const notes=await observed.jsonValue();await observed.dispose();
+ let notes=[];
+ const end=Date.now()+15000;
+ // Poll explicit serialized snapshots, not a Playwright truthiness handle.
+ while(Date.now()<end){
+  const snapshot=await driver.evaluate(async tag=>{
+   const reg=await navigator.serviceWorker.getRegistration();
+   if(!reg)return '[]';
+   return JSON.stringify((await reg.getNotifications({tag})).filter(n=>n.tag===tag)
+     .map(n=>({title:n.title,body:n.body,tag:n.tag,data:n.data})));
+  },tag);
+  notes=JSON.parse(snapshot);
+  if(notes.length)break;
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
  assert.equal(notes.length,1);assert.equal(notes[0].title,payload.title);assert.equal(notes[0].body,payload.body);assert.equal(notes[0].data.path||notes[0].data.url,'/dashboard/entreprise');
  console.log('PASS: actual worker displays simulated push after application page closed (not physical Android or network delivery)');
  await real.close();
