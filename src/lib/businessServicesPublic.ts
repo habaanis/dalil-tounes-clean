@@ -1,9 +1,10 @@
+import {normalizeServiceLabels,type ServiceLabels} from './businessServiceLabels';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BoutiqueProduct } from '../components/boutique/BoutiqueInteractive';
 
 export const businessServicesPilotScopeId='36f84b99-2c37-47d1-91ba-4c35cda8c1af';
 export const businessServicesPilotBuildEnabled=import.meta.env.VITE_BUSINESS_SERVICES_PILOT==='true';
-export type PilotCatalogue={products:BoutiqueProduct[];services:BoutiqueProduct[]};
+export type PilotCatalogue={products:BoutiqueProduct[];services:BoutiqueProduct[];labels?:ServiceLabels};
 const missingColumn=(code:string|undefined)=>code==='42703'||code==='PGRST204';
 
 // Only the approved pilot uses the typed read. Non-pilot readers remain unchanged.
@@ -21,6 +22,7 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
  if(result.error){if(missingColumn(result.error.code))return null;throw Error('Catalogue unavailable');}
  const products:BoutiqueProduct[]=[],services:BoutiqueProduct[]=[];
  let serviceVisible=false;
+ let labels:ServiceLabels={};
  if(businessServicesPilotBuildEnabled){
    let flagsQuery=client.from('entreprise').select('id,business_services_available,business_services_enabled')
      .eq('id',scopeId).eq('approved',true).eq('statut_publication','Publié').eq('statut_validation','publie');
@@ -28,6 +30,15 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
    const flags=await flagsQuery.maybeSingle();
    if(signal?.aborted)throw new DOMException('Lecture annulée','AbortError');
    serviceVisible=!flags.error&&flags.data?.id===scopeId&&flags.data.business_services_available===true&&flags.data.business_services_enabled===true;
+ }
+ if(serviceVisible){
+   try{
+     let labelsQuery=client.from('dalil_business_services_labels').select('locale,label').eq('scope_id',scopeId);
+     if(signal)labelsQuery=labelsQuery.abortSignal(signal);
+     const labelRows=await labelsQuery;
+     if(!labelRows.error)labels=normalizeServiceLabels(labelRows.data);
+   }catch{/* Default labels keep existing authorized services usable. */}
+   if(signal?.aborted)throw new DOMException('Lecture annulée','AbortError');
  }
  const seen=new Set<string>();
  for(const item of result.data??[]){
@@ -43,5 +54,5 @@ export async function readBusinessServicesPilotCatalogue(client:SupabaseClient,s
    if(item.catalogue_kind==='product')products.push(product);
    else if(serviceVisible)services.push(product);
  }
- return {products,services};
+ return {products,services,labels};
 }
