@@ -29,3 +29,10 @@ node scripts/test-carnets-policy.mjs vérifie les règles pures. SQL et webhooks
 - Le serveur refuse explicitement le projet de production dans une preview, et aucun RIB réel n'est affiché dans les previews. Une clé Stripe test n'est jamais utilisée pour vendre en production et une clé live n'est jamais utilisée en preview.
 - Les commandes, téléchargements et confirmations administratives passent par le serveur. Le lecteur est isolé dans une iframe sandboxée ; les copies HTML/PDF téléchargées sont autonomes. Le statut payé est relu du serveur.
 - 03-business-tests.sql ajoute des cas de montant incorrect, de doublon, d'accès inter-comptes, de fenêtre expirée et de révocation avant confirmation. Ces tests SQL n'ont pas encore été exécutés.
+
+## BIAT, D17 et justificatifs (prévisualisation du 3 décembre)
+
+- La configuration serveur réutilise le bénéficiaire et le RIB BIAT du compte de référence affiché dans l'administration. Renseigner `TRAVEL_BOOKLETS_D17_NUMBER` avec le numéro de ce même écran. Les clients connectés reçoivent ces coordonnées pour une commande tunisienne ouverte. Tarif : 9,90 DT.
+- Le justificatif JPEG, PNG ou PDF (1,5 Mo maximum) est lié à une commande en attente. L'API vérifie la propriété, la signature du fichier et le type déclaré. La table privée refuse les accès directs des rôles client. Seul un administrateur vérifié peut télécharger le justificatif. Un second envoi conserve le premier justificatif.
+- Le rapprochement exige un justificatif, la confirmation administrative de la réception des fonds et une référence unique. Le justificatif seul ne déverrouille aucun fichier. « Mes carnets » affiche la disponibilité et actualise l'état d'un achat en attente lorsque la page est visible. L'envoi d'une notification à un client absent de la page reste à raccorder et à tester.
+- Les essais SQL locaux utilisent des tables de test représentant Auth, Storage et les rôles, sans connexion à Supabase. Ils complètent les assertions Node ; ils ne constituent pas une recette avec les vrais comptes de validation.

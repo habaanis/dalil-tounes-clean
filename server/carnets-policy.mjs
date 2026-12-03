@@ -25,3 +25,12 @@ export function saleEnvironmentAllowed(env){
 export function safeAssetPath(path,format){return typeof path==="string"&&path.length<=220&&/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.(html|pdf)$/.test(path)&&!path.includes("..")&&path.endsWith("."+format)}
 
 export function readableOrder(order,userId){return !!(order&&order.user_id===userId&&order.status==="paid"&&order.purchased_edition&&order.paid_at&&order.updates_until)}
+
+export function receiptMime(bytes){
+  if(bytes.length<8)return null;
+  const startsWith=(signature)=>signature.every((byte,index)=>bytes[index]===byte);
+  if(startsWith([0xff,0xd8,0xff]))return 'image/jpeg';
+  if(startsWith([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))return 'image/png';
+  if(startsWith([0x25,0x50,0x44,0x46,0x2d]))return 'application/pdf';
+  return null;
+}

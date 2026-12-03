@@ -21,3 +21,11 @@ assert(!readableOrder({...order,status:'pending'},'buyer'));
 assert(!readableOrder({...order,status:'refunded'},'buyer'));
 assert(isUuid(order.id));
 console.log('PASS: carnet payment, environment, ownership and file policy (23 assertions)');
+
+const { receiptMime } = await import('../server/carnets-policy.mjs');
+assert.equal(receiptMime(Buffer.from('89504e470d0a1a0a','hex')), 'image/png');
+assert.equal(receiptMime(Buffer.from('ffd8ff0000000000','hex')), 'image/jpeg');
+assert.equal(receiptMime(Buffer.from('%PDF-1.7')), 'application/pdf');
+assert.equal(receiptMime(Buffer.from('<html>bad</html>')), null);
+assert.equal(receiptMime(Buffer.from('%PDF-')), null);
+console.log('PASS: receipt signatures (5 assertions)');
