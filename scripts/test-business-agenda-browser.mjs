@@ -33,7 +33,26 @@ try{
  await client.click();await button('10:00').click();await submit.click();await pro.click();await button('Accepter').click();
  await client.click();await button('Confirmer').click();await wait(text('En attente de l’acompte fictif'));
  await button('Simuler le paiement').click();await wait(text('Rendez-vous confirmé'));pass('Deposit required before confirmation');
+ await pro.click();await button('Proposer une autre date').click();
+ await page.getByLabel('Nouveau créneau',{exact:true}).selectOption('11:30');
+ await button('Envoyer la proposition').click();await wait(page.getByText(/Report proposé/));pass('Professional proposes a new time');
+ await client.click();assert.equal(await button('10:00').count(),0);assert.equal(await button('11:30').count(),0);
+ await button('Accepter le report').click();await wait(text('Rendez-vous confirmé'));await wait(button('10:00'));
+ assert.equal(await button('11:30').count(),0);assert.equal(await button('Simuler le paiement').count(),0);pass('Confirmed reschedule moves the hold without second payment');
  await pro.click();await button('Annuler le rendez-vous').click();await wait(text('Annulé par le professionnel'));await wait(text('Remboursement ou litige à examiner, aucun versement automatique.'));pass('Paid cancellation is reviewed');
+ await client.click();const bookingDate=await page.getByLabel('Date (Tunisie)',{exact:true}).inputValue();
+ const weekday=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][new Date(bookingDate+'T00:00:00Z').getUTCDay()];
+ await pro.click();await page.getByText('Mes disponibilités',{exact:true}).click();
+ await page.getByLabel(weekday+' Début',{exact:true}).fill('10:00');await page.getByLabel(weekday+' Fin',{exact:true}).fill('17:00');
+ await page.getByLabel(weekday+' Début pause',{exact:true}).fill('12:00');await page.getByLabel(weekday+' Fin pause',{exact:true}).fill('14:00');
+ await client.click();assert.equal(await button('09:00').count(),0);await wait(button('10:00'));assert.equal(await button('11:30').count(),0);assert.equal(await button('12:00').count(),0);await wait(button('14:00'));pass('Configured hours and break determine available slots');
+ await pro.click();await page.getByText('Mes disponibilités',{exact:true}).click();
+ await page.getByLabel('Dates exceptionnelles fermées',{exact:true}).fill(bookingDate);await button('Bloquer la date').click();
+ await client.click();await wait(text('Aucun créneau disponible à cette date.'));assert.equal(await button('14:00').count(),0);pass('Exceptional closure hides slots');
+ await pro.click();await page.getByText('Mes disponibilités',{exact:true}).click();await button('Rouvrir').click();
+ await page.getByRole('checkbox',{name:weekday,exact:true}).uncheck();
+ await client.click();await wait(text('Aucun créneau disponible à cette date.'));pass('Weekly closed day hides slots');
+
  await page.getByLabel('FR / AR / EN').selectOption('ar');assert.equal(await page.locator('main').getAttribute('dir'),'rtl');pass('Arabic RTL');
  assert.deepEqual(errors,[]);assert.equal(writes,0);pass('No client errors or external writes');
  console.log('Business Agenda browser: '+checks+' checks passed');
