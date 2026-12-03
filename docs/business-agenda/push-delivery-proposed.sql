@@ -56,7 +56,7 @@ BEGIN
  INTO result
  FROM business_agenda_private.agenda_push_queue q
  JOIN business_agenda_private.eligible_pilot_push(t) e USING(reservation_id,revision,kind,recipient,subscription_id)
- JOIN public.dalil_boutique_merchant_push_subscriptions s ON s.id=q.subscription_id
+ JOIN business_agenda_private.agenda_push_devices s ON s.id=q.subscription_id
  WHERE q.delivery_id=p_id AND q.claim_token=p_claim AND q.delivery_state='claimed' AND q.claim_until>t;
  RETURN result;
 END $$;
@@ -72,7 +72,7 @@ BEGIN
  SELECT * INTO q FROM business_agenda_private.agenda_push_queue WHERE delivery_id=p_id AND claim_token=p_claim AND delivery_state='claimed' AND claim_until>t;
  IF NOT FOUND THEN RETURN false; END IF;
  IF p_outcome='gone' THEN
-   -- Do not delete the shared order registration; revoke only agenda consent.
+   -- Preserve order registrations; revoke only agenda consent.
    DELETE FROM business_agenda_private.agenda_push_consent WHERE subscription_id=q.subscription_id;
    RETURN true;
  END IF;
