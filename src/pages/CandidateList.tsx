@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Award, Clock, MapPin, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SEOHead } from '../components/SEOHead';
 import TalentContactForm from '../components/forms/TalentContactForm';
-import { educationOptions, educationLabel } from '../components/forms/CandidateForm';
+import { educationOptions, educationLabel, talentChoiceLabel } from '../components/forms/CandidateForm';
 import { useLanguage } from '../context/LanguageContext';
 import { getCandidateSelectionTranslations } from '../lib/candidateSelectionTranslations';
 import { supabase } from '../lib/supabaseClient';
@@ -65,6 +65,13 @@ export default function CandidateList() {
   const studyLabel = ({fr:'Niveau d’études',ar:'المستوى الدراسي',en:'Education level',it:'Livello di studi',ru:'Образование'}[language] || 'Niveau d’études');
   const anyStudy = ({fr:'Tous les niveaux',ar:'كل المستويات',en:'All levels',it:'Tutti i livelli',ru:'Все уровни'}[language] || 'Tous les niveaux');
   const [selectedCandidate, setSelectedCandidate] = useState<PublicCandidate | null>(null);
+  const [params, setParams] = useSearchParams();
+  const returnTalent = params.get('talent');
+  useEffect(() => {
+    if (loading || error || !returnTalent) return;
+    if (/^[0-9a-f-]{36}$/i.test(returnTalent)) setSelectedCandidate(candidates.find(c => c.id === returnTalent) ?? null);
+    setParams(previous => { const next = new URLSearchParams(previous); next.delete('talent'); return next; }, { replace: true });
+  }, [loading, error, returnTalent, candidates, setParams]);
 
   useEffect(() => {
     let active = true;
@@ -232,7 +239,7 @@ export default function CandidateList() {
                   </div>
 
                   {candidate.education_level && <p className="mb-2 text-sm">{educationLabel(candidate.education_level,language)}</p>}
-                  {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {candidate.availability}</p>}
+                  {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {talentChoiceLabel(candidate.availability,language,'availability')}</p>}
                   {candidate.skills?.length ? (
                     <div className="mb-4 flex flex-wrap gap-2">
                       {candidate.skills.slice(0, 6).map((skill) => <span key={skill} className="rounded-full border border-[#D4AF37] px-2.5 py-1 text-xs text-gray-700">{skill}</span>)}

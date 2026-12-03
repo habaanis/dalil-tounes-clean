@@ -276,4 +276,18 @@ fs.writeFileSync(shortRoutesManifestPath, JSON.stringify({
 
 console.log(`SEO HTML généré : ${metiers.length} métiers, ${villes.length} villes, ${secteurs.length} secteurs, ${gouvernorats.length} gouvernorats.`);
 console.log(`Routes SEO courtes : ${metierVilleIndexable}/${metierVilleCount} métier-ville indexables, ${sousCategorieVilleIndexable}/${sousCategorieVilleCount} spécialité-ville indexables (seuil ${MIN_INDEXABLE_BUSINESSES}).`);
+// Carnets : pages publiques de présentation uniquement. Indexation bloquée jusqu'à validation.
+writePage('/carnets-de-voyage', {
+  title: 'Carnets de voyage en Tunisie | Dalil Tounes',
+  description: 'Découvrez la Tunisie autrement avec les carnets interactifs Dalil Tounes : patrimoine, itinéraires et bonnes adresses.',
+  canonical: `${ORIGIN}/carnets-de-voyage`,
+  robots: 'noindex, nofollow',
+});
+writePage('/carnets-de-voyage/route-des-ksour', {
+  title: 'La route des ksour en 2 jours | Carnet de voyage Dalil Tounes',
+  description: 'Un guide interactif pour découvrir Ksar Hadada et Tataouine : patrimoine, hébergements, transports, budget et conseils.',
+  canonical: `${ORIGIN}/carnets-de-voyage/route-des-ksour`,
+  robots: 'noindex, nofollow',
+});
+
 console.log(`Routes SEO uniques générées : ${writtenRoutes.size}.`);

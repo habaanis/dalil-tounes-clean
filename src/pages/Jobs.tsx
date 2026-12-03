@@ -61,6 +61,14 @@ export const Jobs = () => {
   const pageCopy = PAGE_COPY[language];
   const searchCopy = SEARCH_COPY[language];
   const [currentJobs, setCurrentJobs] = useState<LiveOffer[]>([]);
+  const [talentCount,setTalentCount] = useState<number|null>(null);
+  const talentCountCopy = {fr:'Talents disponibles',ar:'كفاءات متاحة',en:'Available talents',it:'Talenti disponibili',ru:'Доступные специалисты'}[language] || 'Talents disponibles';
+  useEffect(()=>{
+    let active=true;
+    const load=async()=>{try{const r=await supabase.from('emploi_public_talents').select('id',{count:'exact',head:true});if(active)setTalentCount(r.error?null:r.count);}catch{if(active)setTalentCount(null);}};
+    void load(); const timer=window.setInterval(load,300000);window.addEventListener('focus',load);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',load);};
+  },[]);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
   const loadCopy = LOAD_COPY[language];
@@ -290,6 +298,7 @@ export const Jobs = () => {
             <div className="rounded-xl border border-[#D4AF37] bg-[#FFF8EA] p-4 md:p-5 text-[#292725]">
               <Sparkles className="mb-2 h-6 w-6 text-[#D4AF37]" aria-hidden="true" />
               <h3 className="mb-2 font-serif text-xl text-[#292725]">{copy.talentsTitle}</h3>
+              {talentCount!==null&&<p className="mb-2 text-sm font-semibold text-[#292725]" aria-live="polite">{talentCount.toLocaleString(language)} · {talentCountCopy}</p>}
               <p className="mb-3 text-sm leading-5 text-[#514B43]">{copy.talentsDescription}</p>
               <Link
                 to="/candidats"
