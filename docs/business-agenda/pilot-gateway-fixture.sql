@@ -31,6 +31,14 @@ BEGIN
  IF public.dalil_agenda_pilot_dispatch(actor,input)->>'id'<>v_id::text THEN RAISE EXCEPTION 'Create failed'; END IF;
  PERFORM public.dalil_agenda_pilot_dispatch(actor,input);
  IF (SELECT count(*) FROM public.reservations WHERE reservations.id=v_id)<>1 THEN RAISE EXCEPTION 'Duplicate on retry'; END IF;
+ result:=public.dalil_agenda_pilot_dispatch(actor,'{"op":"owner_notices"}');
+ IF NOT result @> jsonb_build_array(jsonb_build_object('appointmentId',v_id,'kind','requested')) THEN RAISE EXCEPTION 'Owner missing request notice'; END IF;
+ IF public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_notices','id',v_id,'hash',h)) IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Owner notice leaked to customer'; END IF;
+ BEGIN PERFORM public.dalil_agenda_pilot_dispatch(other_actor,'{"op":"owner_notices"}'); RAISE EXCEPTION 'Other owner inbox exposed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_notices','id',v_id,'hash',repeat('2',64))); RAISE EXCEPTION 'Bad token inbox exposed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,clock_timestamp()+interval '13 hours');
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,clock_timestamp()+interval '13 hours');
+ IF (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=v_id AND kind='response_reminder' AND recipient='professional')<>1 THEN RAISE EXCEPTION 'Request response reminder missing or duplicated'; END IF;
  IF (SELECT source FROM public.reservations WHERE reservations.id=v_id) IS DISTINCT FROM 'business_agenda_pilot' THEN RAISE EXCEPTION 'Wrong source'; END IF;
  result:=public.dalil_agenda_pilot_dispatch(actor,'{"op":"list"}');
  IF jsonb_array_length(result)<>1 OR result->0 ? 'customer_phone' OR result->0 ? 'token_hash' THEN RAISE EXCEPTION 'Bad owner projection'; END IF;
@@ -41,8 +49,24 @@ BEGIN
  IF result->>'status'<>'offered' OR result ? 'token_hash' OR result ? 'contact_id' THEN RAISE EXCEPTION 'Bad customer projection'; END IF;
  IF public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_action','id',v_id,'hash',h,'action','confirm'))->>'status'<>'confirmed' THEN RAISE EXCEPTION 'Confirmation failed'; END IF;
  IF public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_read','id',v_id,'hash',h))->>'status'<>'confirmed' THEN RAISE EXCEPTION 'Persistence failed'; END IF;
+ result:=public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_notices','id',v_id,'hash',h));
+ IF NOT result @> '[{"kind":"offered"},{"kind":"confirmed"}]'::jsonb OR result @> '[{"kind":"requested"}]'::jsonb THEN RAISE EXCEPTION 'Customer history incorrect'; END IF;
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,ts-interval '24 hours');
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,ts-interval '24 hours');
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,ts-interval '2 hours');
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,ts-interval '2 hours');
+ IF (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=v_id AND kind='reminder_24h')<>2 OR
+ (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=v_id AND kind='reminder_2h')<>2 THEN RAISE EXCEPTION 'Confirmed reminder missing or duplicated'; END IF;
+ IF (SELECT status FROM business_agenda_private.appointments WHERE reservation_id=v_id)<>'confirmed' THEN RAISE EXCEPTION 'Reminder changed confirmed booking'; END IF;
  IF public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','customer_action','id',v_id,'hash',h,'action','cancel'))->>'status'<>'cancelled_customer' THEN RAISE EXCEPTION 'Cancel failed'; END IF;
  IF (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=v_id AND kind='confirmed')<>2 THEN RAISE EXCEPTION 'Unexpected confirmation events'; END IF;
+ PERFORM business_agenda_private.refresh_pilot_notices(scope,v_id,ts-interval '1 hour');
+ IF (SELECT count(*) FROM business_agenda_private.outbox WHERE reservation_id=v_id AND kind LIKE 'reminder_%')<>4 THEN RAISE EXCEPTION 'Cancelled appointment added reminders'; END IF;
+ result:=public.dalil_agenda_pilot_dispatch(actor,'{"op":"owner_notices"}');
+ IF NOT result @> jsonb_build_array(jsonb_build_object('appointmentId',v_id,'kind','cancelled_customer','currentStatus','cancelled_customer')) THEN RAISE EXCEPTION 'Cancellation missing'; END IF;
+ IF result @> '[{"token_hash":null}]'::jsonb OR EXISTS(SELECT 1 FROM jsonb_array_elements(result) n WHERE n ? 'token_hash' OR n ? 'contact_id' OR n ? 'customer_phone') THEN RAISE EXCEPTION 'Private data exposed'; END IF;
 END $$;
 RESET ROLE;
 \echo 'PASS private pilot disabled by default, verified scope, settings, slots, unique request, confirmation, cancellation'
+
+\echo 'PASS private notification recipient separation, due reminders, deduplication and cancellation'\n
