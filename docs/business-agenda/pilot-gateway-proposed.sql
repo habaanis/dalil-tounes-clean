@@ -1,6 +1,47 @@
 -- PROPOSAL ONLY: owner-authenticated private pilot, no public intake, no payment or sending.
 -- The Edge gateway authenticates the JWT; these functions are callable only by service_role.
 -- Fixed scope is the same existing Aux Saveurs d'Anis pilot used by Business Connect.
+-- Test-only inbox refresh. No transport, cron, SMS, push or email.
+-- Server supplies clock_timestamp(); the explicit clock exists for isolated tests only.
+CREATE FUNCTION business_agenda_private.refresh_pilot_notices(p_scope text,p_id uuid,p_now timestamptz)
+ RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE a record; k text; recipient text;
+BEGIN
+ PERFORM business_agenda_private.lock_scope(p_scope);
+ FOR a IN UPDATE business_agenda_private.appointments ap SET status='expired',deadline=NULL,revision=ap.revision+1
+ FROM public.reservations r WHERE r.id=ap.reservation_id AND r.business_id=p_scope AND r.source='business_agenda_pilot'
+ AND ap.scope_id=p_scope AND (p_id IS NULL OR ap.reservation_id=p_id)
+ AND ap.status IN ('requested','offered') AND (ap.deadline<=p_now OR ap.starts_at<=p_now)
+ RETURNING ap.reservation_id,ap.revision LOOP
+  INSERT INTO business_agenda_private.outbox(reservation_id,revision,kind,recipient,created_at)
+  SELECT a.reservation_id,a.revision,'expired',x,p_now FROM unnest(ARRAY['customer','professional']) x ON CONFLICT DO NOTHING;
+ END LOOP;
+ FOR a IN SELECT ap.*,ev.created_at AS status_since
+ FROM business_agenda_private.appointments ap JOIN public.reservations r ON r.id=ap.reservation_id
+ LEFT JOIN LATERAL (SELECT min(o.created_at) AS created_at FROM business_agenda_private.outbox o
+ WHERE o.reservation_id=ap.reservation_id AND o.revision=ap.revision AND o.kind=ap.status) ev ON true
+ WHERE ap.scope_id=p_scope AND r.business_id=p_scope AND r.source='business_agenda_pilot'
+ AND (p_id IS NULL OR ap.reservation_id=p_id) AND ap.starts_at>p_now
+ AND ap.status IN ('requested','offered','confirmed') LOOP
+  IF a.status IN ('requested','offered') AND a.status_since IS NOT NULL AND p_now<a.deadline
+   AND p_now>=a.status_since+(a.deadline-a.status_since)/2 THEN
+   INSERT INTO business_agenda_private.outbox(reservation_id,revision,kind,recipient,created_at)
+   VALUES(a.reservation_id,a.revision,'response_reminder',CASE WHEN a.status='requested' THEN 'professional' ELSE 'customer' END,p_now) ON CONFLICT DO NOTHING;
+  ELSIF a.status='confirmed' AND a.confirmed_at IS NOT NULL THEN
+   k:=NULL;
+   IF a.confirmed_at<a.starts_at-interval '2 hours' AND p_now>=a.starts_at-interval '2 hours' THEN k:='reminder_2h';
+   ELSIF a.confirmed_at<a.starts_at-interval '24 hours' AND p_now>=a.starts_at-interval '24 hours' THEN k:='reminder_24h';
+   END IF;
+   IF k IS NOT NULL THEN
+    INSERT INTO business_agenda_private.outbox(reservation_id,revision,kind,recipient,created_at)
+    SELECT a.reservation_id,a.revision,k,x,p_now FROM unnest(ARRAY['customer','professional']) x ON CONFLICT DO NOTHING;
+   END IF;
+  END IF;
+ END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION business_agenda_private.refresh_pilot_notices(text,uuid,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION business_agenda_private.refresh_pilot_notices(text,uuid,timestamptz) TO service_role;
+
 CREATE FUNCTION public.dalil_agenda_pilot_dispatch(p_actor uuid,p_input jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 DECLARE
@@ -17,6 +58,29 @@ BEGIN
   RAISE EXCEPTION 'Invalid input' USING ERRCODE='22023'; END IF;
  IF v_op='status' THEN
   RETURN jsonb_build_object('available',true);
+ END IF;
+ IF v_op IN ('owner_notices','customer_notices') THEN
+  -- A customer view must present the capability for exactly one test appointment.
+  IF v_op='customer_notices' THEN
+   v_id:=(p_input->>'id')::uuid;
+   IF v_id IS NULL OR NOT EXISTS(
+    SELECT 1 FROM business_agenda_private.appointments a JOIN public.reservations r ON r.id=a.reservation_id
+    WHERE a.scope_id=v_scope AND r.business_id=v_scope AND r.source='business_agenda_pilot'
+    AND a.reservation_id=v_id AND a.token_hash=p_input->>'hash' AND a.token_expires_at>clock_timestamp()
+   ) THEN RAISE EXCEPTION 'Unavailable' USING ERRCODE='42501'; END IF;
+  END IF;
+  PERFORM business_agenda_private.refresh_pilot_notices(v_scope,v_id,clock_timestamp());
+  SELECT coalesce(jsonb_agg(to_jsonb(n) ORDER BY n."createdAt" DESC,n."appointmentId",n.kind,n.revision),'[]'::jsonb) INTO v_result
+  FROM (SELECT o.reservation_id AS "appointmentId",o.revision,o.kind,o.created_at AS "createdAt",
+    a.starts_at AS "startAt",a.status AS "currentStatus"
+    FROM business_agenda_private.outbox o
+    JOIN business_agenda_private.appointments a ON a.reservation_id=o.reservation_id
+    JOIN public.reservations r ON r.id=a.reservation_id
+    WHERE a.scope_id=v_scope AND r.business_id=v_scope AND r.source='business_agenda_pilot'
+    AND (v_id IS NULL OR a.reservation_id=v_id)
+    AND o.recipient=CASE WHEN v_op='owner_notices' THEN 'professional' ELSE 'customer' END
+    ORDER BY o.created_at DESC,o.reservation_id,o.kind,o.revision LIMIT 100) n;
+  RETURN v_result;
  END IF;
  IF v_op='settings' OR v_op='configure' THEN
   IF v_op='configure' THEN
