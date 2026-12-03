@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {expireAppointments,slotAvailable,addRequest,agendaAction} from '../src/lib/businessAgenda.mjs';
+import {expireAppointments,slotAvailable,addRequest,agendaAction,defaultWeek,availableSlots,proposeReschedule,resolveReschedule} from '../src/lib/businessAgenda.mjs';
 function runTests(assert, equal) {
  const now=1800000000000, m=60000, draft={id:'a',client:'Demo A',subject:'Demo',startAt:now+240*m,endAt:now+300*m,urgent:false,depositMillimes:0};
  let a=addRequest([],draft,now);
@@ -36,6 +36,41 @@ function runTests(assert, equal) {
  equal(addRequest(a.rows,draft,now).error,'invalid');
  equal(agendaAction(a.rows,'a','professional_refuse',now).rows[0].status,'refused');
  assert(slotAvailable(paid.rows,draft.endAt,draft.endAt+m,now));
+ const confirmed=agendaAction(offered.rows,'a','customer_confirm',now).rows;
+ const next=draft.startAt+120*m;
+ const proposal=proposeReschedule(confirmed,'a','customer',next,now);
+ equal(proposal.error,null);equal(proposal.rows[0].startAt,draft.startAt);
+ assert(!slotAvailable(proposal.rows,next,next+m,now));
+ assert(!slotAvailable(proposal.rows,draft.startAt,draft.endAt,now));
+ equal(resolveReschedule(proposal.rows,'a','customer',true,now).error,'transition');
+ equal(proposeReschedule(proposal.rows,'a','professional',next+60*m,now).error,'transition');
+ const rejected=resolveReschedule(proposal.rows,'a','professional',false,now);
+ equal(rejected.rows[0].startAt,draft.startAt);assert(slotAvailable(rejected.rows,next,next+m,now));
+ const moved=resolveReschedule(proposal.rows,'a','professional',true,now);
+ equal(moved.rows[0].status,'confirmed');equal(moved.rows[0].startAt,next);
+ assert(slotAvailable(moved.rows,draft.startAt,draft.endAt,now));
+ const late=expireAppointments(proposal.rows,now+120*m);
+ equal(late[0].reschedule,null);equal(late[0].startAt,draft.startAt);
+ equal(resolveReschedule(proposal.rows,'a','professional',true,now+120*m).error,'transition');
+ const counter=proposeReschedule(a.rows,'a','professional',next,now);
+ equal(counter.rows[0].status,'offered');equal(counter.rows[0].startAt,next);
+ equal(proposeReschedule(a.rows,'a','customer',next,now).error,'transition');
+ const paidProposal=proposeReschedule(paid.rows,'a','professional',next,now+13*m);
+ const paidMoved=resolveReschedule(paidProposal.rows,'a','customer',true,now+14*m);
+ assert(paidMoved.rows[0].paidDemo);equal(paidMoved.rows[0].depositMillimes,10000);equal(paidMoved.rows[0].status,'confirmed');
+ const cancel=agendaAction(paidProposal.rows,'a','customer_cancel',now+15*m);
+ equal(cancel.rows[0].reschedule,null);assert(cancel.rows[0].reviewRequired);
+ const fixed=Date.parse('2027-01-03T00:00:00Z'), date='2027-01-04', week=defaultWeek();
+ equal(availableSlots([],date,60,fixed,week,[]).length,17);
+ week[1]={open:true,from:'10:00',to:'17:00',breakFrom:'12:00',breakTo:'14:00'};
+ const times=availableSlots([],date,60,fixed,week,[]).map(x=>x.time);
+ equal(times.join(','),'10:00,10:30,11:00,14:00,14:30,15:00,15:30,16:00');
+ equal(availableSlots([],date,60,fixed,week,[date]).length,0);
+ equal(availableSlots([],'2027-02-31',60,fixed,week,[]).length,0);
+ equal(availableSlots([],date,60,fixed,week,[])[0].startAt,Date.parse('2027-01-04T09:00:00Z'));
+ week[1].open=false;equal(availableSlots([],date,60,fixed,week,[]).length,0);
+ week[1]={open:true,from:'10:00',to:'17:00',breakFrom:'12:00',breakTo:''};equal(availableSlots([],date,60,fixed,week,[]).length,0);
+
 }
 let count=0;
 runTests(v=>{count++;assert.ok(v)},(a,b)=>{count++;assert.equal(a,b)});
