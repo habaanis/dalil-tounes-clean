@@ -29,6 +29,7 @@ export function cleanGoogleRating(rating: string | number | null | undefined): n
   // Si c'est une string, nettoyer
   const cleaned = String(rating)
     .trim()
+    .replace(/\s*\/\s*5\s*$/, '') // Ne pas concaténer le dénominateur d'une note sur 5
     .replace(/,/g, '.') // Remplacer virgules par points
     .replace(/[^\d.]/g, ''); // Garder seulement chiffres et points
 

@@ -60,6 +60,9 @@ jobs:
         if: ${{ !cancelled() }}
         id: deps
         run: npm ci --no-audit --no-fund
+      - name: Tests historiques de notation
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --experimental-strip-types --test src/lib/ratingUtils.test.ts
       - name: Verification TypeScript
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run typecheck
