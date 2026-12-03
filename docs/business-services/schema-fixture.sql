@@ -161,3 +161,25 @@ END$$;
 RESET ROLE;
 UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 \echo 'Business Services label permissions and reset fixture passed'
+
+-- Pilot allowlist, tested against simulated existing staff UPDATE privileges.
+UPDATE public.entreprise SET business_services_available=false,business_services_enabled=false;
+\ir pilot-authorization-proposed.sql
+INSERT INTO business_services_private.dalil_pilot_allowlist(scope_id) VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+DO $$BEGIN
+ BEGIN UPDATE public.entreprise SET business_services_available=true WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; RAISE EXCEPTION 'Unlisted pilot enabled'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ UPDATE public.entreprise SET business_services_available=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+END$$;
+GRANT UPDATE ON public.entreprise TO authenticated;
+CREATE POLICY fixture_staff_update ON public.entreprise FOR UPDATE TO authenticated USING(true) WITH CHECK(true);
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ BEGIN UPDATE public.entreprise SET business_services_available=true WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; RAISE EXCEPTION 'Staff bypass accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; RAISE EXCEPTION 'Direct toggle accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ IF public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true) IS NOT TRUE THEN RAISE EXCEPTION 'Authorized RPC blocked'; END IF;
+ IF public.dalil_owner_set_services_enabled('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false) IS NOT FALSE THEN RAISE EXCEPTION 'Authorized hide blocked'; END IF;
+END$$;
+RESET ROLE;
+\echo 'Business Services pilot allowlist and direct-update protection fixture passed'
