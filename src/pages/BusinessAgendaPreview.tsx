@@ -155,7 +155,7 @@ export default function BusinessAgendaPreview(){
        <div className="mt-3 flex flex-wrap gap-2">{controls(a).map(action=><button type="button" key={action} className={actionClass} onClick={()=>run(a,action)}>{t.actions[action]}</button>)}{canMove(a)&&<button type="button" className={actionClass} onClick={()=>openMove(a)}>{x.reschedule}</button>}</div>
        {moving?.id===a.id&&canMove(a)&&<form className="mt-3 grid gap-2 rounded-lg border border-[#c6ad79] p-3" onSubmit={e=>{e.preventDefault();sendMove(a)}}>
          <label className="grid gap-1 text-sm">{x.newDate}<input type="date" required min={dayFor(now)} className={inputClass} value={moveDate} onChange={e=>{setMoveDate(e.target.value);setMoveTime('')}}/></label>
-         <label className="grid gap-1 text-sm">{x.newSlot}<select required className={inputClass} value={moveTime} onChange={e=>setMoveTime(e.target.value)}><option value="">{t.choose}</option>{moveChoices.map(c=><option key={c.time} value={c.time}>{c.time}</option>)}</select></label>
+         <label className="grid gap-1 text-sm">{x.newSlot}<select aria-label={x.newSlot} required className={inputClass} value={moveTime} onChange={e=>setMoveTime(e.target.value)}><option value="">{t.choose}</option>{moveChoices.map(c=><option key={c.time} value={c.time}>{c.time}</option>)}</select></label>
          {a.status==='confirmed'&&<p className="text-xs">{x.moveHint}</p>}
          {!moveChoices.length&&<p className="text-xs">{x.noSlot}</p>}
          <div className="flex flex-wrap gap-2"><button type="submit" className={primaryClass} disabled={!moveChoices.some(c=>c.time===moveTime)}>{x.submitMove}</button><button type="button" className={actionClass} onClick={closeMove}>{x.dismiss}</button></div>
