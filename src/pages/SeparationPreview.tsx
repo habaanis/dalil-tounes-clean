@@ -1,4 +1,5 @@
 import { FounderStory } from '../components/FounderStory';
+import { TravelBookletPromo } from '../components/TravelBooklets';
 import { EssentialPresence } from '../components/EssentialPresence';
 import { siteStructureCopy } from '../lib/siteStructureCopy';
 import { SEOHead } from '../components/SEOHead';
@@ -382,6 +383,7 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
                   </a>;
                 })}
               </nav>
+              <TravelBookletPromo lang={lang} placement="home" />
               <details className="mx-auto mt-4 max-w-5xl rounded-2xl border border-[#D4AF37]/40 bg-white/90 p-3 text-left shadow-sm rtl:text-right sm:p-4">
                 <summary className="cursor-pointer py-2 font-medium text-[#292725]">{structure.services}</summary>
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">

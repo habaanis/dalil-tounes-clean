@@ -89,6 +89,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/carnets-de-voyage",
+      "destination": "/carnets-de-voyage/index.html"
+    },
+    {
+      "source": "/carnets-de-voyage/route-des-ksour",
+      "destination": "/carnets-de-voyage/route-des-ksour/index.html"
+    },
+    {
       "source": "/citizens",
       "destination": "/index.html"
     },
@@ -263,21 +271,60 @@
   ],
   "headers": [
     {
+      "source": "/carnets-de-voyage/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/preview/business-connect",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
       ]
     },
     {
       "source": "/:clientSlug([a-z0-9-]+)",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     },
     {
       "source": "/qr-business/:id",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
     },
     {
       "source": "/",
@@ -393,25 +440,45 @@
   "redirects": [
     {
       "source": "/kim:apostrophe(%[Ee]2%80%99|’)s-table",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
       "destination": "/095d7cd7-48e6-46f7-a4d8-214c069a7e33",
       "permanent": true
     },
     {
       "source": "/kim:apostrophe(%[Ee]2%80%99|’)s-table/cv",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
       "destination": "/095d7cd7-48e6-46f7-a4d8-214c069a7e33/cv",
       "permanent": true
     },
     {
       "source": "/sitemap.xml",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
       "destination": "/sitemap-client.xml",
       "permanent": true
     },
     {
       "source": "/robots.txt",
-      "has": [{ "type": "host", "value": "app.dalil-tounes.com" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "app.dalil-tounes.com"
+        }
+      ],
       "destination": "/robots-client.txt",
       "permanent": true
     },
