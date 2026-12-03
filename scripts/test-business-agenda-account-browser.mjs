@@ -15,15 +15,17 @@ const day={open:true,from:'09:00',to:'18:00',breakFrom:'',breakTo:''};
 const settings={enabled:true,duration:60,week:Array.from({length:7},()=>day)};
 const startAt=new Date(Date.now()+3*86400000).toISOString(),endAt=new Date(Date.parse(startAt)+3600000).toISOString();
 const rows=[],events=[];
-let agendaSubscribed=false,orderSubscribed=true,permissionCalls=0,subscribeCalls=0,unsubscribeCalls=0;
+let agendaSubscribed=false,orderSubscribed=true,permissionCalls=0,subscribeCalls=0,unsubscribeCalls=0,hasSubscription=true,grantPermission=true;
 const fixtureEndpoint='https://fcm.googleapis.com/fcm/send/fixture-ui';
 const key=new Uint8Array(65);key[0]=4;
 const encoded=btoa(String.fromCharCode(...key)).replace(/=/g,'');
 const sub={endpoint:fixtureEndpoint,options:{applicationServerKey:key.buffer},toJSON:()=>({endpoint:fixtureEndpoint,keys:{p256dh:'A'.repeat(87),auth:'B'.repeat(22)}}),unsubscribe:async()=>{unsubscribeCalls++;orderSubscribed=false;return true;}};
 Object.defineProperty(window,'PushManager',{configurable:true,value:function(){}});
-Object.defineProperty(window,'Notification',{configurable:true,value:{permission:'default',requestPermission:async()=>{permissionCalls++;return 'granted';}}});
-Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({active:{},pushManager:{getSubscription:async()=>sub,subscribe:async()=>{subscribeCalls++;return sub;}}})}});
+Object.defineProperty(window,'Notification',{configurable:true,value:{permission:'default',requestPermission:async()=>{permissionCalls++;return grantPermission?'granted':'denied';}}});
+Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({active:{},pushManager:{getSubscription:async()=>hasSubscription?sub:null,subscribe:async()=>{subscribeCalls++;hasSubscription=true;return sub;}}})}});
 window.agendaFixtureDevice=()=>({agendaSubscribed,orderSubscribed,permissionCalls,subscribeCalls,unsubscribeCalls});
+window.agendaFixtureNewDevice=()=>{hasSubscription=false;orderSubscribed=false;grantPermission=false;};
+window.agendaFixtureGrant=()=>{grantPermission=true;};
 let revision=0;
 function event(row,kind,recipients){for(const recipient of recipients)events.push({appointmentId:row.id,revision:++revision,kind,recipient,createdAt:new Date().toISOString(),startAt:row.startAt});}
 function notices(role,id){return events.filter(n=>n.recipient===role&&(!id||n.appointmentId===id)).map(({recipient,...n})=>({...n,currentStatus:rows.find(a=>a.id===n.appointmentId).status})).reverse();}
@@ -85,6 +87,14 @@ try{
  await page.getByLabel('Code de suivi privé',{exact:true}).fill('invalid');assert.equal(await inbox.count(),0);pass('Changing tracking code clears prior customer inbox');
  await page.getByLabel('Code de suivi privé',{exact:true}).fill(code);await button('Retrouver mon rendez-vous').click();await wait(inbox.getByText('Rendez-vous confirmé',{exact:true}));
  await button('Professionnel').click();await wait(inbox.getByText('Rendez-vous confirmé',{exact:true}));pass('Owner also sees confirmation');
+ await button('Client test').click();await page.evaluate(()=>window.agendaFixtureNewDevice());
+ await button('Professionnel').click();await wait(button('Activer les alertes de rendez-vous'));
+ await button('Activer les alertes de rendez-vous').click();await wait(alerts.getByText('Autorisez les notifications dans les réglages du téléphone.',{exact:true}));
+ assert.equal((await page.evaluate(()=>window.agendaFixtureDevice())).subscribeCalls,0);pass('Denied permission never subscribes');
+ await page.evaluate(()=>window.agendaFixtureGrant());
+ await button('Activer les alertes de rendez-vous').click();await wait(alerts.getByText('Alertes autorisées sur cet appareil.',{exact:true}));
+ assert.deepEqual(await page.evaluate(()=>window.agendaFixtureDevice()),{agendaSubscribed:true,orderSubscribed:false,permissionCalls:3,subscribeCalls:1,unsubscribeCalls:0});pass('New device may register independently without order alerts');
+ await button('Désactiver les alertes de rendez-vous').click();await wait(alerts.getByText('Alertes désactivées sur cet appareil.',{exact:true}));
  assert.deepEqual(errors,[]);assert.equal(writes,0);pass('No browser errors or external writes');
  console.log('Business Agenda private account browser: '+checks+' checks passed');
 }finally{await browser?.close();await server?.close();if(dir)await rm(dir,{recursive:true,force:true})}
