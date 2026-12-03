@@ -13,7 +13,14 @@ function config(){
   const service=E.TRAVEL_BOOKLETS_SUPABASE_SERVICE_ROLE_KEY||'';
   // Preview must never connect to the production Dalil Tounes project.
   if(E.VERCEL_ENV!=='production'&&url==='https://kmvjegbtroksjqaqliyv.supabase.co')return null;
-  return E.TRAVEL_BOOKLETS_BACKEND_ENABLED==='true' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && anon && service ? {url,anon,service}:null;
+  const publicKey=anon.startsWith('sb_publishable_')||anonJwt(anon,url);
+  return E.TRAVEL_BOOKLETS_BACKEND_ENABLED==='true' && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && publicKey && service ? {url,anon,service}:null;
+}
+function anonJwt(key:string,url:string){
+  try{
+    const claims=JSON.parse(Buffer.from(key.split('.')[1]||'','base64url').toString('utf8'));
+    return claims.role==='anon'&&claims.ref===new URL(url).hostname.split('.')[0];
+  }catch{return false;}
 }
 function dbConfig(){const c=config();if(!c)fail(503,'backend_closed');return c;}
 function stripeConfig(){
@@ -21,12 +28,17 @@ function stripeConfig(){
   const webhook=E.TRAVEL_BOOKLETS_STRIPE_WEBHOOK_SECRET||'';
   const account=E.TRAVEL_BOOKLETS_STRIPE_ACCOUNT_ID||'';
   const live=E.TRAVEL_BOOKLETS_STRIPE_MODE==='live';
-  if(!['live','test'].includes(E.TRAVEL_BOOKLETS_STRIPE_MODE||'')||!secret.startsWith(live?'sk_live_':'sk_test_')||!webhook.startsWith('whsec_')||!validId(account,'acct_'))return null;
+  if(!['live','test'].includes(E.TRAVEL_BOOKLETS_STRIPE_MODE||'')||!(live?secret.startsWith('sk_live_'):/^(sk_test_|rk_test_|rkcs_)/.test(secret))||!webhook.startsWith('whsec_')||!validId(account,'acct_'))return null;
   if(live&&(E.VERCEL_ENV!=='production'||E.TRAVEL_BOOKLETS_LIVE_APPROVED!=='true'))return null;
   if(!live&&E.VERCEL_ENV==='production')return null;
   return {secret,webhook,account,live};
 }
 function bankConfig(){
+  if(E.VERCEL_ENV!=='production'){
+    return E.TRAVEL_BOOKLETS_TEST_TRANSFER_ENABLED==='true'&&saleEnvironmentAllowed(E)
+      ? {beneficiary:'DALIL TOUNES — TEST / TEST ONLY',bank:'BIAT — TEST ONLY',rib:'TEST — AUCUN VIREMENT',d17:'TEST — AUCUN TRANSFERT'}
+      : null;
+  }
   const beneficiary=E.TRAVEL_BOOKLETS_BANK_BENEFICIARY?.trim(),bank=E.TRAVEL_BOOKLETS_BANK_NAME?.trim(),rib=E.TRAVEL_BOOKLETS_BANK_RIB?.trim();
   const d17=E.TRAVEL_BOOKLETS_D17_NUMBER?.trim();
   return beneficiary&&bank&&rib?{beneficiary,bank,rib,d17}:null;
@@ -63,15 +75,17 @@ async function readiness(){
   const open=saleEnvironmentAllowed(E)&&c.sales_enabled===true&&editions.length>0;
   const taxMode=E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE;
   const stripe=!!(open&&c.stripe_enabled&&c.stripe_price_id&&stripeConfig()&&['inclusive_automatic','confirmed_manual'].includes(taxMode||''));
-  const transfer=!!(open&&c.transfer_enabled&&bankConfig()&&E.VERCEL_ENV==='production');
-  return {backend:true,stripe,transfer,testMode:E.VERCEL_ENV!=='production',authOrigin:dbConfig().url};
+  const transfer=!!(open&&c.transfer_enabled&&bankConfig());
+  const testMode=E.VERCEL_ENV!=='production';
+  return {backend:true,stripe,transfer,testMode,authOrigin:dbConfig().url,
+    ...(testMode&&E.TRAVEL_BOOKLETS_PREVIEW_TEST_ENABLED==='true'?{authKey:dbConfig().anon}:{})};
 }
 async function stripeFetch(path:string,body?:URLSearchParams,idempotencyKey?:string){
   const s=stripeConfig();if(!s)fail(503,'stripe_closed');
-  const headers:Record<string,string>={Authorization:'Bearer '+s.secret};
+  const headers:Record<string,string>={Authorization:'Bearer '+s.secret,'Stripe-Version':'2026-09-30.endive'};
   if(body)headers['Content-Type']='application/x-www-form-urlencoded';
   if(idempotencyKey)headers['Idempotency-Key']=idempotencyKey;
-  const r=await fetch('https://api.stripe.com/v1/'+path,{method:body?'POST':'GET',headers,body,cache:'no-store'});
+  const r=await fetch('https://api.stripe.com/v1/'+path,{method:body?'POST':'GET',headers,body,cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!r.ok)fail(502,'stripe_unavailable');
   return await r.json();
 }
@@ -84,7 +98,7 @@ async function verifyStripeAccount(){
 async function stripeSession(id:string){if(!validId(id,'cs_'))fail(400,'invalid_session');return stripeFetch('checkout/sessions/'+encodeURIComponent(id)+'?expand%5B%5D=line_items.data.price');}
 function returnOrigin(){
   const origin=E.TRAVEL_BOOKLETS_RETURN_ORIGIN||'';
-  const allowed=['https://dalil-tounes.com','https://appli.dalil-tounes.com'];
+  const allowed=E.VERCEL_ENV==='production'?['https://dalil-tounes.com','https://appli.dalil-tounes.com']:[];
   if(E.VERCEL_ENV!=='production'&&E.VERCEL_URL)allowed.push('https://'+E.VERCEL_URL);
   if(!allowed.includes(origin))fail(503,'return_origin_not_configured');
   return origin;
@@ -123,7 +137,7 @@ async function checkout(req:Request,user:{id:string,email:string}){
   const origin=returnOrigin();
   const form=new URLSearchParams({
     mode:'payment','line_items[0][price]':o.stripe_price_id,'line_items[0][quantity]':'1',
-    'payment_method_types[0]':'card','automatic_tax[enabled]':E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE==='inclusive_automatic'?'true':'false',
+    'allowed_payment_method_types[0]':'card','automatic_tax[enabled]':E.TRAVEL_BOOKLETS_STRIPE_TAX_MODE==='inclusive_automatic'?'true':'false',
     'adaptive_pricing[enabled]':'false',
     customer_email:user.email,client_reference_id:o.id,
     'metadata[dalil_booklet_order_id]':o.id,'metadata[dalil_booklet_slug]':SLUG,
@@ -202,6 +216,42 @@ async function downloadReceipt(req:Request,user:{id:string,token:string}){
     'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'
   }});
 }
+function transferEmailConfig(){
+  const apiKey=E.TRAVEL_BOOKLETS_EMAIL_API_KEY?.trim();
+  const from=E.TRAVEL_BOOKLETS_EMAIL_FROM?.trim();
+  if(E.VERCEL_ENV!=='production'||E.TRAVEL_BOOKLETS_TRANSFER_EMAIL_ENABLED!=='true'||!apiKey||!from)return null;
+  return {apiKey,from};
+}
+async function notifyTransfer(orderId:string){
+  const cfg=transferEmailConfig();
+  if(!cfg)return 'disabled';
+  try{
+    const o=await rpc('dalil_booklet_transfer_email',{p_order_id:orderId,p_provider_id:null});
+    if(o?.email_sent_at)return 'sent';
+    const start=Date.parse(o?.email_first_attempt_at||'');
+    if(!isUuid(o?.user_id)||!Number.isFinite(start)||Date.now()-start>=23*60*60*1000)return 'review';
+    const c=dbConfig();
+    const account=await fetch(c.url+'/auth/v1/admin/users/'+o.user_id,{
+      headers:{apikey:c.service,Authorization:'Bearer '+c.service},cache:'no-store',signal:AbortSignal.timeout(5000)
+    });
+    if(!account.ok)return 'pending';
+    const recipient=await account.json();
+    if(recipient.id!==o.user_id||!recipient.email_confirmed_at||typeof recipient.email!=='string')return 'review';
+    const url='https://dalil-tounes.com/carnets-de-voyage/mes-carnets';
+    const result=await fetch('https://api.resend.com/emails',{
+      method:'POST',headers:{Authorization:'Bearer '+cfg.apiKey,'Content-Type':'application/json',
+        'Idempotency-Key':'dalil-carnet-virement/'+o.id},signal:AbortSignal.timeout(5000),
+      body:JSON.stringify({from:cfg.from,to:[recipient.email],subject:'Dalil Tounes · Votre carnet est disponible | دليلك متاح',
+        text:'Votre paiement a été confirmé. Téléchargez La route des ksour dans Mes carnets : '+url+
+        '\n\nتم تأكيد الدفع. يمكنك تنزيل دليل طريق القصور من صفحة دفاتري: '+url})
+    });
+    if(!result.ok)return 'pending';
+    const delivery=await result.json();
+    if(typeof delivery.id!=='string'||!delivery.id)return 'pending';
+    await rpc('dalil_booklet_transfer_email',{p_order_id:orderId,p_provider_id:delivery.id});
+    return 'sent';
+  }catch{return 'pending';}
+}
 async function approveTransfer(req:Request,user:{id:string,token:string}){
   await admin(user);
   const b=await req.json().catch(()=>null);
@@ -211,7 +261,7 @@ async function approveTransfer(req:Request,user:{id:string,token:string}){
   const o=await findOrder(b.orderId);
   if(!o||o.slug!==SLUG||o.method!=='transfer'||o.amount!==9900||o.currency!=='tnd')fail(409,'order_conflict');
   const paid=await rpc('dalil_booklet_mark_paid',{p_order_id:o.id,p_method:'transfer',p_amount:9900,p_currency:'tnd',p_reference:reference,p_payment_intent:null,p_actor:user.id,p_paid_at:new Date().toISOString(),p_event_id:null});
-  return json({order:publicOrder(paid)});
+  return json({order:publicOrder(paid),notification:await notifyTransfer(o.id)});
 }
 export async function handleTravelBooklets(req:Request){
   try{
@@ -238,6 +288,27 @@ export async function handleTravelBooklets(req:Request){
         select:'id,slug,method,amount,currency,status,created_at,receipt:dalil_booklet_receipts!inner(channel,submitted_at)',
         order:'created_at.asc,id.asc',limit:'100'}));
       return json({orders:rows});
+    }
+    if(action==='admin-status'&&req.method==='GET'){
+      try{await admin(u);return json({admin:true});}
+      catch(e){if(e instanceof ApiError&&e.status===403)return json({admin:false});throw e;}
+    }
+    if(action==='admin-notifications'&&req.method==='GET'){
+      await admin(u);
+      if(!transferEmailConfig())return json({orders:[]});
+      const rows=await db(query('dalil_booklet_orders',{slug:'eq.'+SLUG,method:'eq.transfer',status:'eq.paid',
+        email_sent_at:'is.null',select:'id,paid_at,email_first_attempt_at',
+        order:'paid_at.desc,id.desc',limit:'100'}));
+      return json({orders:rows.map((o:any)=>({id:o.id,paid_at:o.paid_at,
+        retryable:!o.email_first_attempt_at||Date.now()-Date.parse(o.email_first_attempt_at)<23*60*60*1000}))});
+    }
+    if(action==='admin-retry-notification'&&req.method==='POST'){
+      await admin(u);
+      const b=await req.json().catch(()=>null);
+      if(!isUuid(b?.orderId))fail(400,'invalid_confirmation');
+      const o=await findOrder(b.orderId);
+      if(!o||o.slug!==SLUG||o.method!=='transfer'||o.status!=='paid')fail(404,'unknown_order');
+      return json({notification:await notifyTransfer(o.id)});
     }
     if(action==='admin-confirm'&&req.method==='POST')return await approveTransfer(req,u);
     fail(405,'method_not_allowed');

@@ -40,6 +40,10 @@ create table public.dalil_booklet_orders (
   transfer_reference text unique,
   verified_by uuid references auth.users(id),
   verified_event text unique,
+  email_first_attempt_at timestamptz,
+  email_sent_at timestamptz,
+  email_provider_id text,
+  check ((email_sent_at is null) = (email_provider_id is null)),
   check ((method='stripe' and currency='eur' and stripe_price_id is not null) or (method='transfer' and currency='tnd')),
   check (status <> 'paid' or (paid_at is not null and updates_until is not null and purchased_edition is not null)),
   check (paid_at is null or updates_until >= paid_at)
@@ -186,6 +190,27 @@ begin
   where id=o.id returning * into o;
   return o;
 end $$;
+
+-- A durable record keeps an ambiguous provider response separate from payment status.
+-- Resend keeps an idempotency key for 24 hours. Never blindly replay beyond that window.
+create function public.dalil_booklet_transfer_email(p_order_id uuid,p_provider_id text default null)
+returns public.dalil_booklet_orders language plpgsql security invoker set search_path='' as $$
+declare o public.dalil_booklet_orders%rowtype;
+begin
+  select * into o from public.dalil_booklet_orders
+  where id=p_order_id and method='transfer' and status='paid' for update;
+  if not found or o.email_sent_at is not null then return o; end if;
+  if p_provider_id is null then
+    update public.dalil_booklet_orders set email_first_attempt_at=coalesce(email_first_attempt_at,now())
+    where id=p_order_id returning * into o;
+  elsif o.email_first_attempt_at is not null and length(p_provider_id) between 1 and 200 then
+    update public.dalil_booklet_orders set email_sent_at=now(),email_provider_id=p_provider_id
+    where id=p_order_id returning * into o;
+  end if;
+  return o;
+end $$;
+revoke all on function public.dalil_booklet_transfer_email(uuid,text) from public,anon,authenticated;
+grant execute on function public.dalil_booklet_transfer_email(uuid,text) to service_role;
 
 create function public.dalil_booklet_revoke_stripe(p_payment_intent text,p_reason text,p_event_id text)
 returns boolean language plpgsql security invoker set search_path='' as $$

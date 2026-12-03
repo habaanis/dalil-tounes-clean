@@ -62,5 +62,15 @@ begin
  o:=public.dalil_booklet_mark_paid(o.id,'transfer',9900,'tnd','D17 FIXTURE',null,staff,now(),null);
  if o.status<>'paid' or not exists(select 1 from public.dalil_booklet_eligible_file(a,'route-des-ksour')) then raise exception 'validated transfer failed'; end if;
  if exists(select 1 from public.dalil_booklet_eligible_file(b,'route-des-ksour')) then raise exception 'transfer unlocked cross-account PDF'; end if;
+ if o.email_first_attempt_at is not null or o.email_sent_at is not null then raise exception 'unexpected email attempt'; end if;
+ o:=public.dalil_booklet_transfer_email(o.id,null);
+ if o.email_first_attempt_at is null or o.email_sent_at is not null then raise exception 'email attempt not recorded'; end if;
+ p:=o.email_first_attempt_at;
+ o:=public.dalil_booklet_transfer_email(o.id,null);
+ if o.email_first_attempt_at<>p then raise exception 'email retry window reset'; end if;
+ o:=public.dalil_booklet_transfer_email(o.id,'provider_fixture');
+ if o.email_sent_at is null or o.email_provider_id<>'provider_fixture' then raise exception 'email delivery not recorded'; end if;
+ o:=public.dalil_booklet_transfer_email(o.id,'duplicate_fixture');
+ if o.email_provider_id<>'provider_fixture' then raise exception 'email delivery overwritten'; end if;
 end $$;
 rollback;
