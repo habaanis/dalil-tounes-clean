@@ -1,0 +1,24 @@
+name: One-off Business Services pilot quote (Dalil)
+on:
+  push:
+    branches:
+      - 'test/business-services-live-dalil-20261203'
+    paths:
+      - '.github/workflows/business-services-live-pilot-once.yml'
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/test/business-services-live-dalil-20261203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send exactly one marked test quote to the approved pilot
+        run: |
+          node --input-type=module <<'JS'
+          const data={"profileId":"36f84b99-2c37-47d1-91ba-4c35cda8c1af","productId":"b5e3c9f8-4a36-4cc7-9e2c-2b7c63e91d42","idempotencyKey":"1dbac341-2dd4-4af7-90b0-7e00d547aa3d","quantity":1,"name":"TEST TECHNIQUE - NE PAS TRAITER","contact":"recette@example.invalid","note":"Essai autorisé Business Services. Aucun paiement ni prestation à réaliser.","consent":true};
+          const response=await fetch('https://kmvjegbtroksjqaqliyv.supabase.co/functions/v1/dalil-boutique-customer-submit',{method:'POST',headers:{'origin':'https://app.dalil-tounes.com','content-type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});
+          const result=await response.json();
+          if(!response.ok||result.accepted!==true||result.kind!=='quote'||!result.reference)throw Error('Pilot quote rejected, HTTP '+response.status+' '+String(result.error??''));
+          console.log('PASS production pilot quote accepted HTTP '+response.status+' reference '+result.reference);
+          JS
