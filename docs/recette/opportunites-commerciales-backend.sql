@@ -92,6 +92,7 @@ create table dalil_opportunities_pilot.reports (
   reported_at timestamptz not null default now(),
   status text not null default 'pending' check(status in ('pending','rejected','refunded')),
   decision_reason text,
+  verification_note text check(char_length(verification_note)<=500),
   decided_by uuid,
   decided_at timestamptz,
   foreign key(request_id,scope_id) references dalil_opportunities_pilot.disclosures(request_id,scope_id) on delete restrict
@@ -273,7 +274,7 @@ begin
   return 'reported';
 end $f$;
 
-create function dalil_opportunities_pilot.decide_report(actor uuid,report_id uuid,verified boolean,reason_code text) returns text
+create function dalil_opportunities_pilot.decide_report(actor uuid,report_id uuid,verified boolean,reason_code text,verification_note_input text) returns text
 language plpgsql security invoker set search_path=pg_catalog as $f$
 declare r dalil_opportunities_pilot.reports%rowtype; d dalil_opportunities_pilot.disclosures%rowtype;
 begin
@@ -288,6 +289,7 @@ begin
     update dalil_opportunities_pilot.reports set status='rejected',decided_by=actor,decided_at=now(),decision_reason='not_verified' where id=report_id;
     return 'rejected';
   end if;
+  if nullif(btrim(coalesce(verification_note_input,'')),'') is null or char_length(verification_note_input)>500 then raise exception 'verification_note_required'; end if;
   select * into strict d from dalil_opportunities_pilot.disclosures x where x.request_id=r.request_id and x.scope_id=r.scope_id for update;
   if d.refunded_at is not null then return 'refunded'; end if;
   perform 1 from dalil_opportunities_pilot.wallets where scope_id=r.scope_id for update;
@@ -296,7 +298,7 @@ begin
   insert into dalil_opportunities_pilot.ledger(scope_id,request_id,kind,delta,actor) values(r.scope_id,r.request_id,'refund',1,actor);
   -- Le slot reste consommé. Seul le contact généré par ce déblocage est retiré.
   delete from public.dalil_business_connect_contacts where id=d.contact_id and scope_id=d.scope_id;
-  update dalil_opportunities_pilot.reports set status='refunded',decided_by=actor,decided_at=now(),decision_reason=reason_code where id=report_id;
+  update dalil_opportunities_pilot.reports set status='refunded',decided_by=actor,decided_at=now(),decision_reason=reason_code,verification_note=btrim(verification_note_input) where id=report_id;
   return 'refunded';
 end $f$;
 
@@ -316,6 +318,57 @@ begin
   end if;
   update dalil_opportunities_pilot.requests set status=case when status='pending_review' then 'rejected' else 'closed' end where id=rid and status in ('pending_review','approved');
   return 'closed';
+end $f$;
+
+-- Liste réservée au compte professionnel contrôlé. Pas de coordonnées,
+-- de nom privé, d'identité du demandeur ni de données d'autres portefeuilles.
+create function dalil_opportunities_pilot.list_opportunities(actor uuid,scope text)
+returns table(request_id uuid,title text,description text,category text,governorate text,city text,urgency text,deadline date,budget_min numeric,budget_max numeric,expires_at timestamptz,slots_used bigint,unlock_status text)
+language plpgsql security invoker set search_path=pg_catalog as $f$
+begin
+  perform dalil_opportunities_pilot.require_enabled();
+  perform dalil_opportunities_pilot.require_professional(actor,scope);
+  perform 1 from dalil_opportunities_pilot.wallets w where w.scope_id=scope and w.enabled and w.opted_in for share;
+  if not found then raise exception 'ineligible'; end if;
+  return query select q.id,q.title,q.description,q.category,q.governorate,q.city,q.urgency,q.deadline,q.budget_min,q.budget_max,q.expires_at,
+    (select count(*) from dalil_opportunities_pilot.disclosures x where x.request_id=q.id),
+    case when d.refunded_at is not null then 'refunded' when d.request_id is not null then 'unlocked' else 'locked' end
+  from dalil_opportunities_pilot.invitations i
+  join dalil_opportunities_pilot.requests q on q.id=i.request_id
+  left join dalil_opportunities_pilot.disclosures d on d.request_id=q.id and d.scope_id=i.scope_id
+  where i.scope_id=scope and q.status='approved' and q.withdrawn_at is null and q.expires_at>clock_timestamp()
+  order by q.expires_at,q.id limit 100;
+end $f$;
+
+create function dalil_opportunities_pilot.credit_balance(actor uuid,scope text) returns integer
+language plpgsql security invoker set search_path=pg_catalog as $f$
+declare amount integer;
+begin
+  perform dalil_opportunities_pilot.require_professional(actor,scope);
+  select w.balance into amount from dalil_opportunities_pilot.wallets w where w.scope_id=scope;
+  if not found then raise exception 'ineligible'; end if;
+  return amount;
+end $f$;
+
+-- Suspension/retrait du consentement du professionnel : pas de recharge automatique.
+-- Réactivation uniquement après nouvelle vérification et accord explicite.
+create function dalil_opportunities_pilot.set_enrollment(actor uuid,scope text,enable_access boolean,professional_consent boolean) returns text
+language plpgsql security invoker set search_path=pg_catalog as $f$
+begin
+  perform dalil_opportunities_pilot.require_admin(actor);
+  if enable_access is true then
+    perform dalil_opportunities_pilot.require_enabled();
+    if professional_consent is distinct from true then raise exception 'consent_required'; end if;
+    perform 1 from public.entreprise e join public.dalil_business_connect_pilots p on p.scope_id=e.id
+      where e.id=scope and e.approved is true and coalesce(e.cv_business_status,'')<>'suspended' and p.enabled
+      and exists(select 1 from public.professional_profile_access a where a.entreprise_id=e.id) for share of e,p;
+    if not found then raise exception 'ineligible'; end if;
+  end if;
+  update dalil_opportunities_pilot.wallets set enabled=enable_access is true,opted_in=professional_consent is true,
+    verified_by=case when enable_access is true then actor else verified_by end,
+    verified_at=case when enable_access is true then now() else verified_at end where scope_id=scope;
+  if not found then raise exception 'ineligible'; end if;
+  return 'updated';
 end $f$;
 
 -- Aucune permission aux clients web. Le service_role de la recette a seul accès.
