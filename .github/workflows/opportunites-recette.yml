@@ -24,7 +24,7 @@ jobs:
   recette:
     if: github.ref_name == 'preview/opportunites-commerciales-site' || github.ref_name == 'preview/opportunites-commerciales-app'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Checkout sans identifiants persistants
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -49,6 +49,7 @@ jobs:
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-commerciales-backend.sql
           bash docs/recette/test-opportunites-concurrence.sh dalil-recipe-db
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-emploi-recommandations.sql
+          bash docs/recette/test-opportunites-auth.sh dalil-recipe-db
       - name: Installer les dependances verrouillees
         if: ${{ !cancelled() }}
         id: deps
