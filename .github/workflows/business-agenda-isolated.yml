@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - run: node scripts/test-business-agenda.mjs
       - run: npm ci
+      - name: Type-check the isolated agenda page
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx src/pages/BusinessAgendaPreview.tsx
       - run: npm install --no-save --package-lock=false playwright@1.58.0
       - name: Local-only browser test
         run: |
