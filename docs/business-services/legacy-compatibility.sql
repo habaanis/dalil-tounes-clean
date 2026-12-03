@@ -5,7 +5,7 @@ CREATE POLICY "dalil_legacy_catalogue_products_only" ON public.dalil_boutique_pr
  AS RESTRICTIVE FOR SELECT TO anon,authenticated USING(catalogue_kind='product');
 GRANT USAGE ON SCHEMA business_services_private TO anon;
 CREATE FUNCTION business_services_private.dalil_read_services(p_scope text,p_limit integer,p_owner boolean)
-RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,position integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $body$
+RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,"position" integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $body$
  SELECT p.id,p.entreprise_id,p.title,p.description,p.category,p.image_url,p.mode,p.currency,p.price,p.position,p.approved_at,p.updated_at,p.catalogue_kind
  FROM public.dalil_boutique_products p JOIN public.entreprise b ON b.id=p.entreprise_id
  JOIN business_services_private.dalil_pilot_allowlist a ON a.scope_id=b.id
@@ -23,13 +23,13 @@ $body$;
 REVOKE ALL ON FUNCTION business_services_private.dalil_read_services(text,integer,boolean) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION business_services_private.dalil_read_services(text,integer,boolean) TO anon,authenticated;
 CREATE FUNCTION public.dalil_public_services(p_scope text,p_limit integer DEFAULT 100)
-RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,position integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$
+RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,"position" integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$
  SELECT * FROM business_services_private.dalil_read_services(p_scope,p_limit,false)
 $body$;
 REVOKE ALL ON FUNCTION public.dalil_public_services(text,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.dalil_public_services(text,integer) TO anon,authenticated;
 CREATE FUNCTION public.dalil_owner_services(p_scope text,p_limit integer DEFAULT 100)
-RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,position integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$
+RETURNS TABLE(id uuid,entreprise_id text,title text,description text,category text,image_url text,mode text,currency text,price numeric,"position" integer,approved_at timestamptz,updated_at timestamptz,catalogue_kind text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$
  SELECT * FROM business_services_private.dalil_read_services(p_scope,p_limit,true)
 $body$;
 REVOKE ALL ON FUNCTION public.dalil_owner_services(text,integer) FROM PUBLIC,anon,authenticated;
