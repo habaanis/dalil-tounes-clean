@@ -1,7 +1,7 @@
 import React from 'react';
 import { getSupabaseImageUrl } from '../lib/imageUtils';
 
-interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
+interface ImageWithFallbackProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src: string | null | undefined;
   alt: string;
   defaultExtension?: string;

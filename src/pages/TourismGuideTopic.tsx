@@ -327,19 +327,19 @@ const arabicTags: Record<string, string> = {
 };
 
 const arabicRegion = (region: string) => region
-  .replaceAll('Tunis', 'تونس').replaceAll('Sousse', 'سوسة').replaceAll('Kairouan', 'القيروان').replaceAll('Mahdia', 'المهدية')
-  .replaceAll('Jendouba', 'جندوبة').replaceAll('Béja', 'باجة').replaceAll('Bizerte', 'بنزرت').replaceAll('Nabeul', 'نابل')
-  .replaceAll('Tataouine', 'تطاوين').replaceAll('Gabès', 'قابس').replaceAll('Sfax', 'صفاقس').replaceAll('Djerba', 'جربة')
-  .replaceAll('Douz', 'دوز').replaceAll('Ksar Ghilane', 'قصر غيلان').replaceAll('Zaafrane', 'زعفران').replaceAll('Matmata', 'مطماطة')
-  .replaceAll('Tamezret', 'تمزرط').replaceAll('Chenini', 'شنني').replaceAll('Douiret', 'دويرات').replaceAll('Tozeur', 'توزر')
-  .replaceAll('Nefta', 'نفطة').replaceAll('Degache', 'دقاش').replaceAll('Cap Bon', 'الوطن القبلي').replaceAll('Zaghouan', 'زغوان')
-  .replaceAll('Nord-Ouest', 'الشمال الغربي').replaceAll('Plusieurs régions', 'عدّة جهات').replaceAll('Toute la Tunisie', 'كامل تونس')
-  .replaceAll('Siliana', 'سليانة').replaceAll('Le Kef', 'الكاف').replaceAll('Ben Arous', 'بن عروس').replaceAll('Kasserine', 'القصرين')
-  .replaceAll('Gafsa', 'قفصة').replaceAll('Kébili', 'قبلي').replaceAll('Médenine', 'مدنين').replaceAll('El Jem', 'الجم').replaceAll('Carthage', 'قرطاج')
-  .replaceAll('Hammamet', 'الحمامات').replaceAll('Tabarka', 'طبرقة').replaceAll('Testour', 'تستور').replaceAll('Dougga', 'دقة')
-  .replaceAll('Kerkennah', 'قرقنة').replaceAll('Sahel', 'الساحل').replaceAll('Jérid', 'الجريد').replaceAll('Sud', 'الجنوب')
-  .replaceAll('Aïn Draham', 'عين دراهم').replaceAll('Béni M’Tir', 'بني مطير').replaceAll('Ksar Ghilane', 'قصر غيلان').replaceAll('Zaafrane', 'زعفران')
-  .replaceAll('Ghar El Melh', 'غار الملح');
+  .split('Tunis').join('تونس').split('Sousse').join('سوسة').split('Kairouan').join('القيروان').split('Mahdia').join('المهدية')
+  .split('Jendouba').join('جندوبة').split('Béja').join('باجة').split('Bizerte').join('بنزرت').split('Nabeul').join('نابل')
+  .split('Tataouine').join('تطاوين').split('Gabès').join('قابس').split('Sfax').join('صفاقس').split('Djerba').join('جربة')
+  .split('Douz').join('دوز').split('Ksar Ghilane').join('قصر غيلان').split('Zaafrane').join('زعفران').split('Matmata').join('مطماطة')
+  .split('Tamezret').join('تمزرط').split('Chenini').join('شنني').split('Douiret').join('دويرات').split('Tozeur').join('توزر')
+  .split('Nefta').join('نفطة').split('Degache').join('دقاش').split('Cap Bon').join('الوطن القبلي').split('Zaghouan').join('زغوان')
+  .split('Nord-Ouest').join('الشمال الغربي').split('Plusieurs régions').join('عدّة جهات').split('Toute la Tunisie').join('كامل تونس')
+  .split('Siliana').join('سليانة').split('Le Kef').join('الكاف').split('Ben Arous').join('بن عروس').split('Kasserine').join('القصرين')
+  .split('Gafsa').join('قفصة').split('Kébili').join('قبلي').split('Médenine').join('مدنين').split('El Jem').join('الجم').split('Carthage').join('قرطاج')
+  .split('Hammamet').join('الحمامات').split('Tabarka').join('طبرقة').split('Testour').join('تستور').split('Dougga').join('دقة')
+  .split('Kerkennah').join('قرقنة').split('Sahel').join('الساحل').split('Jérid').join('الجريد').split('Sud').join('الجنوب')
+  .split('Aïn Draham').join('عين دراهم').split('Béni M’Tir').join('بني مطير').split('Ksar Ghilane').join('قصر غيلان').split('Zaafrane').join('زعفران')
+  .split('Ghar El Melh').join('غار الملح');
 
 const arabicVerifiedPlaceCopy: Record<string, Pick<Place, 'text' | 'practical' | 'history'>> = {
   "Chemtou (Chimtou)": {

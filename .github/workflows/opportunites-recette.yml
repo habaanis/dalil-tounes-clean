@@ -9,7 +9,7 @@ on:
       - 'docs/recette/**'
       - 'api/recette-opportunites.mjs'
       - 'scripts/test-business-needs-pilot*.mjs'
-      - 'src/lib/businessNeedsPilot*'
+      - 'src/**'
       - 'src/lib/businessNeedPilotTranslations.ts'
       - 'src/components/BusinessNeedForm.tsx'
       - 'src/components/BusinessNeedsPilotAdmin.tsx'

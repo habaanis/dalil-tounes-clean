@@ -86,7 +86,7 @@ export function mapMultilingualData<T extends Record<string, any>>(
   const mapped = { ...data };
 
   for (const field of fields) {
-    mapped[field] = getMultilingualField(data, field, language);
+    Object.assign(mapped, { [field]: getMultilingualField(data, field, language) });
   }
 
   return mapped;
