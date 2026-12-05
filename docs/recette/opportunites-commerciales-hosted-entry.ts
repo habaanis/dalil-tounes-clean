@@ -15,6 +15,8 @@ const server=enabled?createClient(url,serviceKey,opts):null;
 Deno.serve(createOpportunityHttpHandler({enabled,origins,
  auth:client?{getUser:(token:string)=>client.auth.getUser(token)}:null,
  db:server?{query:async(_sql:string,params:unknown[],action:string)=>{
+   const identity=await server.rpc('dalil_opportunities_recipe_identity');
+   if(identity.error||identity.data!==ref)throw Error('pilot_disabled');
    const {data,error}=await server.rpc('dalil_opportunities_pilot_dispatch',{p_action:action,p_args:params});
    if(error)throw error;
    return {rows:data};
