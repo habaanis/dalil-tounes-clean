@@ -513,7 +513,7 @@ export const Businesses = ({
         return;
       }
 
-      const grouped = ((data || []) as BusinessNeedActivityRow[]).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
+      const grouped = ((data || []) as unknown[]).filter((row): row is BusinessNeedActivityRow => Boolean(row && typeof row === 'object' && 'id' in row && typeof row.id === 'string' && 'type' in row && typeof row.type === 'string')).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
         if (!row.id || !row.type || !PUBLIC_BUSINESS_NEED_ACTIVITY_TYPES.has(row.type)) return acc;
 
         const activity: BusinessActivity = {
@@ -615,7 +615,7 @@ export const Businesses = ({
           biz.category,
           biz.secteur,
           ...(biz.subCategories?.split(',').map(s => s.trim()) || [])
-        ].filter(Boolean).map(c => c.trim());
+        ].filter((c): c is string => typeof c === 'string' && Boolean(c)).map(c => c.trim());
 
         return selectedChipCategories.some((chipCat) =>
           bizCategories.some((bizCat) => bizCat === chipCat)
@@ -951,7 +951,9 @@ export const Businesses = ({
         });
       }
 
-      const mappedData = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]).map((item: any) => ({
+      const uniqueDirectoryRows = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]);
+      const directoryRankedRows = inPlatformApp && searchTerm && !selectedBusinessId ? rankBusinessSearchRows(uniqueDirectoryRows, searchTerm) : [];
+      const mappedData = uniqueDirectoryRows.map((item: any) => ({
         id: item.id,
         name: extractFrenchName(item.nom),
         category: getCategoryLabel(item),
@@ -999,7 +1001,7 @@ export const Businesses = ({
       }));
 
       if (inPlatformApp && searchTerm && !selectedBusinessId) {
-        const relevance = new Map(rankedRows.map((row: any) => [row.id, Number(row._searchRelevance || 0)]));
+        const relevance = new Map<string, number>(directoryRankedRows.map(row => [row.id, Number(row._searchRelevance || 0)]));
         mappedData.sort((a, b) =>
           (relevance.get(b.id) || 0) - (relevance.get(a.id) || 0) || compareAppBusinesses(a, b)
         );

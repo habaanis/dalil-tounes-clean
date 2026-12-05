@@ -314,8 +314,9 @@ export default function SearchBar({
               .filter((row: any) => !cert || (cert === 'certifie' ? isCertifiedBusiness(row) : !isCertifiedBusiness(row)))
               .sort((x: any, y: any) => Number(y._searchRelevance || 0) - Number(x._searchRelevance || 0))
               .slice(0, 8);
-            setEnt(results);
-            cache.current.set(cacheKey, results);
+            const displayResults: EntrepriseItem[] = results.filter(row => typeof row.id === 'string').map(row => ({ ...row, id: String(row.id), ville: typeof row.ville === 'string' ? row.ville : typeof row.gouvernorat === 'string' ? row.gouvernorat : '', nom: typeof row.nom === 'string' ? row.nom : undefined }));
+            setEnt(displayResults);
+            cache.current.set(cacheKey, displayResults);
             setLoadingEnt(false);
             return;
           }
@@ -384,7 +385,7 @@ export default function SearchBar({
 
         // Keep name suggestions available when the broad multi-column query fails.
         // Avoid empty autocomplete due to one malformed/unsupported searchable field.
-        let searchRows = resp.data || [];
+        let searchRows: { id: string; id_airtable?: string | null }[] = resp.data || [];
         if (resp.error) {
           console.error('[Search] broad query error, attempting safe name fallback:', resp.error);
           let fallback = supabase
@@ -450,7 +451,7 @@ export default function SearchBar({
       cache.current.set(cacheKey, allResults);
       if (cache.current.size > 50) {
         const firstKey = cache.current.keys().next().value;
-        cache.current.delete(firstKey);
+        if (firstKey !== undefined) cache.current.delete(firstKey);
       }
 
       setEnt(allResults);
