@@ -1,4 +1,4 @@
-import { generateSlug } from './slugify';
+
 import type { Language } from './i18n';
 
 export type LocalizedLabels = {

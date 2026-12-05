@@ -5,7 +5,7 @@ import L from 'leaflet';
 import { supabase } from '../lib/BoltDatabase';
 import { MapPin, Navigation, Phone, AlertCircle, Loader, Target, Building2, Star } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { ImageWithFallback } from '../components/ImageWithFallback';
+
 import { extractFrenchName } from '../lib/textNormalization';
 
 // Fix Leaflet default marker icon
