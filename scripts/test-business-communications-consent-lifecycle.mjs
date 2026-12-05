@@ -63,6 +63,9 @@ check((await act('confirm',pending.confirmationToken)).status==='unconfirmed'&&e
 check((await act('confirm',a.confirmationToken)).status==='unconfirmed','old confirmation cannot restore consent');
 const renewed=(await issue()).internalDeliveryOnly;
 check((await act('confirm',renewed.confirmationToken)).status==='confirmed'&&preview().status==='preview-ready','new explicit recipient confirmation after withdrawal restores only its grant');
+const afterRenewal=eventCount();
+check((await act('withdraw',a.withdrawalToken)).status==='withdrawn'&&eventCount()===afterRenewal+1&&preview().status==='blocked','old withdrawal link also revokes a new grant');
+check((await act('withdraw',a.withdrawalToken)).status==='withdrawn'&&eventCount()===afterRenewal+1,'repeated old withdrawal remains idempotent until next grant');
 check((await issue()).status==='unconfirmed','destination challenge quota enforced');
 const mobile=(await issue(first,'whatsapp')).internalDeliveryOnly;
 contacts.get(first).phone='+12025550109';
@@ -81,6 +84,9 @@ check((await changedNotice.act({method:'POST',action:'confirm',value:current.con
 const validMobile=(await issue(first,'whatsapp')).internalDeliveryOnly;
 check((await act('confirm',validMobile.confirmationToken)).status==='confirmed'&&preview(first,'whatsapp').status==='preview-ready','separate WhatsApp confirmation enables its preview');
 check(preview().status==='blocked','WhatsApp confirmation cannot restore email');
+const foreignChallenge=(await issue(foreign,'email')).internalDeliveryOnly;
+const foreignRace=await Promise.all([act('confirm',foreignChallenge.confirmationToken),act('withdraw',foreignChallenge.withdrawalToken)]);
+check(foreignRace[1].status==='withdrawn'&&preview(foreign).status==='blocked','simultaneous confirmation and withdrawal always end blocked');
 const beforeDelete=eventCount();
 sql('delete from public.'+prefix+'_business_connect_contacts where id='+literals(first)+';',null);
 check((await act('withdraw',validMobile.withdrawalToken)).status==='withdrawn'&&eventCount()===beforeDelete+1,'withdrawal still works after contact deletion');

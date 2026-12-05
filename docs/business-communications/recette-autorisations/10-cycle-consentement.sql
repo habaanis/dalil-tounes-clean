@@ -75,10 +75,12 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('dalil_communications_internal:destination:'||q.scope_id::text||':'||q.channel||':'||q.destination_key,0));
  select * into q from dalil_communications_internal.consent_challenges where withdraw_hash=p_withdraw for update;
  if not found then return false; end if;
- if q.withdrawn_at is not null then return true; end if;
+ -- A previously used withdrawal link remains effective if a later grant exists.
+ if q.withdrawn_at is not null and not exists(select 1 from dalil_communications_internal.consent_events
+  where scope_id=q.scope_id and channel=q.channel and destination_key=q.destination_key and status='allowed' and recorded_at>q.withdrawn_at) then return true; end if;
  -- Refusal must work even when paused, after confirmation expiry or after contact deletion.
  insert into dalil_communications_internal.consent_events(scope_id,contact_id,channel,destination_key,status,source,notice_version,proof_id,explicit,reconsent)
- values(q.scope_id,q.contact_id,q.channel,q.destination_key,'revoked','opt-out',q.notice_version,q.id::text||':withdraw',true,false);
+ values(q.scope_id,case when exists(select 1 from public.dalil_business_connect_contacts where id=q.contact_id and scope_id=q.scope_id) then q.contact_id else null end,q.channel,q.destination_key,'revoked','opt-out',q.notice_version,q.id::text||':withdraw',true,false);
  update dalil_communications_internal.consent_challenges set withdrawn_at=clock_timestamp() where id=q.id;
  return true;
 end $flow$;
