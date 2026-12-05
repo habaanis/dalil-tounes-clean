@@ -6,6 +6,7 @@ const strings={
  ar:{title:'طلب موعد',intro:'Aux Saveurs d’Anis · دعوة خاصة',hint:'اختر وقتًا. لا يحجز الطلب الموعد حتى يقبله المهني، ثم يجب عليك تأكيده.',date:'التاريخ',slots:'عرض الأوقات المتاحة',select:'اختر وقتًا',none:'لا توجد أوقات متاحة.',name:'اسمك',phone:'رقم هاتفك',subject:'سبب الموعد',urgent:'طلب عاجل',privacy:'فهمت أن الاسم والهاتف وسبب الموعد تستعمل فقط لتنظيم الموعد، دون تسجيل تسويقي. يتم إخفاء بيانات الاتصال بعد 90 يومًا. لا تدخل معلومات حساسة.',submit:'إرسال الطلب',keep:'احتفظ بهذا الرابط الخاص لمتابعة موعدك ولا تنشره.',refresh:'تحديث الموعد',confirm:'تأكيد',cancel:'إلغاء الموعد',ask:'تأكيد الإلغاء؟',invalid:'تحقّق من البيانات والوقت.',error:'لم يتم تأكيد الإجراء. أعد المحاولة أو حدّث الموعد.',unavailable:'الرابط غير متاح أو منتهي الصلاحية. اطلب دعوة جديدة من المهني.',loading:'جارٍ التحقق من الدعوة…',response:'الرد قبل',notices:'سجل الإشعارات',manual:'سيتصل بك المهني لإبلاغك بالرد. تظهر التذكيرات هنا عند فتح الرابط.',status:{requested:'تم استلام الطلب',offered:'تم القبول، يرجى التأكيد',confirmed:'مؤكد',expired:'منتهي',refused:'مرفوض',cancelled_customer:'ألغاه العميل',cancelled_professional:'ألغاه المهني',completed:'تم الموعد',response_reminder:'الرد مطلوب',reminder_24h:'تذكير: أقل من 24 ساعة',reminder_2h:'تذكير: أقل من ساعتين'}}
 };
 const q=id=>document.getElementById(id);
+window.addEventListener('hashchange',()=>location.reload());
 const capMatch=location.hash.slice(1).match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([0-9a-f]{64})$/i);
 const cap=capMatch?{id:capMatch[1].toLowerCase(),token:capMatch[2].toLowerCase()}:null;
 let lang='fr',busy=false,checked=false,current=null,slots=[],pickedDate='',pending=null;
@@ -42,12 +43,12 @@ async function request(op,extra={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
  try{
  const r=await fetch(MARKET.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,body:JSON.stringify({op,...cap,...extra})});
- const json=await r.json();if(!r.ok||!Object.hasOwn(json,'data'))throw Error(r.status===403?'unavailable':'error');return json.data;
+ const json=await r.json();if(!r.ok||!Object.hasOwn(json,'data'))throw Error(r.status===403?'unavailable':r.status===409?'conflict':'error');return json.data;
  }finally{clearTimeout(timer);}
 }
 async function run(fn){
  if(busy)return;busy=true;say('');render();
- try{await fn();}catch(e){if(!checked)say('unavailable','alert');else say(e.message==='unavailable'?'unavailable':'error','alert');}
+ try{await fn();}catch(e){if(e.message==='conflict'){pending=null;clearSlots();}if(!checked)say('unavailable','alert');else say(e.message==='unavailable'?'unavailable':'error','alert');}
  finally{busy=false;render();}
 }
 async function read(){
