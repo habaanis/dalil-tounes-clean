@@ -5,7 +5,6 @@ import { ArrowLeft, Building2, Compass, Facebook, Home, Instagram, Menu, Message
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useVerifiedAdmin } from '../lib/useVerifiedAdmin';
-import { useProfessionalMenuAccess } from '../lib/useProfessionalMenuAccess';
 import LanguageSelector from './LanguageSelector';
 import PlatformAppSectionHub, { getPlatformHub } from './PlatformAppSectionHub';
 
@@ -46,8 +45,6 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
   const hub = getPlatformHub(location.pathname);
   const useCompactHub = hub !== null && new URLSearchParams(location.search).get('app-full') !== '1';
   const [menuOpen, setMenuOpen] = useState(false);
-  const professionalMenu=useProfessionalMenuAccess(menuOpen);
-  const professionalCopy={fr:{label:'Mon compte professionnel',checking:'Vérification de vos accès…',retry:'Réessayer mes accès professionnels'},ar:{label:'حسابي المهني',checking:'جارٍ التحقق من صلاحياتك…',retry:'إعادة التحقق من الصلاحيات المهنية'},en:{label:'My professional account',checking:'Checking your access…',retry:'Retry professional access'},it:{label:'Il mio account professionale',checking:'Verifica accessi…',retry:'Riprova accesso professionale'},ru:{label:'Мой профессиональный аккаунт',checking:'Проверка доступа…',retry:'Повторить проверку доступа'}}[lang];
   const [shareOpen, setShareOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   useEffect(() => {
@@ -64,7 +61,6 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
 
   const extra = [
     ...(!loading&&!user ? [{label:{fr:'Connexion',ar:'تسجيل الدخول',en:'Sign in',it:'Accedi',ru:'Войти'}[lang],to:'/login'}] : []),
-    ...(professionalMenu.status==='allowed'&&!loading&&user ? [{label:professionalCopy.label,to:'/dashboard/entreprise'}] : []),
     ...(isAdmin ? [{label:{fr:'Espace administrateur',ar:'فضاء الإدارة',en:'Administrator area',it:'Area amministratore',ru:'Раздел администратора'}[lang],to:'/admin'}] : []),
     { label: copy.jobs, to: '/emplois' },
     { label: copy.events, to: '/citizens/leisure' },
@@ -100,8 +96,6 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
               } }}
               className="flex min-h-11 items-center rounded-xl border border-[#C9A65D] px-3 text-sm font-medium text-[#292725]">{item.label}</Link>)}
           </div>
-          {!loading&&user&&professionalMenu.status==='checking'&&<p role="status" className="mt-2 text-xs text-[#69635B]">{professionalCopy.checking}</p>}
-          {!loading&&user&&professionalMenu.status==='error'&&<button type="button" onClick={professionalMenu.retry} className="mt-2 min-h-11 w-full rounded-xl border border-[#C9A65D] px-3 text-sm">{professionalCopy.retry}</button>}
           <button type="button" onClick={() => { setMenuOpen(false); setShareOpen(true); }}
             className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#B99143] bg-[#FFF7E9] px-3 text-sm font-semibold text-[#292725]">
             <Share2 className="h-4 w-4" aria-hidden="true" />{copy.share}
