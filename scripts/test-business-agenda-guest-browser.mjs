@@ -38,6 +38,13 @@ try{
  const wait=loc=>loc.waitFor({state:'visible',timeout:15000});
  const link=origin+'/agenda-client.html#'+id+'.'+token;
  await page.goto(origin+'/agenda-client.html');await wait(page.getByText('Ce lien est indisponible ou expiré.',{exact:false}));assert.equal(calls.length,0);
+ const privacyNotice=page.locator('#privacy-notice');
+ await wait(privacyNotice);assert.equal(await privacyNotice.getAttribute('href'),'https://dalil-tounes.com/politique-confidentialite');
+ assert.equal(await privacyNotice.getAttribute('target'),'_blank');assert.equal(await privacyNotice.getAttribute('rel'),'noopener noreferrer');
+ assert.equal(await privacyNotice.textContent(),'Politique de confidentialité');
+ await page.locator('#language').selectOption('en');assert.equal(await privacyNotice.textContent(),'Privacy policy');
+ await page.locator('#language').selectOption('ar');assert.equal(await privacyNotice.textContent(),'سياسة الخصوصية');
+ await page.locator('#language').selectOption('fr');
  await page.goto(link);await wait(page.getByRole('button',{name:'Voir les créneaux',exact:true}));
  await page.getByRole('button',{name:'Voir les créneaux',exact:true}).click();
  await page.locator('#slot').selectOption(ts);
