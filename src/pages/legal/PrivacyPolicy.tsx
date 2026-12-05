@@ -42,7 +42,7 @@ const COPY: Record<PublicLanguage, Copy> = {
         { text: 'Vous contacter par e-mail dans le cadre de notre newsletter, uniquement si vous avez donné votre consentement explicite.' },
       ] },
       { title: '3. Protection des données — RGPD', paragraphs: [
-        "En tant qu'éditeur basé en France (Anis Taieb HABA), nous nous engageons à respecter le Règlement Général sur la Protection des Données (RGPD — Règlement UE 2016/679). Vos données personnelles sont traitées de manière sécurisée et ne sont en aucun cas vendues, louées ou cédées à des tiers à des fins commerciales.",
+        "Les données personnelles doivent être traitées selon les règles de protection des données applicables, notamment la loi organique tunisienne n° 2004-63 du 27 juillet 2004 et, lorsque son champ d’application est rempli, le RGPD. Les accès aux données sont limités aux personnes habilitées selon la fonctionnalité utilisée.",
         "Hébergement : différents prestataires techniques interviennent selon les fonctionnalités. Pour les modules professionnels Mes contacts et Mon agenda, l’interface est hébergée par Vercel et la base de données par Supabase. Les éventuels transferts internationaux de données doivent respecter les règles applicables en matière de protection des données.",
       ] },
       { title: '4. Vos droits', paragraphs: ['Conformément au RGPD, vous disposez des droits suivants concernant vos données personnelles :'], bullets: [
@@ -81,7 +81,7 @@ const COPY: Record<PublicLanguage, Copy> = {
         { text: 'التواصل معك عبر البريد الإلكتروني في إطار النشرة البريدية فقط إذا منحت موافقتك الصريحة.' },
       ] },
       { title: '3. حماية البيانات — RGPD', paragraphs: [
-        'بصفتنا ناشراً مقره فرنسا (Anis Taieb HABA)، نلتزم باحترام اللائحة العامة لحماية البيانات (RGPD — اللائحة الأوروبية 2016/679). وتتم معالجة بياناتك الشخصية بشكل آمن ولا يتم بيعها أو تأجيرها أو التنازل عنها لأطراف ثالثة لأغراض تجارية.',
+        "تخضع معالجة المعطيات الشخصية لقواعد حماية البيانات المنطبقة، ولا سيما القانون الأساسي التونسي عدد 63 لسنة 2004 المؤرخ في 27 جويلية 2004، واللائحة العامة لحماية البيانات عندما تكون منطبقة. يقتصر الوصول إلى البيانات على الأشخاص المخول لهم حسب الوظيفة المستخدمة.",
         "الاستضافة: تختلف الجهات التقنية المزودة للخدمات حسب الوظائف. بالنسبة إلى جهات الاتصال والمواعيد المهنية، تستضيف Vercel الواجهة وتستضيف Supabase قاعدة البيانات. يجب أن تخضع عمليات نقل البيانات الدولية المحتملة لقواعد حماية البيانات المنطبقة.",
       ] },
       { title: '4. حقوقك', paragraphs: ['وفقاً لـ RGPD، تتمتع بالحقوق التالية فيما يتعلق ببياناتك الشخصية:'], bullets: [
@@ -120,7 +120,7 @@ const COPY: Record<PublicLanguage, Copy> = {
         { text: 'Contact you by email as part of our newsletter, only where you have given explicit consent.' },
       ] },
       { title: '3. Data protection — GDPR', paragraphs: [
-        'As a publisher based in France (Anis Taieb HABA), we undertake to comply with the General Data Protection Regulation (GDPR — EU Regulation 2016/679). Your personal data is processed securely and is never sold, rented or transferred to third parties for commercial purposes.',
+        "Personal data must be handled under applicable data protection rules, including Tunisia’s Organic Law No. 2004-63 of 27 July 2004 and the GDPR where it applies. Access is limited to authorized persons according to the feature used.",
         "Hosting: technical providers vary by feature. For the professional Contacts and Appointments modules, Vercel hosts the interface and Supabase hosts the database. Any international data transfers must comply with applicable data protection rules.",
       ] },
       { title: '4. Your rights', paragraphs: ['Under the GDPR, you have the following rights regarding your personal data:'], bullets: [
@@ -159,7 +159,7 @@ const COPY: Record<PublicLanguage, Copy> = {
         { text: 'Contattarti via e-mail nell’ambito della newsletter solo se hai prestato il tuo consenso esplicito.' },
       ] },
       { title: '3. Protezione dei dati — GDPR', paragraphs: [
-        'In qualità di editore con sede in Francia (Anis Taieb HABA), ci impegniamo a rispettare il Regolamento generale sulla protezione dei dati (GDPR — Regolamento UE 2016/679). I tuoi dati personali sono trattati in modo sicuro e non vengono mai venduti, affittati o ceduti a terzi per finalità commerciali.',
+        "I dati personali devono essere trattati secondo le norme applicabili, tra cui la legge organica tunisina n. 2004-63 del 27 luglio 2004 e il GDPR quando applicabile. L’accesso è limitato alle persone autorizzate in base alla funzionalità utilizzata.",
         "Hosting: i fornitori tecnici variano a seconda delle funzionalità. Per i moduli professionali Contatti e Agenda, Vercel ospita l’interfaccia e Supabase la banca dati. Eventuali trasferimenti internazionali devono rispettare le norme applicabili sulla protezione dei dati.",
       ] },
       { title: '4. I tuoi diritti', paragraphs: ['Ai sensi del GDPR, disponi dei seguenti diritti sui tuoi dati personali:'], bullets: [
@@ -198,7 +198,7 @@ const COPY: Record<PublicLanguage, Copy> = {
         { text: 'Связь с вами по электронной почте в рамках рассылки только при наличии вашего явного согласия.' },
       ] },
       { title: '3. Защита данных — GDPR', paragraphs: [
-        'Как издатель, зарегистрированный во Франции (Anis Taieb HABA), мы обязуемся соблюдать Общий регламент по защите данных (GDPR — Регламент ЕС 2016/679). Ваши персональные данные обрабатываются безопасно и не продаются, не сдаются в аренду и не передаются третьим лицам в коммерческих целях.',
+        "Персональные данные должны обрабатываться согласно применимым правилам защиты данных, в том числе органическому закону Туниса № 2004-63 от 27 июля 2004 года и GDPR, если он применим. Доступ ограничивается уполномоченными лицами в зависимости от используемой функции.",
         "Хостинг: технические поставщики зависят от функций. Для профессиональных модулей контактов и записи на приём интерфейс размещён на Vercel, база данных — на Supabase. Возможная международная передача данных должна соответствовать применимым правилам защиты данных.",
       ] },
       { title: '4. Ваши права', paragraphs: ['В соответствии с GDPR вы имеете следующие права в отношении своих персональных данных:'], bullets: [
