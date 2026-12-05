@@ -46,7 +46,7 @@ const COPY: Record<PublicLanguage, LegalCopy> = {
     seoDescription: 'Mentions légales du site dalil-tounes.com : éditeur, hébergeur, responsabilité et protection des données.',
     eyebrow: 'Informations légales',
     title: 'Mentions Légales',
-    updated: 'Dernière mise à jour : avril 2026',
+    updated: 'Dernière mise à jour : 5 décembre 2026',
     editorTitle: '1. Éditeur du site',
     editorIntro: "Le présent site internet accessible à l'adresse www.dalil-tounes.com est édité par :",
     name: 'Nom :',
@@ -92,7 +92,7 @@ const COPY: Record<PublicLanguage, LegalCopy> = {
     seoDescription: 'الإشعارات القانونية لموقع dalil-tounes.com: الناشر، الاستضافة، المسؤولية وحماية البيانات.',
     eyebrow: 'معلومات قانونية',
     title: 'الإشعارات القانونية',
-    updated: 'آخر تحديث: أبريل 2026',
+    updated: 'آخر تحديث: ديسمبر 2026',
     editorTitle: '1. ناشر الموقع',
     editorIntro: 'الموقع المتاح على العنوان www.dalil-tounes.com منشور من طرف:',
     name: 'الاسم:',
@@ -138,7 +138,7 @@ const COPY: Record<PublicLanguage, LegalCopy> = {
     seoDescription: 'Legal notice for dalil-tounes.com: publisher, hosting, liability and data protection.',
     eyebrow: 'Legal information',
     title: 'Legal Notice',
-    updated: 'Last updated: April 2026',
+    updated: 'Last updated: December 2026',
     editorTitle: '1. Website publisher',
     editorIntro: 'The website available at www.dalil-tounes.com is published by:',
     name: 'Name:',
@@ -184,7 +184,7 @@ const COPY: Record<PublicLanguage, LegalCopy> = {
     seoDescription: 'Note legali di dalil-tounes.com: editore, hosting, responsabilità e protezione dei dati.',
     eyebrow: 'Informazioni legali',
     title: 'Note Legali',
-    updated: 'Ultimo aggiornamento: aprile 2026',
+    updated: 'Ultimo aggiornamento: dicembre 2026',
     editorTitle: '1. Editore del sito',
     editorIntro: 'Il sito accessibile all’indirizzo www.dalil-tounes.com è pubblicato da:',
     name: 'Nome:',
@@ -230,7 +230,7 @@ const COPY: Record<PublicLanguage, LegalCopy> = {
     seoDescription: 'Юридическая информация dalil-tounes.com: издатель, хостинг, ответственность и защита данных.',
     eyebrow: 'Юридическая информация',
     title: 'Юридическая информация',
-    updated: 'Последнее обновление: апрель 2026 г.',
+    updated: 'Последнее обновление: декабрь 2026 г.',
     editorTitle: '1. Издатель сайта',
     editorIntro: 'Сайт www.dalil-tounes.com публикуется:',
     name: 'Имя:',
@@ -310,9 +310,9 @@ const MentionsLegales: React.FC = () => {
           <h2 className="public-heading text-base font-semibold text-gray-900 uppercase tracking-wide mb-4">{copy.hostTitle}</h2>
           <p>{copy.hostIntro}</p>
           <ul className={listClass}>
-            <li><span className="font-medium">{copy.company}</span> Namecheap, Inc.</li>
-            <li><span className="font-medium">{copy.hostAddress}</span> 4600 East Washington Street, Suite 300, Phoenix, AZ 85034, USA</li>
-            <li><span className="font-medium">{copy.site}</span>{' '}<a href="https://www.namecheap.com" target="_blank" rel="noopener noreferrer" className="text-[#D4AF37] hover:underline">www.namecheap.com</a></li>
+            <li><span className="font-medium">{copy.company}</span> Vercel Inc.</li>
+            <li><span className="font-medium">{copy.hostAddress}</span> 440 N Barranca Avenue #4133, Covina, CA 91723, USA</li>
+            <li><span className="font-medium">{copy.site}</span>{' '}<a href="https://vercel.com" target="_blank" rel="noopener noreferrer" className="text-[#D4AF37] hover:underline">vercel.com</a></li>
           </ul>
         </section>
 
