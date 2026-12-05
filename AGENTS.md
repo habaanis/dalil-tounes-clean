@@ -32,3 +32,7 @@ Ce fichier sert de guide permanent pour toute future intervention sur le projet 
 ## Communication de fin de réponse — règle permanente (2026-12-04)
 
 - Pour chaque réponse de suivi de chantier, bilan, intervention technique et compte rendu d'automatisation, terminer obligatoirement par deux rubriques distinctes : « Ce que je dois faire » (actions restantes de l'assistant, limites et blocages) puis « Ce que tu dois faire » (uniquement les actions réellement nécessaires du propriétaire). Si aucune action du propriétaire n'est nécessaire, écrire explicitement « Rien pour le moment ». Ne pas promettre une exécution future non programmée. Cette règle s'applique à Dalil Tounes, Lienora France et Lienora World, y compris lors de la reprise dans un nouveau chat.
+
+## Suivi Mes communications — règle validée le 5 décembre 2026
+
+- Après « Ce que je dois faire » et « Ce que tu dois faire », ajouter obligatoirement « Avancement des fonctionnalités » : conserver les 37 jalons initiaux, afficher leur statut et ne cocher un jalon définitivement que sur preuve de sa validation. Distinguer une maquette, du code développé, les tests isolés, les tests réels et une mise en production autorisée. Actualiser le journal du chantier sans perdre l'historique.
