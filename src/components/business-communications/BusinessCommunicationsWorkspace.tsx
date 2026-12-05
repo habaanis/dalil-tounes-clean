@@ -1,3 +1,4 @@
+import BusinessCommunicationsManualPanel,{type ManualPrepare,type ManualOpen} from './BusinessCommunicationsManualPanel';
 import { useId, useState } from 'react';
 import { draftAudience, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
 import { useCommunicationsWorkspace } from './useCommunicationsWorkspace';
@@ -21,7 +22,7 @@ const persistentCopy={
  ar:{notice:'حفظ خاص قيد الاختبار. لا إرسال. يعرض السجل العناوين وجهات الاتصال الحالية للعناصر المرتبطة.',save:'حفظ المسودة',add:'إضافة فرصة',history:'السجل التجاري',saved:'تم تأكيد الحفظ.',loading:'جارٍ تحميل المتابعة…',saving:'جارٍ التحقق من الحفظ…',error:'لم يتم تأكيد الحفظ أو الوصول. حدّث المتابعة وتحقق من البيانات قبل المحاولة مجدداً.',reload:'إعادة تحميل المتابعة',draftUpdated:'تم تعديل المسودة',opportunityUpdated:'تم تعديل الفرصة'}
 } as const;
 type Template=keyof typeof templates.fr|'custom';
-export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>}){
+export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence,prepareManual,openComposer}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>;prepareManual?:ManualPrepare;openComposer?:ManualOpen}){
  const t=copy[language],prefix=useId();
  const today=workspaceDay(brand,new Date().toISOString());
  const session=useCommunicationsWorkspace({brand,scope,contacts,loadPersistence});
@@ -57,7 +58,7 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
    <label htmlFor={inputId('date')}>{t.reminder}</label><input id={inputId('date')} type="date" min={today} value={date} onChange={e=>setDate(e.target.value)}/>
    <p className="bcc-eyebrow">{t.permission}</p>
    <div className="bcc-actions"><button type="button" disabled={!ids.length||ids.length>50||!title.trim()||!body.trim()||(purpose==='request'&&audience!=='individual')} onClick={async()=>{if(await run({type:'draft',audience,contactId,channel,purpose,title,body,reminderDate:date||null})){setTitle('');setBody('');setDate('');setTemplate('custom')}}}>{persistent?p.save:t.save}</button></div>
-   {view.drafts.map(d=><div className="bcc-workspace-item" key={d.id}><strong>{d.title}</strong><small>{d.channel==='email'?'E-mail':'WhatsApp'} · {t.preview} · {d.contactIds.length}</small><details><summary>{t.body}</summary><p className="bcc-draft-text">{d.body}</p></details></div>)}
+   {view.drafts.map(d=><div className="bcc-workspace-item" key={d.id}><strong>{d.title}</strong><small>{d.channel==='email'?'E-mail':'WhatsApp'} · {t.preview} · {d.contactIds.length}</small><details><summary>{t.body}</summary><p className="bcc-draft-text">{d.body}</p></details>{persistent&&status==='ready'&&prepareManual&&openComposer&&d.purpose==='marketing'&&d.contactIds.length===1&&'revision' in d&&typeof d.revision==='number'&&Number.isSafeInteger(d.revision)&&<BusinessCommunicationsManualPanel key={d.id+':'+d.revision+':'+language} draft={d} revision={d.revision} language={language} prepare={prepareManual} openComposer={openComposer}/>}</div>)}
   </details>
   <details className="bcc-workspace-section"><summary>{t.newOpportunity}</summary>
    <label htmlFor={inputId('oppContact')}>{t.contact}</label><select id={inputId('oppContact')} value={oppContact} onChange={e=>setOppContact(e.target.value)}><option value="">{t.choose}</option>{contactOptions()}</select>

@@ -34,3 +34,4 @@
 .bcc-workspace textarea{width:100%;min-width:0;border:1px solid var(--bcc-border);border-radius:8px;padding:8px;background:#fff;color:#242b28;font:inherit;resize:vertical}
 .bcc-workspace-item{border-top:1px solid var(--bcc-border);padding-block:9px;display:grid;gap:6px;overflow-wrap:anywhere}
 .bcc-draft-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.bcc-manual-panel{display:grid;gap:8px;padding:8px;border:1px solid var(--bcc-border);border-radius:8px}.bcc-manual-panel label{display:flex;align-items:flex-start;gap:8px}.bcc-manual-panel input[type=checkbox]{width:20px;height:20px;min-height:20px;flex-shrink:0;accent-color:var(--bcc-accent)}
