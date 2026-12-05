@@ -50,8 +50,9 @@ Deno.serve(async req=>{
       if(!endpointValid(d.endpoint)) return;
       let outcome='retry';
       try {
+       const path = d.event_type === 'request' ? '/candidate-profile' : '/candidats';
        await webpush.sendNotification({endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth_key}},
-        JSON.stringify({title:'Dalil Tounes · Emploi',body:'Une mise à jour est disponible dans votre espace Emploi.',path:d.event_type==='request'?'/candidate-profile':'/candidats',tag:'emploi-'+d.delivery_id}),
+        JSON.stringify({title:'Dalil Tounes · Emploi',body:'Une mise à jour est disponible dans votre espace Emploi.',path,url:path,tag:'emploi-'+d.delivery_id}),
         {vapidDetails,TTL:3600,timeout:8000});
        outcome='sent';
       } catch(error) {
