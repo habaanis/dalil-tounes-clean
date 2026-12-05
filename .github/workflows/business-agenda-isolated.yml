@@ -8,6 +8,7 @@ on:
       - 'src/components/business-agenda/**'
       - 'src/pages/CompanyDashboard.tsx'
       - 'scripts/test-business-agenda*.mjs'
+      - 'public/agenda-client.*'
       - '.github/workflows/business-agenda-isolated.yml'
 permissions:
   contents: read
@@ -26,6 +27,7 @@ jobs:
       - run: node scripts/test-business-agenda.mjs
       - run: node scripts/test-business-agenda-pilot-client.mjs
       - run: node scripts/test-business-agenda-pilot-gateway.mjs
+      - run: node scripts/test-business-agenda-guest-gateway.mjs
       - run: node scripts/test-business-agenda-push-worker.mjs
       - run: npm ci
       - name: Type-check the isolated agenda page
@@ -124,3 +126,4 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE agenda_hosted_fixture"
           psql -d agenda_hosted_fixture -v ON_ERROR_STOP=1 -f docs/business-agenda/hosted-fixture.sql
+          psql -d agenda_hosted_fixture -v ON_ERROR_STOP=1 -f docs/business-agenda/guest-phase-fixture.sql
