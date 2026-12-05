@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {runRecipientConsentBrowser} from './test-business-communications-recipient-browser.mjs';
 import {createConsentLifecycle,consentTokenHash} from '../docs/business-communications/recette-autorisations/server/consentLifecycle.mjs';
 import {destinationKey,individualPreparation} from '../docs/business-communications/recette-autorisations/server/individualPreparation.mjs';
 assert.equal(process.env.PGHOST,'127.0.0.1');assert.equal(process.env.PGDATABASE,'communications_test');
@@ -97,3 +98,12 @@ check(denyRole('anon',call('withdraw_consent_challenge','f'.repeat(64))),'public
 check(denyRole('authenticated',call('confirm_consent_challenge','f'.repeat(64),'e'.repeat(64),noticeVersion,true)),'professional cannot invoke private confirmation');
 check(denyRole('service_role','update '+schema+'.consent_challenges set confirm_hash='+literals('f'.repeat(64))+';'),'service cannot rewrite challenge token hashes');
 console.log(n+' consent lifecycle database assertions passed');
+// Fresh fictional destination, unrelated to the previous consent and deletion scenarios.
+const fixtureId=sql("select md5('fictional-contact-1')::uuid;");
+contacts.set(fixtureId,{id:fixtureId,scopeId:scope,brand,email:'browser-recipient@fictional.test',phone:'+12025550180'});
+const describe=async({action,digest})=>{
+ const column=action==='confirm'?'confirm_hash':'withdraw_hash';
+ const q=readJson("select row_to_json(q) from (select channel,notice_version as \"noticeVersion\", (confirmed_at is null and withdrawn_at is null and expires_at>clock_timestamp() and contact_id is not null) as pending from "+schema+".consent_challenges where "+column+"="+literals(digest)+") q;");
+ return q?{businessName:'Entreprise fictive de recette',channel:q.channel,noticeVersion:q.noticeVersion,available:action==='withdraw'||q.pending===true}:null;
+};
+await runRecipientConsentBrowser({brand,secret,flow,describe,issue,fixtureId,eventCount,preview});
