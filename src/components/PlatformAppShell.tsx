@@ -1,3 +1,4 @@
+import PlatformLegalLinks from './PlatformLegalLinks';
 import PlatformShareDialog from './PlatformShareDialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -100,6 +101,7 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
             className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#B99143] bg-[#FFF7E9] px-3 text-sm font-semibold text-[#292725]">
             <Share2 className="h-4 w-4" aria-hidden="true" />{copy.share}
           </button>
+          <div className="mt-2 border-t border-[#E4D6B8] pt-1"><PlatformLegalLinks language={lang} /></div>
         </nav>}
       </header>
 
