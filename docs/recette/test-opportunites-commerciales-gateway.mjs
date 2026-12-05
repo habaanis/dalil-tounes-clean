@@ -41,3 +41,12 @@ test('push status exposes only boolean and unsubscribe is separate from other se
 });
 
 test('push config returns only the public key for the authenticated professional',async()=>{const f=fixture(undefined,{rows:[{result:{enabled:true,publicKey:'A'.repeat(87),privateKey:'secret'}}]});const x=await invoke(f,{action:'push_config',scope_id:'demo-1'});assert.equal(x.status,200);assert.deepEqual(x.body.data,{enabled:true,publicKey:'A'.repeat(87)});assert.deepEqual(f.calls[0].params,[actor,'demo-1']);});
+
+test('release status and admin snapshot return only explicitly allowed fields',async()=>{
+ const status=fixture(undefined,{rows:[{result:{enabled:false,enrolled:false,secret:'never'}}]});
+ assert.deepEqual((await invoke(status,{action:'release_status',scope_id:'demo-1'})).body.data,{enabled:false,enrolled:false});
+ const admin=fixture(undefined,{rows:[{result:{enabled:true,enrolled:true,scope_id:'demo-1',requests:[{id:rid,title:'Fixture',phone:'secret'}],reports:[{id:rid,reason:'invalid_contact',verification_note:'secret'}],privateKey:'secret'}}]});
+ const result=await invoke(admin,{action:'admin_snapshot'});
+ assert.equal(result.status,200);assert.deepEqual(admin.calls[0].params,[actor]);assert.equal(result.body.data.requests[0].phone,undefined);assert.equal(result.body.data.reports[0].verification_note,undefined);assert.equal(result.body.data.privateKey,undefined);
+ assert.equal((await invoke(admin,{action:'admin_snapshot',actor:rid})).status,400);
+});
