@@ -19,6 +19,8 @@ Deno.serve(async req=>{
  if(req.method!=='POST'||req.headers.has('origin')||!/^[a-f0-9]{64}$/.test(given)||!timingSafeEqual(bytes(given),bytes(secret)))return reply(403,{code:'forbidden'});
  try{
   // These must be dedicated VAPID keys of the isolated environment, not production keys.
+  const identity=await db.rpc('dalil_opportunities_recipe_identity');
+  if(identity.error||identity.data!==ref)return reply(503,{code:'pilot_disabled'});
   const {data:config,error}=await db.from('dalil_push_config').select('vapid_public_key,vapid_private_key').eq('id',1).maybeSingle();
   if(error||!config)return reply(503,{code:'unavailable'});
   const totals=await dispatchOpportunityPush({enabled:true,
