@@ -86,8 +86,8 @@ Deno.serve(async req=>{
       if(!Number.isInteger(offset)||offset<0||offset>100000)
         return respond({error:"Invalid page"},400,origin);
       let query=db.from("dalil_boutique_customer_orders")
-        .select("id,kind,product_title,quantity,currency,unit_price,amount_total,customer_name,customer_contact,customer_note,status,payment_option,payment_status,paid_amount,payment_provider,payment_reference,payment_verified_at,created_at,updated_at,archived_at,deleted_at",{count:"exact"})
-        .eq("entreprise_id",profileId).is("deleted_at",null);
+        .select("id,kind,product_title,quantity,currency,unit_price,amount_total,customer_name,customer_contact,customer_note,status,payment_option,payment_status,paid_amount,payment_provider,payment_reference,payment_verified_at,created_at,updated_at,archived_at,deleted_at,merchant_removed_at",{count:"exact"})
+        .eq("entreprise_id",profileId).is("deleted_at",null).is("merchant_removed_at",null);
       query=archived?query.not("archived_at","is",null):query.is("archived_at",null);
       const {data,error,count}=await query.order("created_at",{ascending:false})
         .order("id",{ascending:false}).range(offset,offset+49);
@@ -99,10 +99,10 @@ Deno.serve(async req=>{
       });
       return respond({profileId,orders,total:count??orders.length,archived,hasMore:offset+orders.length<(count??0)},200,origin);
     }
-    if(["archive","restore","delete"].includes(input?.action)){
+    if(["archive","restore","delete","hide"].includes(input?.action)){
       if(typeof input.id!=="string"||!uuid.test(input.id))
         return respond({error:"Commande invalide."},400,origin);
-      if(input.action==="delete"&&input.confirmDelete!==true)
+      if((input.action==="delete"||input.action==="hide")&&input.confirmDelete!==true)
         return respond({error:"Confirmez la suppression de cette demande."},400,origin);
       if(typeof input.expectedUpdatedAt!=="string"||!Number.isFinite(Date.parse(input.expectedUpdatedAt)))
         return respond({error:"Actualisez les commandes avant de continuer."},409,origin);
@@ -117,6 +117,7 @@ Deno.serve(async req=>{
         const messages:Record<string,string>={
           order_not_found:"Commande introuvable ou inaccessible.",
           order_changed:"Cette commande a changé. Actualisez la liste.",
+          archive_removal_protected:"Cette demande doit être archivée et sans paiement en attente.",
           order_closed_required:"Terminez, refusez ou annulez la demande avant de l’archiver.",
           financial_history_protected:"Suppression indisponible : cette demande doit conserver son historique.",
           delete_confirmation_required:"Confirmez la suppression de cette demande.",
@@ -134,7 +135,7 @@ Deno.serve(async req=>{
         return respond({error:"Invalid status"},400,origin);
       const {data:current,error:readError}=await db.from("dalil_boutique_customer_orders")
         .select("id,status,kind,payment_status").eq("id",id).eq("entreprise_id",profileId)
-        .is("archived_at",null).is("deleted_at",null).maybeSingle();
+        .is("archived_at",null).is("deleted_at",null).is("merchant_removed_at",null).maybeSingle();
       if(readError)return respond({error:"Unavailable"},503,origin);
       if(!current)return respond({error:"Order not found"},404,origin);
       if(["completed","cancelled","rejected"].includes(current.status))
@@ -155,7 +156,7 @@ Deno.serve(async req=>{
         .update({status,updated_at:new Date().toISOString()})
         .eq("id",id).eq("entreprise_id",profileId).eq("status",current.status)
         .eq("payment_status",current.payment_status)
-        .is("archived_at",null).is("deleted_at",null)
+        .is("archived_at",null).is("deleted_at",null).is("merchant_removed_at",null)
         .select("id,status,updated_at").maybeSingle();
       if(error)return respond({error:"Update unavailable"},503,origin);
       if(!data)return respond({error:"Order changed, refresh and retry"},409,origin);
