@@ -81,7 +81,7 @@ declare a uuid; s text; ep text; eh text; pubkey text;
 begin
  if p_args is null or jsonb_typeof(p_args)<>'array' then raise exception 'invalid_input'; end if;
  if p_action not in ('push_config','push_status','push_subscribe','push_unsubscribe') then raise exception 'forbidden'; end if;
- if jsonb_array_length(p_args)<>case p_action when 'push_config' then 2 when 'push_subscribe' then 7 else 3 end then raise exception 'invalid_input'; end if;
+ if jsonb_array_length(p_args)<>(case p_action when 'push_config' then 2 when 'push_subscribe' then 7 else 3 end) then raise exception 'invalid_input'; end if;
  a:=(p_args->>0)::uuid;s:=p_args->>1;
  -- Revocation is independent of pilot expiry; it only clears the caller's own subscription.
  if p_action='push_unsubscribe' then
@@ -135,9 +135,9 @@ begin
  if p_action='push_tick' and jsonb_array_length(p_args)=0 then
   update dalil_opportunity_transport_trial.deliveries set state='unknown',claim=null,claim_until=null,resolved_at=clock_timestamp()
   where state='claimed' and claim_until<=clock_timestamp();
-  update dalil_opportunity_transport_trial.deliveries q set state='skipped',resolved_at=clock_timestamp()
-  from dalil_opportunity_transport_trial.devices d where q.device_id=d.id and q.state='pending'
-   and (q.deadline<=clock_timestamp() or d.revoked_at is not null or not dalil_opportunity_transport_trial.allowed(d.actor,d.scope_id));
+  update dalil_opportunity_transport_trial.deliveries del set state='skipped',resolved_at=clock_timestamp()
+  from dalil_opportunity_transport_trial.devices d where del.device_id=d.id and del.state='pending'
+   and (del.deadline<=clock_timestamp() or d.revoked_at is not null or not dalil_opportunity_transport_trial.allowed(d.actor,d.scope_id));
   return '0'::jsonb;
  elsif p_action='push_claim' and jsonb_array_length(p_args)=0 then
   select x.* into q from dalil_opportunity_transport_trial.deliveries x join dalil_opportunity_transport_trial.devices d on d.id=x.device_id
