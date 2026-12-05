@@ -25,7 +25,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     seoDescription: 'Politique de confidentialité et protection des données personnelles du site dalil-tounes.com, conformément au RGPD.',
     eyebrow: 'Informations légales',
     title: 'Politique de Confidentialité',
-    updated: 'Dernière mise à jour : 28 avril 2026',
+    updated: 'Dernière mise à jour : 5 décembre 2026',
     contactPrefix: "Pour exercer l'un de ces droits, adressez votre demande par e-mail à :",
     contactSuffix: "Nous nous engageons à répondre dans un délai d'un mois à compter de la réception de votre demande.",
     consentPrefix: 'En utilisant le site dalil-tounes.com, vous reconnaissez avoir pris connaissance de la présente Politique de Confidentialité et consentez au traitement de vos données personnelles conformément aux conditions décrites ci-dessus. Ce consentement est révocable à tout moment en adressant une demande à l’adresse :',
@@ -64,7 +64,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     seoDescription: 'سياسة الخصوصية وحماية البيانات الشخصية على dalil-tounes.com وفقاً للائحة العامة لحماية البيانات.',
     eyebrow: 'معلومات قانونية',
     title: 'سياسة الخصوصية',
-    updated: 'آخر تحديث: 28 أبريل 2026',
+    updated: 'آخر تحديث: 5 ديسمبر 2026',
     contactPrefix: 'لممارسة أي من هذه الحقوق، أرسل طلبك عبر البريد الإلكتروني إلى:',
     contactSuffix: 'نلتزم بالرد خلال شهر واحد من تاريخ استلام طلبك.',
     consentPrefix: 'باستخدام موقع dalil-tounes.com، فإنك تقر بأنك اطلعت على سياسة الخصوصية هذه وتوافق على معالجة بياناتك الشخصية وفق الشروط الموضحة أعلاه. ويمكنك سحب هذه الموافقة في أي وقت بإرسال طلب إلى:',
@@ -103,7 +103,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     seoDescription: 'Privacy and personal-data protection policy for dalil-tounes.com in accordance with the GDPR.',
     eyebrow: 'Legal information',
     title: 'Privacy Policy',
-    updated: 'Last updated: April 28, 2026',
+    updated: 'Last updated: December 5, 2026',
     contactPrefix: 'To exercise any of these rights, send your request by email to:',
     contactSuffix: 'We undertake to reply within one month of receiving your request.',
     consentPrefix: 'By using dalil-tounes.com, you acknowledge that you have read this Privacy Policy and consent to the processing of your personal data under the conditions described above. You may withdraw this consent at any time by sending a request to:',
@@ -142,7 +142,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     seoDescription: 'Informativa sulla privacy e protezione dei dati personali di dalil-tounes.com, in conformità al GDPR.',
     eyebrow: 'Informazioni legali',
     title: 'Informativa sulla Privacy',
-    updated: 'Ultimo aggiornamento: 28 aprile 2026',
+    updated: 'Ultimo aggiornamento: 5 dicembre 2026',
     contactPrefix: 'Per esercitare uno di questi diritti, invia la tua richiesta via e-mail a:',
     contactSuffix: 'Ci impegniamo a rispondere entro un mese dalla ricezione della richiesta.',
     consentPrefix: 'Utilizzando dalil-tounes.com, dichiari di aver letto la presente Informativa sulla Privacy e acconsenti al trattamento dei tuoi dati personali alle condizioni sopra descritte. Puoi revocare questo consenso in qualsiasi momento inviando una richiesta a:',
@@ -181,7 +181,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     seoDescription: 'Политика конфиденциальности и защиты персональных данных dalil-tounes.com в соответствии с GDPR.',
     eyebrow: 'Юридическая информация',
     title: 'Политика конфиденциальности',
-    updated: 'Последнее обновление: 28 апреля 2026 г.',
+    updated: 'Последнее обновление: 5 декабря 2026 г.',
     contactPrefix: 'Чтобы воспользоваться любым из этих прав, отправьте запрос по электронной почте на адрес:',
     contactSuffix: 'Мы обязуемся ответить в течение одного месяца с момента получения вашего запроса.',
     consentPrefix: 'Используя dalil-tounes.com, вы подтверждаете, что ознакомились с настоящей Политикой конфиденциальности и соглашаетесь на обработку персональных данных на описанных выше условиях. Вы можете отозвать согласие в любое время, направив запрос на адрес:',
@@ -217,6 +217,64 @@ const COPY: Record<PublicLanguage, Copy> = {
   },
 };
 
+const PROFESSIONAL_PRIVACY: Record<PublicLanguage, Section> = {
+  "fr": {
+    "title": "7. Mes contacts et Mon agenda",
+    "paragraphs": [
+      "Ces modules facultatifs sont réservés aux professionnels autorisés. Le professionnel détermine les finalités de son carnet et de ses rendez-vous ; Dalil Tounes fournit les outils techniques nécessaires à leur fonctionnement et à leur sécurité. Les données sont accessibles au professionnel destinataire, à ses utilisateurs habilités et aux prestataires techniques dans la mesure nécessaire. Pour ces modules, l’interface est hébergée par Vercel et la base de données par Supabase.",
+      "Mes contacts : le professionnel peut enregistrer le nom, l’entreprise, le téléphone, l’adresse e-mail, des notes et des dates de relance. La transmission volontaire par QR code sert à être recontacté par le professionnel au sujet de sa demande, avec son accord, sans inscription publicitaire. Cloudflare Turnstile intervient pour prévenir les abus. Les demandes non traitées expirent après 30 jours. Les contacts intégrés au carnet restent gérés par le professionnel, qui doit les supprimer lorsqu’ils ne sont plus nécessaires. La lecture d’un QR ou la sélection d’un contact du répertoire, lorsque le navigateur le permet, prépare un ajout que le professionnel vérifie avant enregistrement.",
+      "Mon agenda : le parcours client par invitation privée est en préparation et n’est pas encore ouvert aux rendez-vous réels. Lorsqu’il sera activé, le nom, le téléphone, le motif, le créneau et le caractère urgent serviront uniquement à gérer la demande, sa confirmation, son report ou son annulation. Ces données sont nécessaires pour demander un rendez-vous. Ne renseignez pas de données sensibles. Aucun compte client, paiement ou abonnement marketing n’est requis. L’invitation est valable sept jours pour une demande ; conservez le lien privé. Le professionnel destinataire pourra consulter les données et vous recontacter.",
+      "Les demandes de rendez-vous servent aux démarches sollicitées par le client et à la gestion de la relation avec le professionnel. Les contrôles techniques servent à la sécurité et à la prévention des abus. La règle prévue pour le service réel est de remplacer les nom, téléphone et motif dans l’agenda 90 jours après la fin du rendez-vous, sous réserve de la mise en service effective du mécanisme de conservation. Elle ne supprime pas automatiquement les données conservées séparément par le professionnel pour une finalité légitime.",
+      "Les notifications professionnelles de rendez-vous nécessitent une activation facultative distincte sur chaque appareil compatible. Les identifiants d’abonnement, informations techniques de livraison Web Push et preuve d’autorisation servent à l’envoi et à la gestion de ces alertes. Le professionnel peut retirer l’autorisation dans les réglages de son navigateur ou de son appareil. Les données de livraison sont conservées le temps nécessaire au service et au traitement des incidents. Ces alertes ne valent pas accord publicitaire.",
+      "Pour rectifier ou supprimer les données gérées dans le carnet ou le rendez-vous, adressez-vous au professionnel destinataire. Pour les traitements techniques de Dalil Tounes ou être orienté vers le bon interlocuteur, écrivez à contact@dalil-tounes.com. Les droits applicables à vos données restent inchangés."
+    ]
+  },
+  "ar": {
+    "title": "7. جهات الاتصال والمواعيد",
+    "paragraphs": [
+      "هذه الخدمات اختيارية ومخصصة للمهنيين المصرح لهم. يحدد المهني أغراض استخدام دليل اتصالاته ومواعيده، ويوفر دليل تونس الأدوات التقنية اللازمة لتشغيلها وأمنها. يقتصر الوصول إلى البيانات على المهني المعني ومستخدميه المصرح لهم ومزودي الخدمات التقنية عند الضرورة. تستخدم هذه الخدمات Vercel لاستضافة الواجهة وSupabase لقاعدة البيانات.",
+      "جهات الاتصال: يمكن للمهني حفظ الاسم والمؤسسة والهاتف والبريد الإلكتروني والملاحظات وتواريخ المتابعة. يتيح إرسال البيانات طوعًا عبر رمز QR للمهني التواصل بشأن الطلب بموافقة صاحبه، دون تسجيل إعلاني. تُستخدم Cloudflare Turnstile للحد من إساءة الاستخدام. تنتهي صلاحية الطلبات غير المعالجة بعد 30 يومًا. يدير المهني جهات الاتصال المحفوظة ويحذفها عند انتفاء الحاجة إليها. تُراجع بيانات رمز QR أو جهة الاتصال المختارة من الجهاز قبل حفظها.",
+      "المواعيد: خدمة الدعوة الخاصة للعملاء قيد الإعداد ولم تُفتح بعد للمواعيد الحقيقية. عند تفعيلها، يُستخدم الاسم والهاتف وسبب الموعد والوقت المطلوب وصفة الاستعجال لتنظيم الطلب وتأكيده أو تأجيله أو إلغائه فقط. هذه المعلومات ضرورية لتقديم الطلب. لا تُدخل بيانات حساسة. لا يلزم حساب عميل أو دفع أو اشتراك تسويقي. الدعوة صالحة سبعة أيام لطلب واحد، ويجب الحفاظ على سرية الرابط. يستطيع المهني المعني الاطلاع على المعلومات والتواصل مع العميل.",
+      "تُستخدم الطلبات لتنفيذ الإجراءات التي يطلبها العميل وإدارة العلاقة مع المهني، وتُستخدم الضوابط التقنية للأمن والحد من التجاوزات. القاعدة المقررة للخدمة الحقيقية هي استبدال الاسم والهاتف وسبب الموعد في سجل المواعيد بعد 90 يومًا من انتهاء الموعد، بشرط التشغيل الفعلي لآلية الاحتفاظ بالبيانات. لا تحذف هذه العملية البيانات التي يحتفظ بها المهني بصورة منفصلة لغرض مشروع.",
+      "تتطلب إشعارات المواعيد المهنية تفعيلًا اختياريًا مستقلًا لكل جهاز متوافق. تُستخدم معرفات الاشتراك والبيانات التقنية للإرسال عبر Web Push وإثبات الإذن لإدارة التنبيهات. يمكن سحب الإذن من إعدادات المتصفح أو الجهاز. تُحفظ بيانات الإرسال للمدة اللازمة للخدمة ومعالجة الأعطال. لا تُعد هذه التنبيهات موافقة إعلانية.",
+      "لتصحيح البيانات المحفوظة في دليل الاتصالات أو المواعيد أو حذفها، تواصل مع المهني المعني. وللاستفسار عن المعالجة التقنية لدى دليل تونس أو تحديد الجهة المناسبة، راسل contact@dalil-tounes.com. تظل الحقوق المنطبقة على بياناتك قائمة."
+    ]
+  },
+  "en": {
+    "title": "7. Contacts and appointments",
+    "paragraphs": [
+      "These optional modules are limited to authorized professionals. The professional determines the purposes of their address book and appointments; Dalil Tounes provides the tools necessary for operation and security. Access is limited to the intended professional, their authorized users and necessary technical providers. For these modules, Vercel hosts the interface and Supabase hosts the database.",
+      "Contacts: the professional may save names, businesses, phone numbers, email addresses, notes and follow-up dates. Voluntary QR sharing allows the intended professional to respond to the person's request with their agreement, without marketing registration. Cloudflare Turnstile helps prevent abuse. Pending requests expire after 30 days. Saved contacts are managed by the professional, who must delete them when no longer necessary. QR scanning or selection from device contacts, if supported by the browser, prepares an entry for review before saving.",
+      "Appointments: the private invitation journey is being prepared and is not open to real appointments yet. Once enabled, the name, phone number, reason, requested time and urgency will be used solely to manage, confirm, reschedule or cancel the appointment. These details are required to request an appointment. Do not enter sensitive information. No client account, payment or marketing subscription is required. An invitation is valid for seven days for one request; keep the link private. The intended professional may view the details and contact the client.",
+      "Requests support the steps requested by the client and the professional relationship; technical checks support security and abuse prevention. The planned rule for the live service is to replace the name, phone number and reason in the agenda 90 days after the appointment ends, subject to the retention mechanism being operational. This does not automatically erase data held separately by the professional for a legitimate purpose.",
+      "Professional appointment alerts require separate optional activation on each compatible device. Subscription identifiers, Web Push delivery data and proof of authorization are used to deliver and manage alerts. Permission can be withdrawn in browser or device settings. Delivery data is retained as necessary for operation and incident handling. Alerts do not constitute marketing consent.",
+      "To correct or erase contact or appointment details, contact the intended professional. For Dalil Tounes technical processing or help identifying the appropriate contact, email contact@dalil-tounes.com. Applicable data rights remain unchanged."
+    ]
+  },
+  "it": {
+    "title": "7. Contatti e appuntamenti",
+    "paragraphs": [
+      "Questi moduli facoltativi sono riservati ai professionisti autorizzati. Il professionista determina le finalità della propria rubrica e dei propri appuntamenti; Dalil Tounes fornisce gli strumenti tecnici necessari al funzionamento e alla sicurezza. Accedono ai dati il professionista destinatario, gli utenti da lui autorizzati e i fornitori tecnici necessari. Per questi moduli Vercel ospita l’interfaccia e Supabase la banca dati.",
+      "Contatti: il professionista può registrare nome, azienda, telefono, e-mail, note e date di ricontatto. La condivisione volontaria tramite codice QR permette di essere ricontattati per la propria richiesta, con il proprio accordo, senza iscrizione pubblicitaria. Cloudflare Turnstile contribuisce a prevenire gli abusi. Le richieste non trattate scadono dopo 30 giorni. I contatti salvati sono gestiti dal professionista, che deve eliminarli quando non sono più necessari. La scansione del QR o la selezione di un contatto del dispositivo, se supportata, prepara una voce da verificare prima del salvataggio.",
+      "Agenda: il percorso su invito privato è in preparazione e non è ancora aperto agli appuntamenti reali. Una volta attivato, nome, telefono, motivo, orario e urgenza serviranno soltanto per gestire, confermare, rinviare o annullare la richiesta. Questi dati sono necessari per chiedere un appuntamento. Non inserire dati sensibili. Non sono richiesti un account cliente, pagamenti o iscrizioni di marketing. L’invito vale sette giorni per una richiesta; il link deve rimanere privato. Il professionista destinatario può consultare i dati e ricontattare il cliente.",
+      "Le richieste servono alle attività sollecitate dal cliente e alla gestione della relazione professionale; i controlli tecnici servono alla sicurezza e alla prevenzione degli abusi. La regola prevista per il servizio reale è sostituire nome, telefono e motivo nell’agenda 90 giorni dopo la fine dell’appuntamento, a condizione che il meccanismo di conservazione sia operativo. Ciò non elimina automaticamente dati conservati separatamente dal professionista per una finalità legittima.",
+      "Le notifiche professionali richiedono un’attivazione facoltativa distinta per ogni dispositivo compatibile. Identificativi di iscrizione, dati tecnici di consegna Web Push e prova dell’autorizzazione servono a inviare e gestire gli avvisi. È possibile revocare il permesso nelle impostazioni del browser o del dispositivo. I dati di consegna sono conservati per il tempo necessario al servizio e alla gestione degli incidenti. Gli avvisi non costituiscono consenso al marketing.",
+      "Per rettificare o cancellare i dati della rubrica o degli appuntamenti, contattare il professionista destinatario. Per i trattamenti tecnici di Dalil Tounes o per individuare il referente corretto, scrivere a contact@dalil-tounes.com. Restano applicabili i diritti sui dati."
+    ]
+  },
+  "ru": {
+    "title": "7. Контакты и запись на приём",
+    "paragraphs": [
+      "Эти дополнительные модули доступны только уполномоченным специалистам. Специалист определяет цели использования своей адресной книги и записей на приём; Dalil Tounes предоставляет технические средства для работы и безопасности. Доступ предоставляется специалисту-получателю, его уполномоченным пользователям и необходимым техническим поставщикам. Интерфейс этих модулей размещён на Vercel, база данных — на Supabase.",
+      "Контакты: специалист может сохранять имя, компанию, телефон, электронную почту, заметки и даты последующего обращения. Добровольная передача данных через QR-код позволяет специалисту ответить на запрос с согласия пользователя, без подписки на рекламу. Cloudflare Turnstile используется для предотвращения злоупотреблений. Необработанные запросы истекают через 30 дней. Сохранёнными контактами управляет специалист, который должен удалять их, когда они больше не нужны. Сканирование QR-кода или выбор контакта устройства, если это поддерживается браузером, создаёт запись для проверки перед сохранением.",
+      "Запись на приём: частные приглашения для клиентов готовятся и пока не открыты для реальных записей. После активации имя, телефон, причина обращения, время и срочность будут использоваться только для организации, подтверждения, переноса или отмены записи. Эти сведения необходимы для подачи запроса. Не вводите чувствительные данные. Не требуется клиентская учётная запись, оплата или рекламная подписка. Приглашение действует семь дней для одного запроса; не раскрывайте ссылку. Специалист-получатель сможет просмотреть сведения и связаться с клиентом.",
+      "Запросы служат действиям, инициированным клиентом, и управлению отношениями со специалистом; технические проверки обеспечивают безопасность и предотвращают злоупотребления. Для реального сервиса предусмотрена замена имени, телефона и причины обращения через 90 дней после окончания приёма при условии работы механизма хранения. Это не удаляет автоматически данные, отдельно хранимые специалистом для законной цели.",
+      "Профессиональные уведомления требуют отдельного добровольного включения на каждом совместимом устройстве. Идентификаторы подписки, технические данные доставки Web Push и подтверждение разрешения используются для отправки и управления уведомлениями. Разрешение можно отозвать в настройках браузера или устройства. Данные доставки хранятся столько, сколько необходимо для работы сервиса и устранения сбоев. Уведомления не означают согласия на рекламу.",
+      "Для исправления или удаления данных адресной книги или записи обратитесь к специалисту-получателю. По вопросам технической обработки Dalil Tounes или поиска надлежащего адресата пишите на contact@dalil-tounes.com. Применимые права на данные сохраняются."
+    ]
+  }
+};
+
 const PrivacyPolicy: React.FC = () => {
   const { language } = useLanguage();
   const lang = (['fr', 'ar', 'en', 'it', 'ru'].includes(language) ? language : 'fr') as PublicLanguage;
@@ -237,7 +295,7 @@ const PrivacyPolicy: React.FC = () => {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 py-12 space-y-10 text-gray-700 text-sm leading-relaxed">
-        {copy.sections.map((section, sectionIndex) => (
+        {[...copy.sections, PROFESSIONAL_PRIVACY[lang]].map((section, sectionIndex) => (
           <section key={section.title}>
             <h2 className="public-heading text-base font-semibold text-gray-900 uppercase tracking-wide mb-4">{section.title}</h2>
 
