@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac,randomUUID,randomBytes} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {createClient} from '@supabase/supabase-js';
+import {runCampaignLinksDatabase} from './test-business-communications-campaign-db.mjs';
 import {createProfessionalSessionGate} from '../docs/business-communications/recette-autorisations/server/professionalSessionGate.mjs';
 import {createCommunicationsPersistence} from '../src/lib/businessCommunicationsPersistence.mjs';
 const {PGHOST,PGDATABASE,COMMUNICATIONS_FIXTURE_BRAND:brand,COMMUNICATIONS_FIXTURE_JWT_SECRET:secret}=process.env;
@@ -85,3 +86,5 @@ check(!!oldRefresh.error,'revoked refresh token cannot create new session');
 const again=sdk();const signed=await checked(again.auth.signInWithPassword({email:a.email,password:a.password}));
 check((await verify({...a,token:signed.session.access_token}))?.ownerId===a.id&&(await store({...a,client:again}).load()).drafts.some(x=>x.id===d.id),'explicit new login restores own stored work');
 console.log(n+' real Auth session assertions passed');
+
+await runCampaignLinksDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},peer:b,other:c,gate,sql});
