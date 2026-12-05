@@ -2,7 +2,7 @@ import React, { ReactNode } from 'react';
 
 interface SignatureCardProps {
   children: ReactNode;
-  tier?: 'decouverte' | 'artisan' | 'premium' | 'elite' | 'custom';
+  tier?: 'gratuit' | 'decouverte' | 'artisan' | 'premium' | 'elite' | 'custom';
   isPremium?: boolean;
   onClick?: () => void;
   className?: string;
@@ -20,6 +20,7 @@ export const SignatureCard = ({
   const getTierStyles = () => {
     if (tier) {
       switch (tier) {
+        case 'gratuit':
         case 'decouverte':
           return {
             backgroundColor: '#FFFFFF',

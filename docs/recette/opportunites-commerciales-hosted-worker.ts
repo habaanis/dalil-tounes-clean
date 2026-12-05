@@ -10,13 +10,13 @@ const ref=Deno.env.get('DALIL_OPPORTUNITIES_RECIPE_PROJECT_REF')??'';
 const secret=Deno.env.get('DALIL_OPPORTUNITIES_WORKER_TOKEN')??'';
 const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')??'';
 const protectedRefs=['kmvjegbtroksjqaqliyv','pfrihjrfiynbdtdhqzey','galrmxlvixiyiiijraml','mrphegsznbfpcdvnficl'];
-const enabled=Deno.env.get('DALIL_OPPORTUNITIES_RECIPE_ENABLED')==='true'&&Deno.env.get('DALIL_OPPORTUNITIES_RECIPE_PUSH_ENABLED')==='true'&&/^[a-z0-9]{20}$/.test(ref)&&!protectedRefs.includes(ref)&&url==='https://'+ref+'.supabase.co'&&secret.length>=32&&!!key;
+const enabled=Deno.env.get('DALIL_OPPORTUNITIES_RECIPE_ENABLED')==='true'&&Deno.env.get('DALIL_OPPORTUNITIES_RECIPE_PUSH_ENABLED')==='true'&&/^[a-z0-9]{20}$/.test(ref)&&!protectedRefs.includes(ref)&&url==='https://'+ref+'.supabase.co'&&/^[a-f0-9]{64}$/.test(secret)&&!!key;
 const db=enabled?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null;
 const bytes=(s:string)=>new TextEncoder().encode(s);
 Deno.serve(async req=>{
  if(!enabled||!db)return reply(503,{code:'pilot_disabled'});
  const given=req.headers.get('x-dalil-opportunities-worker-token')??'';
- if(req.method!=='POST'||req.headers.has('origin')||given.length!==secret.length||!timingSafeEqual(bytes(given),bytes(secret)))return reply(403,{code:'forbidden'});
+ if(req.method!=='POST'||req.headers.has('origin')||!/^[a-f0-9]{64}$/.test(given)||!timingSafeEqual(bytes(given),bytes(secret)))return reply(403,{code:'forbidden'});
  try{
   // These must be dedicated VAPID keys of the isolated environment, not production keys.
   const {data:config,error}=await db.from('dalil_push_config').select('vapid_public_key,vapid_private_key').eq('id',1).maybeSingle();
