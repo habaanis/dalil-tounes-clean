@@ -12,11 +12,13 @@ import {createRoot} from 'react-dom/client';
 import Account,{BusinessAgendaAccessStatus,businessAgendaPilotScopeId,useBusinessAgendaPilotAccess} from '../../src/components/business-agenda/BusinessAgendaAccount';
 const actor='11111111-1111-4111-8111-111111111111';
 const day={open:true,from:'09:00',to:'18:00',breakFrom:'',breakTo:''};
-const settings={enabled:true,duration:60,week:Array.from({length:7},()=>day)};
+const fixtureMode=new URLSearchParams(location.search).get('mode')??'test';
+const settings={enabled:true,duration:60,week:Array.from({length:7},()=>({...day})),live:fixtureMode==='live'};
+const ops=[];window.agendaFixtureOps=()=>ops.slice();
 const startAt=new Date(Date.now()+3*86400000).toISOString(),endAt=new Date(Date.parse(startAt)+3600000).toISOString();
 const rows=[],events=[];
 let statusChecks=0;
-let agendaSubscribed=false,orderSubscribed=true,permissionCalls=0,subscribeCalls=0,unsubscribeCalls=0,hasSubscription=true,grantPermission=true;
+let agendaSubscribed=fixtureMode!=='test',orderSubscribed=true,permissionCalls=0,subscribeCalls=0,unsubscribeCalls=0,hasSubscription=true,grantPermission=true;
 const fixtureEndpoint='https://fcm.googleapis.com/fcm/send/fixture-ui';
 const key=new Uint8Array(65);key[0]=4;
 const encoded=btoa(String.fromCharCode(...key)).replace(/=/g,'');
@@ -29,16 +31,19 @@ window.agendaFixtureNewDevice=()=>{hasSubscription=false;orderSubscribed=false;g
 window.agendaFixtureGrant=()=>{grantPermission=true;};
 let revision=0;
 function event(row,kind,recipients){for(const recipient of recipients)events.push({appointmentId:row.id,revision:++revision,kind,recipient,createdAt:new Date().toISOString(),startAt:row.startAt});}
+if(fixtureMode!=='test'){const r={id:'11111111-2222-4333-8444-555555555555',subject:fixtureMode==='live'?'Rendez-vous réel simulé':'DEMANDE FICTIVE À MASQUER',startAt,endAt,status:fixtureMode==='live'?'requested':'refused',deadline:null,urgent:false};rows.push(r);event(r,fixtureMode==='live'?'requested':'refused',['professional']);}
 function notices(role,id){return events.filter(n=>n.recipient===role&&(!id||n.appointmentId===id)).map(({recipient,...n})=>({...n,currentStatus:rows.find(a=>a.id===n.appointmentId).status})).reverse();}
 const getClient=()=>({auth:{getSession:async()=>({data:{session:{access_token:'fixture'}},error:null}),getUser:async()=>({data:{user:{id:actor}},error:null})},functions:{invoke:async(_name,{body:b})=>{
- let data;const row=rows.find(a=>a.id===b.id),valid=row&&row.token===b.token;
+ ops.push(b.op);let data;const row=rows.find(a=>a.id===b.id),valid=row&&row.token===b.token;
  switch(b.op){
- case 'status':statusChecks++;if(statusChecks===1)return {error:'temporary network failure'};data={available:true};break;
+ case 'status':statusChecks++;if(statusChecks===1&&fixtureMode==='test')return {error:'temporary network failure'};data={available:true};break;
  case 'push_config':data={enabled:true,publicKey:encoded};break;
  case 'push_status':data={subscribed:agendaSubscribed};break;
  case 'push_subscribe':if(b.endpoint!==fixtureEndpoint||b.p256dh.length!==87||b.auth.length!==22)return {error:'invalid'};agendaSubscribed=true;data={subscribed:true};break;
  case 'push_unsubscribe':if(b.endpoint!==fixtureEndpoint)return {error:'invalid'};agendaSubscribed=false;data={subscribed:false};break;
  case 'settings':data=settings;break;
+ case 'configure':data={...settings,enabled:b.enabled,duration:b.duration,week:b.week};break;
+ case 'guest_invites':data=[];break;
  case 'list':data=rows.map(({token,...r})=>r);break;
  case 'slots':data=[{startAt,endAt,time:'10:00'}];break;
  case 'owner_notices':data=notices('professional');break;
@@ -56,7 +61,7 @@ function GateFixture(){
  const [scope,setScope]=React.useState(businessAgendaPilotScopeId);
  const [owner,setOwner]=React.useState(actor);
  const access=useBusinessAgendaPilotAccess(owner,scope,getClient);
- return <><button onClick={()=>setScope('different-scope')}>Autre établissement</button><button onClick={()=>setOwner('33333333-3333-4333-8333-333333333333')}>Autre compte</button><button onClick={()=>{setScope(businessAgendaPilotScopeId);setOwner(actor);}}>Retour pilote</button>{access.eligible&&<nav aria-label="Rubriques professionnelles"><button>Mon agenda</button></nav>}{access.eligible&&(access.available?<Account key={owner+':'+scope} ownerId={owner} scopeId={scope} getClient={getClient}/>:<BusinessAgendaAccessStatus checking={access.checking} retry={access.retry} language="fr"/>)}</>;
+ return <><button onClick={()=>setScope('different-scope')}>Autre établissement</button><button onClick={()=>setOwner('33333333-3333-4333-8333-333333333333')}>Autre compte</button><button onClick={()=>{setScope(businessAgendaPilotScopeId);setOwner(actor);}}>Retour pilote</button>{access.eligible&&<nav aria-label="Rubriques professionnelles"><button>Mon agenda</button></nav>}{access.eligible&&(access.available?<Account key={owner+':'+scope} ownerId={owner} scopeId={scope} getClient={getClient} {...(fixtureMode==='test'?{showTestControls:true}:{})}/>:<BusinessAgendaAccessStatus checking={access.checking} retry={access.retry} language="fr"/>)}</>;
 }
 createRoot(document.getElementById('root')).render(<GateFixture/>);
 `;
@@ -110,6 +115,40 @@ try{
  assert.equal(await inbox.count(),0);pass('Other business has no agenda menu or data');
  await button('Retour pilote').click();await wait(inbox.getByText('Rendez-vous confirmé',{exact:true}));
  await button('Autre compte').click();await wait(button('Réessayer mon agenda'));assert.equal(await inbox.count(),0);pass('Session change never exposes the prior agenda');
+ // Exercise the default production interface separately with a closed server state and old fictitious history.
+ for(const viewport of [{width:360,height:640},{width:1280,height:800}]){
+  await page.setViewportSize(viewport);
+  await page.goto(app+'/'+dir+'/index.html?mode=closed');
+  await wait(page.getByText('Aucun rendez-vous actuellement.',{exact:true}));
+  await wait(alerts.getByText('Alertes autorisées sur cet appareil.',{exact:true}));
+  await wait(page.getByText('Les demandes de rendez-vous ne sont pas encore ouvertes. Vous pouvez préparer vos disponibilités et vos alertes.',{exact:true}));
+  await wait(page.getByRole('heading',{name:'Demandes de rendez-vous',exact:true}));
+  assert.equal(await inbox.count(),0);
+  for(const label of ['Client test','Professionnel','Créer une demande fictive','Demandes de test','Autoriser les demandes de test','DEMANDE FICTIVE À MASQUER','Demande refusée','Alertes de test uniquement']){
+   assert.equal(await page.getByText(label,{exact:false}).count(),0,'hidden from default interface: '+label);
+  }
+  await page.getByText('Mes disponibilités',{exact:true}).click();
+  await wait(page.getByRole('button',{name:'Enregistrer',exact:true}));
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await wait(page.getByText('Paramètres enregistrés.',{exact:true}));
+  await button('Actualiser').click();
+  await wait(page.getByText('Aucun rendez-vous actuellement.',{exact:true}));
+  const calls=await page.evaluate(()=>window.agendaFixtureOps());
+  for(const op of ['list','owner_notices','create','guest_invite','guest_invites','push_subscribe','push_unsubscribe'])assert.ok(!calls.includes(op),'closed default must not call '+op);
+  assert.equal((await page.evaluate(()=>window.agendaFixtureDevice())).agendaSubscribed,true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ pass('Closed default account: no legacy test panels, rows or notices fetched, settings saved and alerts retained; mobile and desktop');
+ await page.goto(app+'/'+dir+'/index.html?mode=live');
+ await wait(page.getByText('Rendez-vous réel simulé',{exact:true}));
+ await wait(inbox.getByText('Nouvelle demande de rendez-vous',{exact:true}));
+ assert.equal(await button('Client test').count(),0);
+ await wait(button('Accepter'));
+ assert.equal(await page.getByText('Les demandes de rendez-vous ne sont pas encore ouvertes.',{exact:false}).count(),0);
+ const liveCalls=await page.evaluate(()=>window.agendaFixtureOps());
+ assert.ok(liveCalls.includes('list')&&liveCalls.includes('owner_notices')&&liveCalls.includes('guest_invites'));
+ assert.ok(!liveCalls.includes('create')&&!liveCalls.includes('guest_invite'));
+ pass('Live server state retains actual appointments, owner notices and private invitation controls, without test controls');
  assert.deepEqual(errors,[]);assert.equal(writes,0);pass('No browser errors or external writes');
  console.log('Business Agenda private account browser: '+checks+' checks passed');
 }finally{await browser?.close();await server?.close();if(dir)await rm(dir,{recursive:true,force:true})}
