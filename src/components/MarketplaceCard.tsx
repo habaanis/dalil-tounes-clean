@@ -1,4 +1,4 @@
-import { MapPin, Eye, Zap, Share2, Heart, BadgeCheck, Star } from 'lucide-react';
+import { MapPin, Eye, Zap, Share2, BadgeCheck, Star } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 
