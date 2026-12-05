@@ -40,7 +40,7 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
   setNotice('');const ok=await session.run({...command,eventId:crypto.randomUUID()} as Command);setNotice(ok?'saved':'error');return ok;
  };
  const inputId=(s:string)=>prefix+s;
- return <details className="bcc-sharing bcc-workspace" data-communications-workspace>
+ return <details className="bcc-sharing bcc-workspace" data-communications-workspace data-workspace-mode={persistent?'persistent':'temporary'}>
   <summary>{t.heading}</summary><p className="bcc-eyebrow">{persistent?p.notice:t.notice}</p>
   {persistent&&<><div className="bcc-actions"><button type="button" disabled={status==='loading'||status==='saving'} onClick={()=>{setNotice('');session.reload()}}>{p.reload}</button></div>{status!=='ready'&&<p role={status==='error'?'alert':'status'}>{p[status]}</p>}</>}
   {(!persistent||status==='ready'||status==='saving')&&<fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
