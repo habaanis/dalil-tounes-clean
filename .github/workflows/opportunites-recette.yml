@@ -60,6 +60,8 @@ jobs:
           bash docs/recette/test-opportunites-auth.sh dalil-recipe-db
           bash docs/recette/test-hosted-opportunities.sh dalil-recipe-db
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-private-opportunity-transport.sql
+          docker exec dalil-recipe-db createdb -U postgres dalil_opportunities_release_recipe
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_release_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunity-release.sql
       - name: Installer les dependances verrouillees
         if: ${{ !cancelled() }}
         id: deps

@@ -422,6 +422,8 @@ revoke all on all functions in schema dalil_opportunities_pilot from public,anon
 grant select,insert,update,delete on all tables in schema dalil_opportunities_pilot to service_role;
 grant execute on all functions in schema dalil_opportunities_pilot to service_role;
 
+-- Record the actual time of an invitation, including after consent in the same transaction.
+alter table dalil_opportunities_pilot.invitations alter column invited_at set default clock_timestamp();
 -- Pilot scope is fixed; a later expansion requires a separate reviewed migration.
 create table dalil_opportunities_pilot.release_scope (
  scope_id text primary key check(scope_id='36f84b99-2c37-47d1-91ba-4c35cda8c1af'),
