@@ -10,6 +10,6 @@ export async function opportunityAction<T>(getClient:OpportunityClient,action:st
  const verified=await client.auth.getUser(token);
  if(verified.error||!verified.data.user||verified.data.user.is_anonymous!==false||(ownerId&&verified.data.user.id!==ownerId))throw Error('unauthorized');
  const result=await client.functions.invoke('dalil-opportunities-release',{body:{action,...fields},headers:{Authorization:'Bearer '+token}});
- if(result.error||result.data?.code!=='ok'||!Object.hasOwn(result.data,'data'))throw Error('unconfirmed');
+ if(result.error||result.data?.code!=='ok'||!Object.prototype.hasOwnProperty.call(result.data,'data'))throw Error('unconfirmed');
  return result.data.data as T;
 }

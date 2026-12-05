@@ -204,12 +204,13 @@ self.addEventListener('push', (event) => {
   try { data = event.data.json(); } catch { return; }
   if (!data || typeof data !== 'object') return;
   if (typeof data?.tag === 'string' && /^dalil-opportunity-[0-9a-f-]{36}$/i.test(data.tag)) {
-    // The existing worker handles commercial alerts with a fixed same-origin destination.
+    // Use the existing professional account on the mini-app host; otherwise use the national dashboard.
+    const opportunityPath=self.location.hostname==='app.dalil-tounes.com'?'/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte?tab=connect':'/dashboard/entreprise?tab=connect';
     event.waitUntil(self.registration.showNotification(
       typeof data.title === 'string' ? data.title.slice(0,90) : 'Dalil Tounes',
       { body: typeof data.body === 'string' ? data.body.slice(0,160) : '',
         icon: '/icons/icon-192x192.png', badge: '/icons/icon-96x96.png',
-        tag: data.tag, data: { path: '/dashboard/entreprise', url: '/dashboard/entreprise' } }
+        tag: data.tag, data: { path: opportunityPath, url: opportunityPath } }
     ));
     return;
   }

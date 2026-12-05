@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 type Locale='fr'|'ar'|'en';
-type Props={ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language:Locale};
+type Props={ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language:Locale;functionName?:'dalil-opportunities-pilot'|'dalil-opportunities-release'};
 type Config={enabled:boolean;publicKey?:string};
 const copy={
  fr:{heading:'Alertes d’opportunités',hint:'Facultatives sur cet appareil, indépendantes des commandes et rendez-vous. La réception est gratuite.',enable:'Activer les alertes d’opportunités',disable:'Désactiver les alertes d’opportunités',on:'Alertes autorisées sur cet appareil.',off:'Alertes désactivées sur cet appareil.',closed:'Le service n’est pas encore ouvert.',unsupported:'Ce navigateur ne prend pas en charge les notifications.',permission:'Autorisez les notifications dans les réglages du téléphone.',error:'Action non confirmée. Réessayez.',retry:'Vérifier les alertes',loading:'Vérification…'},
@@ -31,8 +31,8 @@ function credentials(sub:PushSubscription){
  if(!data.endpoint||!data.keys?.p256dh||!data.keys?.auth)throw Error('subscription');
  return {endpoint:data.endpoint,p256dh:data.keys.p256dh,auth:data.keys.auth};
 }
-export default function BusinessOpportunityPushAlerts({ownerId,scopeId,getClient,language}:Props){
- const t=import.meta.env.VITE_BUSINESS_OPPORTUNITIES_PUSH_TRIAL==='true'?{...copy[language],...trialCopy[language]}:copy[language];
+export default function BusinessOpportunityPushAlerts({ownerId,scopeId,getClient,language,functionName='dalil-opportunities-pilot'}:Props){
+ const t=functionName==='dalil-opportunities-pilot'&&import.meta.env.VITE_BUSINESS_OPPORTUNITIES_PUSH_TRIAL==='true'?{...copy[language],...trialCopy[language]}:copy[language];
  const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const [config,setConfig]=useState<Config|null>(null);
  const [active,setActive]=useState<boolean|null>(null);
@@ -46,7 +46,7 @@ export default function BusinessOpportunityPushAlerts({ownerId,scopeId,getClient
   if(session.error||!token)throw Error('unauthorized');
   const verified=await client.auth.getUser(token);
   if(verified.error||verified.data.user?.id!==ownerId||verified.data.user?.is_anonymous!==false)throw Error('unauthorized');
-  const result=await client.functions.invoke('dalil-opportunities-pilot',{body:{action,scope_id:scopeId,...fields},headers:{Authorization:'Bearer '+token}});
+  const result=await client.functions.invoke(functionName,{body:{action,scope_id:scopeId,...fields},headers:{Authorization:'Bearer '+token}});
   if(result.error||result.data?.code!=='ok'||!Object.prototype.hasOwnProperty.call(result.data,'data'))throw Error('unconfirmed');
   return result.data.data as unknown;
  }
@@ -68,7 +68,7 @@ export default function BusinessOpportunityPushAlerts({ownerId,scopeId,getClient
   return()=>{mounted=false;generation.current++;pending.current=false;};
   // Identity and stable client factory delimit all state.
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[ownerId,scopeId,getClient,supported,reload]);
+ },[ownerId,scopeId,getClient,functionName,supported,reload]);
  const toggle=async()=>{
   if(pending.current||active===null||(!active&&!config?.enabled))return;
   pending.current=true;setBusy(true);setError(null);

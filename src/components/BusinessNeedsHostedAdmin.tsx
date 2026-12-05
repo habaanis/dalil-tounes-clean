@@ -25,8 +25,9 @@ export default function BusinessNeedsHostedAdmin(){
  useEffect(()=>{let mounted=true;void opportunityAction<Snapshot>(getClient,'admin_snapshot').then(x=>{if(mounted&&x.scope_id===opportunityHostedScope)setData(x);}).catch(()=>{if(mounted){setError(true);setFeedback(t.error);}});return()=>{mounted=false;};},[t.error]);
  const run=async(action:string,fields:Record<string,unknown>={})=>{
   if(lock.current)return false;lock.current=true;setBusy(true);setFeedback('');setError(false);
-  try{if(action!=='refresh')await opportunityAction(getClient,action,fields);await load();setFeedback(t.success);return true;}
-  catch{setError(true);setFeedback(t.error);return false;}
+  let saved=false;
+  try{if(action!=='refresh'){await opportunityAction(getClient,action,fields);saved=true;}await load();setFeedback(t.success);return true;}
+  catch{setError(true);setFeedback(saved?t.success+' '+t.refresh:t.error);return saved;}
   finally{lock.current=false;setBusy(false);}
  };
  const submit=async(input:PilotNeedInput)=>{

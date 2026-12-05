@@ -30,7 +30,7 @@ function withCvContext(path:string,model:CvModel,search=''):string {
   const query=new URLSearchParams();
   query.set('cv',model);
   const tab=new URLSearchParams(search).get('tab');
-  if(tab==='orders'||tab==='agenda')query.set('tab',tab);
+  if(tab==='orders'||tab==='agenda'||tab==='connect')query.set('tab',tab);
   return path + '?' + query.toString();
 }
 

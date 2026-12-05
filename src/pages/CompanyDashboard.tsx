@@ -43,6 +43,8 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const pilotScope=stats.find(row=>row.entreprise_id===businessConnectPilotScopeId && (!accountId||row.entreprise_id===accountId))?.entreprise_id;
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
+  const [connectLinkPending,setConnectLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='connect');
+  useEffect(()=>{if(connectLinkPending&&connectAvailable){setConnectLinkPending(false);setActiveTab('connect');}},[connectLinkPending,connectAvailable]);
   // ClientAccount has already verified the professional account ID. Agenda access must not depend on boutique statistics loading successfully.
   const agendaScope=accountId ? (accountId===businessAgendaPilotScopeId ? accountId : undefined) : stats.find(row=>row.entreprise_id===businessAgendaPilotScopeId)?.entreprise_id;
   const agendaAccess=useBusinessAgendaPilotAccess(user?.id,agendaScope,getConnectClient);

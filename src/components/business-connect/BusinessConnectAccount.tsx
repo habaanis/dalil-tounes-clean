@@ -3,6 +3,8 @@ import './businessConnectCompact.css';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import BusinessConnectPreview from '../../pages/BusinessConnectPreview';
 import BusinessOpportunityPushAlerts from './BusinessOpportunityPushAlerts';
+import BusinessOpportunityAccount from './BusinessOpportunityAccount';
+import { opportunityHostedEnabled } from '../../lib/opportunityHosted';
 import { createBusinessConnectStore } from '../../lib/businessConnectStore.mjs';
 import type { BusinessConnectStore, ConnectRequest } from '../../lib/businessConnectStore.mjs';
 import type { Contact } from '../../pages/BusinessConnectPreview';
@@ -95,7 +97,7 @@ export default function BusinessConnectAccount({brand,ownerId,scopeId,getClient,
   };
   const requestPages=Math.max(1,Math.ceil(state.incoming.length/10));
   const shownRequestPage=Math.min(requestPage,requestPages-1);
-  return <section className="bc-account">{brand==='Dalil Tounes'&&scopeId===businessConnectPilotScopeId&&import.meta.env.VITE_BUSINESS_OPPORTUNITIES_PUSH_PILOT==='true'&&<BusinessOpportunityPushAlerts key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language}/>}<details className="bc-inbox" dir={language==='ar'?'rtl':'ltr'}>
+  return <section className="bc-account">{brand==='Dalil Tounes'&&scopeId===businessConnectPilotScopeId&&opportunityHostedEnabled&&<BusinessOpportunityAccount key={'hosted:'+ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} onContactAdded={()=>setRevision(v=>v+1)}/>}{brand==='Dalil Tounes'&&scopeId===businessConnectPilotScopeId&&!opportunityHostedEnabled&&import.meta.env.VITE_BUSINESS_OPPORTUNITIES_PUSH_PILOT==='true'&&<BusinessOpportunityPushAlerts key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language}/>}<details className="bc-inbox" dir={language==='ar'?'rtl':'ltr'}>
     <summary style={{cursor:'pointer',fontWeight:600}}>{inbox.title} ({state.incoming.length})</summary>
     <p style={{fontSize:13}}>{inbox.notice}</p>{!state.writable&&<p>{inbox.paused}</p>}
     {requestError&&<p role="alert">{requestError}</p>}
