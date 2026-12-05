@@ -79,7 +79,7 @@ export async function handlePilotAction({auth,db},authorization,body){
    params=chosen.params(body);
  }catch{return response(400,'invalid_input');}
  try{
-   const query=await db.query(chosen.sql,[user.id,...params]);
+   const query=await db.query(chosen.sql,[user.id,...params],action);
    const rows=query?.rows;
    if(!Array.isArray(rows))return response(500,'internal_error');
    if(action==='list'||action==='notifications'){
