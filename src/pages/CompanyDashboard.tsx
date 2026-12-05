@@ -12,11 +12,11 @@ import JobPostForm from '../components/forms/JobPostForm';
 const getConnectClient = () => supabase;
 
 interface CompanyDashboardProps {
-  onNavigate: (page: any) => void;
+  onNavigate?: (page: any) => void;
 }
 
 export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading:authLoading } = useAuth();
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
@@ -30,16 +30,18 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   const agendaAvailable=agendaAccess.available;
   useEffect(()=>{if(activeTab==='agenda'&&!agendaAccess.eligible)setActiveTab('jobs');},[activeTab,agendaAccess.eligible]);
   const [accountError,setAccountError]=useState(false);
-  useEffect(()=>{let current=true;setAccountState(null);setAccountError(false);
+  const [accessRetry,setAccessRetry]=useState(0);
+  const [accessLoading,setAccessLoading]=useState(true);
+  useEffect(()=>{let current=true;setAccountState(null);setAccountError(false);setAccessLoading(Boolean(user?.id));
     if(user?.id)void (async()=>{
       let claimError: unknown = null;
       try { await claimMyMiniapps(supabase); } catch(error) { claimError = error; }
       const {data,error}=await supabase.from('professional_profile_access').select('entreprise_id').eq('user_id',user.id);
       // Preserve existing access if automatic association is temporarily unavailable.
       if(current){setAccountError(Boolean(error || (claimError && !data?.length)));setAccountState({ownerId:user.id,ids:error?[]:(data||[]).map(row=>row.entreprise_id)});}
-    })().catch(()=>{if(current){setAccountError(true);setAccountState(null);}});
+    })().catch(()=>{if(current){setAccountError(true);setAccountState(null);}}).finally(()=>{if(current)setAccessLoading(false);});
     return ()=>{current=false};
-  },[user?.id]);
+  },[user?.id,accessRetry]);
   const [showWelcome, setShowWelcome] = useState(false);
 
   useEffect(() => {
@@ -53,9 +55,11 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
   const handleSignOut = async () => {
     await signOut();
-    onNavigate('home');
+    if(onNavigate)onNavigate('home');else window.location.assign('/');
   };
 
+  if(authLoading)return <p role="status" className="p-4">{tr('Chargement du compte…','جارٍ تحميل الحساب…')}</p>;
+  if(!user)return <div dir={ar?'rtl':'ltr'} className="p-4"><h1 className="font-semibold">{tr('Mon compte professionnel','حسابي المهني')}</h1><p className="my-2">{tr('Connectez-vous avec votre compte existant, puis ouvrez le menu de l’application.','سجّل الدخول بحسابك الحالي ثم افتح قائمة التطبيق.')}</p><a className="inline-flex min-h-11 items-center rounded-xl border px-4" href="/login">{tr('Connexion','تسجيل الدخول')}</a></div>;
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-gray-50">
       {showWelcome && (
@@ -98,10 +102,13 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className={`flex gap-6 ${activeTab==='agenda'?'flex-col lg:flex-row':''}`}>
-          <div className={activeTab==='agenda'?'w-full lg:w-64 flex-shrink-0':'w-64 flex-shrink-0'}>
+        <div className="flex flex-col lg:flex-row gap-6">
+          <div className="w-full lg:w-64 flex-shrink-0 space-y-2">
             {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
-            {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
+            {accessLoading&&<p role="status" className="p-2 text-sm">{tr('Vérification de vos accès professionnels…','جارٍ التحقق من صلاحياتك المهنية…')}</p>}
+            {!accessLoading&&accountError&&<p role="alert" className="p-2 text-sm">{tr('Impossible de charger les accès professionnels.','تعذّر تحميل صلاحيات الدخول المهنية.')}</p>}
+            {!accessLoading&&!accountError&&accounts.length===0&&<p className="p-2 text-sm">{tr('Aucune vitrine associée à ce compte. Vérifiez que vous utilisez le bon compte professionnel.','لا توجد واجهة مرتبطة بهذا الحساب. تأكد من استخدام حسابك المهني.')}</p>}
+            {!accessLoading&&(accountError||accounts.length===0)&&<button type="button" className="min-h-11 w-full rounded-xl border bg-white p-2 text-sm" onClick={()=>setAccessRetry(n=>n+1)}>{tr('Réessayer mes accès professionnels','إعادة التحقق من الصلاحيات المهنية')}</button>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='connect'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><Users className="w-5 h-5"/><span className="font-medium">{tr("Mes contacts", "جهات اتصالي")}</span></button>}
               {agendaAccess.eligible && user && agendaScope && <button type="button" onClick={()=>setActiveTab('agenda')} aria-current={activeTab==='agenda'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='agenda'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><CalendarDays className="w-5 h-5"/><span className="font-medium">{language==='en'?'My agenda':tr("Mon agenda", "مواعيدي")}</span></button>}
@@ -161,7 +168,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                     <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                     <p>{tr("Aucun candidat pour le moment", "لا يوجد مترشحون حاليًا")}</p>
                     <button
-                      onClick={() => onNavigate('candidateList')}
+                      onClick={() => onNavigate?onNavigate('candidateList'):window.location.assign('/candidats')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
                     >
                       {tr("Voir les candidats", "عرض المترشحين")}
