@@ -13,8 +13,8 @@ import React,{useState,useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import Account,{BusinessCommunicationsAccountView as View,businessCommunicationsPilotEnabled} from '../../../src/components/business-communications/BusinessCommunicationsAccount';
 const realOwner='fixture-owner',otherOwner='fixture-other';
-const state={authCalls:0,queries:[],writes:0,opened:0};
-let actor=realOwner,anonymous=false,delay=0,mode='active';
+const state={authCalls:0,queries:[],writes:0,opened:0,shares:0,agenda:0};
+let actor=realOwner,anonymous=false,delay=0,mode='active',withdrawn=false;
 const getClient=async()=>({
  auth:{getUser:async()=>{state.authCalls++;return {data:{user:{id:actor,is_anonymous:anonymous}},error:null}}},
  from(table){
@@ -29,10 +29,11 @@ const getClient=async()=>({
  }
 });
 function Fixture(){
- const [owner,setOwner]=useState(realOwner),[scope,setScope]=useState('A'),[brand,setBrand]=useState('Dalil Tounes'),[language,setLanguage]=useState('fr'),[view,setView]=useState(false),[revision,setRevision]=useState(0);
+ const [owner,setOwner]=useState(realOwner),[scope,setScope]=useState('A'),[brand,setBrand]=useState('Dalil Tounes'),[language,setLanguage]=useState('fr'),[view,setView]=useState(false),[revision,setRevision]=useState(0),[sharing,setSharing]=useState(false);
  const open=useCallback(()=>{state.opened++},[]);
- window.fixture={state,switchScope:()=>setScope('B'),setOwner,changeBrand:()=>setBrand('Lienora France'),setLanguage,show:()=>setView(true),hide:()=>setView(false),reset:()=>setRevision(v=>v+1),setMode:v=>{mode=v},setActor:v=>{actor=v},setAnonymous:v=>{anonymous=v},setDelay:v=>{delay=v},enabled:businessCommunicationsPilotEnabled};
- const props={brand,ownerId:owner,scopeId:scope,getClient,language,onOpenContacts:open};
+ const loadShares=useCallback(async()=>{state.shares++;return withdrawn?[]:[{id:'showcase',kind:'showcase',title:'',target:'showcase',url:'https://lienora.fr/exemple-fictif'}]},[]);
+ window.fixture={state,switchScope:()=>setScope('B'),setOwner,changeBrand:()=>setBrand('Lienora France'),setLanguage,show:()=>setView(true),hide:()=>setView(false),reset:()=>setRevision(v=>v+1),setMode:v=>{mode=v},setActor:v=>{actor=v},setAnonymous:v=>{anonymous=v},setDelay:v=>{delay=v},enableSharing:()=>setSharing(true),withdraw:()=>{withdrawn=true},enabled:businessCommunicationsPilotEnabled};
+ const props={brand,ownerId:owner,scopeId:scope,getClient,language,onOpenContacts:open,loadShares:sharing?loadShares:undefined,onOpenAgenda:sharing?()=>{state.agenda++}:undefined};
  return <main><div id="disabled"><Account {...props}/></div><div id="fixture">{view&&<View key={revision} {...props}/>}</div></main>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
@@ -67,6 +68,10 @@ try{
  await api('setLanguage','en');await waitText('My sales day');assert.equal(await visible.locator('section').getAttribute('dir'),'ltr');pass('English view');
  await api('setLanguage','ar');await waitText('يومي التجاري');assert.equal(await visible.locator('section').getAttribute('dir'),'rtl');
  for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)}pass('Arabic and responsive widths');
+ await api('setLanguage','fr');await api('enableSharing');await waitText('Contenus à partager');assert.equal((await state()).shares,0);pass('publication read only on explicit action');
+ await visible.getByRole('button',{name:'Afficher les contenus publiés'}).click();await visible.getByLabel('Contenu',{exact:true}).selectOption('showcase');await visible.getByRole('button',{name:'Vérifier et préparer le lien'}).click();await visible.getByLabel('Lien public à partager').waitFor();assert.equal(await visible.getByLabel('Lien public à partager').inputValue(),'https://lienora.fr/exemple-fictif');assert.equal((await state()).shares,2);pass('public link revalidated before preparation');
+ await visible.getByRole('button',{name:'Inviter depuis Mon agenda'}).click();assert.equal((await state()).agenda,1);pass('agenda uses original navigation');
+ await api('withdraw');await visible.getByRole('button',{name:'Vérifier et préparer le lien'}).click();await visible.getByRole('alert').waitFor();assert.equal(await visible.getByLabel('Lien public à partager').count(),0);pass('withdrawn publication removes prepared link');
  await noSecret();assert.equal((await state()).writes,0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);pass('no writes, external requests or JS errors');
  console.log(checks+' account browser assertions passed');
  await ctx.close();

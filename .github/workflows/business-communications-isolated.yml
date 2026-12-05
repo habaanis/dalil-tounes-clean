@@ -25,6 +25,7 @@ jobs:
           node scripts/test-business-communications.mjs
           node scripts/test-business-communications-contacts.mjs
           node scripts/test-business-communications-demo.mjs
+          node scripts/test-business-communications-sharing.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0

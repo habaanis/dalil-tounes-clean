@@ -2,9 +2,12 @@ import { useEffect, useId, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadCommunicationsContactContext, type CommunicationsBrand, type CommunicationsContext } from '../../lib/businessCommunicationsContacts.mjs';
 import './businessCommunicationsAccount.css';
+import BusinessCommunicationsSharePanel from './BusinessCommunicationsSharePanel';
+import { loadPublishedCommunicationsShares } from '../../lib/businessCommunicationsPublished';
+import type { ShareOption } from '../../lib/businessCommunicationsSharing.mjs';
 
 type Locale = 'fr'|'en'|'ar';
-type Props = {brand:CommunicationsBrand;ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Locale;onOpenContacts:()=>void};
+type Props = {brand:CommunicationsBrand;ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Locale;onOpenContacts:()=>void;onOpenAgenda?:()=>void;loadShares?:()=>Promise<ShareOption[]>};
 const copy={
  fr:{title:'Mes communications',subtitle:'Ma journée commerciale',private:'Prévisualisation privée · lecture seule',hint:'Les relances proviennent de votre carnet Mes contacts. Aucun message ne peut être envoyé depuis cette version.',loading:'Vérification de vos relances…',unavailable:'Accès indisponible ou non autorisé.',paused:'Ce pilote est suspendu.',error:'Impossible de vérifier les relances.',retry:'Actualiser',contacts:'Mes contacts',count:'Contacts',overdue:'En retard',today:'Aujourd’hui',none:'Aucune relance arrivée à échéance.',due:'Relances à effectuer',unknown:'Contact sans nom',more:'relances supplémentaires. Retrouvez-les dans Mes contacts.',privacy:'Aucune autorisation de prospection n’est déduite des coordonnées. Les devis et rendez-vous seront raccordés séparément.'},
  en:{title:'My communications',subtitle:'My sales day',private:'Private preview · read only',hint:'Follow-ups come from your existing My contacts address book. No message can be sent from this version.',loading:'Checking your follow-ups…',unavailable:'Access unavailable or unauthorized.',paused:'This pilot is paused.',error:'Unable to verify follow-ups.',retry:'Refresh',contacts:'My contacts',count:'Contacts',overdue:'Overdue',today:'Today',none:'No follow-ups due.',due:'Follow-ups to complete',unknown:'Unnamed contact',more:'additional follow-ups. Find them in My contacts.',privacy:'Marketing permission is never inferred from contact details. Quotes and appointments will be connected separately.'},
@@ -16,7 +19,7 @@ const copy={
 export const businessCommunicationsPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PILOT === 'true';
 type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
 
-export function BusinessCommunicationsAccountView({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts}:Props){
+export function BusinessCommunicationsAccountView({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts,onOpenAgenda,loadShares}:Props){
  const t=copy[language], heading=useId();
  const [revision,setRevision]=useState(0);
  const key=JSON.stringify([brand,ownerId,scopeId,revision]);
@@ -57,9 +60,10 @@ export function BusinessCommunicationsAccountView({brand,ownerId,scopeId,getClie
       {!rows.length?<p>{t.none}</p>:<ul className="bcc-list">{rows.map(a=>{const c=names.get(a.id);return <li key={a.id}><div><strong>{c?.name||c?.company||t.unknown}</strong>{c?.name&&c.company&&<small>{c.company}</small>}</div><div className="bcc-due" data-priority={a.priority}><strong>{t[a.priority]}</strong><small>{date(a.due)}</small></div></li>;})}</ul>}
       {data.actions.length>rows.length&&<p>{data.actions.length-rows.length} {t.more}</p>}
    </div>}
+   {data&&loadShares&&<BusinessCommunicationsSharePanel key={key} language={language} load={loadShares} onOpenAgenda={onOpenAgenda}/>}
    <p className="bcc-privacy">{t.privacy}</p>
  </section>;
 }
 export default function BusinessCommunicationsAccount(props:Props){
- return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props}/>:null;
+ return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
 }

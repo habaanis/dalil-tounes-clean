@@ -19,3 +19,9 @@
 .bcc-list .bcc-due{text-align:end;flex:0 1 43%;color:var(--bcc-accent)}
 .bcc-due[data-priority=overdue] strong{color:#8f2530}
 .bcc-privacy{border-top:1px solid var(--bcc-border);padding-block-start:9px}
+
+.bcc-sharing{border-top:1px solid var(--bcc-border);padding-block-start:12px;display:grid;gap:8px;min-width:0}
+.bcc-sharing h3{margin:0}
+.bcc-sharing label{font-weight:600;font-size:13px;color:var(--bcc-accent)}
+.bcc-sharing select,.bcc-sharing input{width:100%;min-width:0;min-height:44px;border:1px solid var(--bcc-border);border-radius:8px;padding:8px;background:#fff;color:#242b28;font:inherit}
+.bcc-sharing [role=alert]{color:#8f2530}
