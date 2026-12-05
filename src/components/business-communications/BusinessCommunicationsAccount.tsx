@@ -23,7 +23,11 @@ export const businessCommunicationsPilotEnabled = import.meta.env.VITE_BUSINESS_
 export const businessCommunicationsPersistenceEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PERSISTENCE === 'true';
 type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
 
-export function BusinessCommunicationsAccountView({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts,onOpenAgenda,loadShares,loadPersistence}:Props){
+// Key the entire private view even when embedded directly in a test or another owner screen.
+export function BusinessCommunicationsAccountView(props:Props){
+ return <BusinessCommunicationsAccountScoped key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props}/>;
+}
+function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts,onOpenAgenda,loadShares,loadPersistence}:Props){
  const t=copy[language], heading=useId();
  const [revision,setRevision]=useState(0);
  const key=JSON.stringify([brand,ownerId,scopeId,revision]);
