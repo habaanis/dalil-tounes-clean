@@ -1,23 +1,8 @@
 import {serviceButtonLabel,type ServiceLabels} from '../lib/businessServiceLabels';
-import GoogleRatingSummary from './GoogleRatingSummary';
+import './GoogleRatingSummary';
 import { createPortal } from 'react-dom';
 import { cloneElement, isValidElement, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import {
-  CalendarDays,
-  ChevronRight,
-  Clock3,
-  Contact,
-  FileText,
-  Home,
-  Share2,
-  Images,
-  Info,
-  MapPin,
-  Search,
-  Star,
-  Store,
-  type LucideIcon,
-} from 'lucide-react';
+import { CalendarDays, ChevronRight, Clock3, Contact, FileText, Home, Share2, Info, MapPin, Search, Star, Store, type LucideIcon } from 'lucide-react';
 import type { CvBusinessProfile } from '../lib/cvBusinessDalilAdapter';
 import type { ResolvedCvPresentation } from '../lib/cvPresentationEngine';
 import './cvPortfolioPresentation.css';

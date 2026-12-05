@@ -2,6 +2,9 @@
  * Tests pour les utilitaires de nettoyage des notes Google
  */
 
+import { describe, test } from 'node:test';
+import { strict as assert } from 'node:assert';
+
 import {
   cleanGoogleRating,
   cleanReviewCount,
@@ -9,65 +12,65 @@ import {
   cleanBusinessRatings,
   sortByRating,
   getTopRated
-} from './ratingUtils';
+} from './ratingUtils.ts';
 
 // Tests de nettoyage des notes
 describe('cleanGoogleRating', () => {
   test('nettoie les virgules en points', () => {
-    expect(cleanGoogleRating('4,5')).toBe(4.5);
-    expect(cleanGoogleRating('3,8')).toBe(3.8);
-    expect(cleanGoogleRating('4,95')).toBe(4.95);
+    assert.equal(cleanGoogleRating('4,5'), 4.5);
+    assert.equal(cleanGoogleRating('3,8'), 3.8);
+    assert.equal(cleanGoogleRating('4,95'), 4.95);
   });
 
   test('accepte les nombres déjà formatés', () => {
-    expect(cleanGoogleRating('4.5')).toBe(4.5);
-    expect(cleanGoogleRating(4.5)).toBe(4.5);
-    expect(cleanGoogleRating(4)).toBe(4);
+    assert.equal(cleanGoogleRating('4.5'), 4.5);
+    assert.equal(cleanGoogleRating(4.5), 4.5);
+    assert.equal(cleanGoogleRating(4), 4);
   });
 
   test('gère les valeurs invalides', () => {
-    expect(cleanGoogleRating(null)).toBe(0);
-    expect(cleanGoogleRating(undefined)).toBe(0);
-    expect(cleanGoogleRating('')).toBe(0);
-    expect(cleanGoogleRating('invalid')).toBe(0);
-    expect(cleanGoogleRating('abc')).toBe(0);
+    assert.equal(cleanGoogleRating(null), 0);
+    assert.equal(cleanGoogleRating(undefined), 0);
+    assert.equal(cleanGoogleRating(''), 0);
+    assert.equal(cleanGoogleRating('invalid'), 0);
+    assert.equal(cleanGoogleRating('abc'), 0);
   });
 
   test('limite les valeurs entre 0 et 5', () => {
-    expect(cleanGoogleRating(6)).toBe(5);
-    expect(cleanGoogleRating(-1)).toBe(0);
-    expect(cleanGoogleRating('10')).toBe(5);
+    assert.equal(cleanGoogleRating(6), 5);
+    assert.equal(cleanGoogleRating(-1), 0);
+    assert.equal(cleanGoogleRating('10'), 5);
   });
 
   test('gère les formats mixtes', () => {
-    expect(cleanGoogleRating('4,5/5')).toBe(4.5);
-    expect(cleanGoogleRating('Note: 4,8')).toBe(4.8);
-    expect(cleanGoogleRating('★4,7')).toBe(4.7);
+    assert.equal(cleanGoogleRating('4,5/5'), 4.5);
+    assert.equal(cleanGoogleRating('Note: 4,8'), 4.8);
+    assert.equal(cleanGoogleRating('★4,7'), 4.7);
   });
 });
 
 // Tests de nettoyage du compteur d'avis
 describe('cleanReviewCount', () => {
   test('nettoie les nombres', () => {
-    expect(cleanReviewCount('124')).toBe(124);
-    expect(cleanReviewCount(124)).toBe(124);
-    expect(cleanReviewCount('1,234')).toBe(1234);
+    assert.equal(cleanReviewCount('124'), 124);
+    assert.equal(cleanReviewCount(124), 124);
+    assert.equal(cleanReviewCount('1,234'), 1234);
   });
 
   test('gère les valeurs invalides', () => {
-    expect(cleanReviewCount(null)).toBe(0);
-    expect(cleanReviewCount(undefined)).toBe(0);
-    expect(cleanReviewCount('')).toBe(0);
-    expect(cleanReviewCount('abc')).toBe(0);
+    assert.equal(cleanReviewCount(null), 0);
+    assert.equal(cleanReviewCount(undefined), 0);
+    assert.equal(cleanReviewCount(''), 0);
+    assert.equal(cleanReviewCount('abc'), 0);
   });
 
   test('supprime les caractères non numériques', () => {
-    expect(cleanReviewCount('124 avis')).toBe(124);
-    expect(cleanReviewCount('(456)')).toBe(456);
+    assert.equal(cleanReviewCount('124 avis'), 124);
+    assert.equal(cleanReviewCount('(456)'), 456);
   });
 
   test('ignore les nombres négatifs', () => {
-    expect(cleanReviewCount(-10)).toBe(0);
+    assert.equal(cleanReviewCount(-10), 0);
   });
 });
 
@@ -75,31 +78,31 @@ describe('cleanReviewCount', () => {
 describe('formatRating', () => {
   test('formate une note avec étoile', () => {
     const result = formatRating(4.5, 124);
-    expect(result.display).toBe('⭐ 4.5');
-    expect(result.full).toBe('⭐ 4.5 (124 avis)');
-    expect(result.hasRating).toBe(true);
+    assert.equal(result.display, '⭐ 4.5');
+    assert.equal(result.full, '⭐ 4.5 (124 avis)');
+    assert.equal(result.hasRating, true);
   });
 
   test('formate sans nombre d\'avis', () => {
     const result = formatRating(4.5);
-    expect(result.display).toBe('⭐ 4.5');
-    expect(result.full).toBe('⭐ 4.5');
-    expect(result.hasRating).toBe(true);
+    assert.equal(result.display, '⭐ 4.5');
+    assert.equal(result.full, '⭐ 4.5');
+    assert.equal(result.hasRating, true);
   });
 
   test('gère les notes nulles', () => {
     const result = formatRating(0);
-    expect(result.display).toBe('Non noté');
-    expect(result.full).toBe('Non noté');
-    expect(result.hasRating).toBe(false);
+    assert.equal(result.display, 'Non noté');
+    assert.equal(result.full, 'Non noté');
+    assert.equal(result.hasRating, false);
   });
 
   test('formate avec différentes locales', () => {
     const resultAr = formatRating(4.5, 124, 'ar');
-    expect(resultAr.full).toContain('تقييمات');
+    assert.ok((resultAr.full).includes('تقييمات'));
 
     const resultEn = formatRating(4.5, 124, 'en');
-    expect(resultEn.full).toContain('reviews');
+    assert.ok((resultEn.full).includes('reviews'));
   });
 });
 
@@ -114,8 +117,8 @@ describe('cleanBusinessRatings', () => {
     };
 
     const cleaned = cleanBusinessRatings(business);
-    expect(cleaned.note_google_clean).toBe(4.5);
-    expect(cleaned.nombre_avis_clean).toBe(124);
+    assert.equal(cleaned.note_google_clean, 4.5);
+    assert.equal(cleaned.nombre_avis_clean, 124);
   });
 
   test('gère les colonnes avec espaces', () => {
@@ -127,8 +130,8 @@ describe('cleanBusinessRatings', () => {
     };
 
     const cleaned = cleanBusinessRatings(business);
-    expect(cleaned.note_google_clean).toBe(4.8);
-    expect(cleaned.nombre_avis_clean).toBe(456);
+    assert.equal(cleaned.note_google_clean, 4.8);
+    assert.equal(cleaned.nombre_avis_clean, 456);
   });
 
   test('gère les données manquantes', () => {
@@ -138,8 +141,8 @@ describe('cleanBusinessRatings', () => {
     };
 
     const cleaned = cleanBusinessRatings(business);
-    expect(cleaned.note_google_clean).toBe(0);
-    expect(cleaned.nombre_avis_clean).toBe(0);
+    assert.equal(cleaned.note_google_clean, 0);
+    assert.equal(cleaned.nombre_avis_clean, 0);
   });
 });
 
@@ -153,9 +156,9 @@ describe('sortByRating', () => {
     ];
 
     const sorted = sortByRating(businesses);
-    expect(sorted[0].note_google_clean).toBe(4.8);
-    expect(sorted[1].note_google_clean).toBe(4.2);
-    expect(sorted[2].note_google_clean).toBe(3.5);
+    assert.equal(sorted[0].note_google_clean, 4.8);
+    assert.equal(sorted[1].note_google_clean, 4.2);
+    assert.equal(sorted[2].note_google_clean, 3.5);
   });
 
   test('met les entreprises sans note en bas', () => {
@@ -166,9 +169,9 @@ describe('sortByRating', () => {
     ];
 
     const sorted = sortByRating(businesses);
-    expect(sorted[0].note_google_clean).toBe(4.5);
-    expect(sorted[1].note_google_clean).toBe(0);
-    expect(sorted[2].note_google_clean).toBe(0);
+    assert.equal(sorted[0].note_google_clean, 4.5);
+    assert.equal(sorted[1].note_google_clean, 0);
+    assert.equal(sorted[2].note_google_clean, 0);
   });
 });
 
@@ -184,10 +187,10 @@ describe('getTopRated', () => {
     ];
 
     const top3 = getTopRated(businesses, 3);
-    expect(top3).toHaveLength(3);
-    expect(top3[0].note_google_clean).toBe(4.9);
-    expect(top3[1].note_google_clean).toBe(4.8);
-    expect(top3[2].note_google_clean).toBe(4.2);
+    assert.equal((top3).length, 3);
+    assert.equal(top3[0].note_google_clean, 4.9);
+    assert.equal(top3[1].note_google_clean, 4.8);
+    assert.equal(top3[2].note_google_clean, 4.2);
   });
 
   test('gère moins d\'entreprises que demandé', () => {
@@ -197,8 +200,8 @@ describe('getTopRated', () => {
     ];
 
     const top10 = getTopRated(businesses, 10);
-    expect(top10).toHaveLength(2);
+    assert.equal((top10).length, 2);
   });
 });
 
-console.log('✅ Tous les tests de nettoyage des notes sont configurés');
+

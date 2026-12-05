@@ -1,4 +1,7 @@
 import { useLanguage } from '../context/LanguageContext';
+import BusinessNeedsPilotAdmin from '../components/BusinessNeedsPilotAdmin';
+import BusinessNeedsHostedAdmin from '../components/BusinessNeedsHostedAdmin';
+import { opportunityHostedEnabled } from '../lib/opportunityHosted';
 import { useState, useEffect, useCallback } from 'react';
 import { Check, X, Clock, Eye, RefreshCw, AlertTriangle, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -71,6 +74,12 @@ const FILTER_TABS: { value: FilterStatus; label: string }[] = [
 ];
 
 export default function AdminBusinessNeeds() {
+  const pilotPreview = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
+  // In this explicit test mode, do not mount the real admin data-fetching component.
+  return pilotPreview ? <BusinessNeedsPilotAdmin /> : <>{opportunityHostedEnabled&&<BusinessNeedsHostedAdmin/>}<ExistingAdminBusinessNeeds /></>;
+}
+
+function ExistingAdminBusinessNeeds() {
   const {language}=useLanguage();
   const ar=language==='ar';
   const translations:Record<string,string>={"Besoins professionnels":"الاحتياجات المهنية","Actualiser":"تحديث","Erreur Supabase complète":"تفاصيل خطأ قاعدة البيانات","Chargement...":"جارٍ التحميل...","Aucun besoin enregistre. Soumettez un formulaire pour commencer.":"لا توجد طلبات مسجلة. أرسل نموذجًا للبدء.","Aucun besoin dans cette categorie.":"لا توجد طلبات في هذه الفئة.","Date":"التاريخ","Entreprise":"المؤسسة","Entreprise liée":"المؤسسة المرتبطة","Entreprise liee":"المؤسسة المرتبطة","Titre":"العنوان","Type":"النوع","Ville":"المدينة","Gouvernorat":"الولاية","Statut":"الحالة","Actions":"الإجراءات","✅ Oui":"✅ نعم","❌ Non":"❌ لا","Nom :":"الاسم:","Slug :":"معرّف الرابط:","ID :":"المعرّف:","Voir le detail":"عرض التفاصيل","Valider":"اعتماد","Refuser":"رفض","Action disponible uniquement pour les besoins en attente":"الإجراء متاح للطلبات قيد الانتظار فقط","Detail du besoin":"تفاصيل الطلب","Description":"الوصف","Localisation":"الموقع","Zone":"المنطقة","Details":"التفاصيل","Budget min":"الميزانية الدنيا","Budget max":"الميزانية القصوى","Delai":"المهلة","Categorie":"الفئة","Date d'envoi":"تاريخ الإرسال","Refuser le besoin":"رفض الطلب","Indiquez une raison (optionnel) :":"اذكر السبب (اختياري):","Raison du refus...":"سبب الرفض...","Annuler":"إلغاء","Confirmer le refus":"تأكيد الرفض","Brouillon":"مسودة","En attente":"قيد الانتظار","Publie":"منشور","Ferme":"مغلق","Expire":"منتهي الصلاحية","Refuse":"مرفوض","Recherche fournisseur":"البحث عن مورّد","Recherche prestataire":"البحث عن مقدّم خدمات","Achat materiel":"شراء معدات","Vente materiel":"بيع معدات","Liquidation":"تصفية","Partenariat":"شراكة","Opportunite d'affaires":"فرصة أعمال","Autre":"أخرى","Tous":"الكل","Publies":"المنشورة","Refuses":"المرفوضة","Fermes":"المغلقة","Le besoin professionnel a ete valide.":"تم اعتماد الطلب المهني.","Le besoin professionnel a ete refuse.":"تم رفض الطلب المهني.","Oui":"نعم","Non":"لا"};
@@ -80,7 +89,6 @@ export default function AdminBusinessNeeds() {
   const [needs, setNeeds] = useState<BusinessNeed[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterStatus>('all');
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [lastFetchCount, setLastFetchCount] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
@@ -122,9 +130,6 @@ export default function AdminBusinessNeeds() {
     setLastFetchCount(data?.count ?? rows.length);
     setNeeds(rows);
 
-    const c: Record<string, number> = { all: rows.length };
-    rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
-    setCounts(c);
     setLoading(false);
   }, []);
 

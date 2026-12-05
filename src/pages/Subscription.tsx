@@ -1362,7 +1362,7 @@ export const Subscription = () => {
     paletteLabel?: string;
   } | null>(null);
   const [selectedPresentationModel, setSelectedPresentationModel] = useState<PresentationModel | null>(null);
-  const [selectedPalette, setSelectedPalette] = useState<PaletteId>('prestige');
+  const [selectedPalette] = useState<PaletteId>('prestige');
   const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
   type ProSection = 'free' | 'cv' | 'models' | 'offers';
   const sectionFromLocation = (): ProSection | null => {

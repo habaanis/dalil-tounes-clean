@@ -25,7 +25,7 @@ export default function BannerAdsCarousel({ variant, onOpenForm }: BannerAdsCaro
   const t = useTranslation(language);
   const [slides, setSlides] = useState<BannerSlide[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
+  const [direction] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {

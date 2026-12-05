@@ -119,7 +119,7 @@ export default function CardPreview() {
             />
             <div className="border border-dashed border-gray-200 rounded-xl p-4 bg-gray-50">
               <div className="max-w-sm">
-                <SeoBusinessCard business={TEST_BUSINESS} />
+                <SeoBusinessCard business={{ ...TEST_BUSINESS, logo_url: TEST_BUSINESS.logo_url ?? undefined, image_url: TEST_BUSINESS.image_url ?? undefined, statut_abonnement: TEST_BUSINESS.statut_abonnement ?? undefined }} />
               </div>
             </div>
             <div className="mt-3 text-xs text-gray-400">

@@ -4,9 +4,8 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { supabase, SUPABASE_URL } from '../lib/BoltDatabase';
-import { CheckCircle, MapPin, Phone, Building2, Tag, Map, Navigation, Maximize2, Minimize2, Filter, ExternalLink, AlertCircle, Loader, Eye } from 'lucide-react';
+import { CheckCircle, MapPin, Tag, Navigation, Maximize2, Minimize2, Filter, ExternalLink, AlertCircle, Loader, Eye } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { useTranslation } from '../lib/i18n';
 
 // Fix Leaflet default marker icon
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -24,20 +23,7 @@ const userLocationIcon = new L.Icon({
   popupAnchor: [0, -20],
 });
 
-const TUNISIAN_CITIES = [
-  'Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan', 'Bizerte',
-  'Béja', 'Jendouba', 'Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia',
-  'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine',
-  'Tataouine', 'Gafsa', 'Tozeur', 'Kébili'
-].sort();
 
-const CATEGORIES = [
-  'Magasin',
-  'Santé',
-  'Loisir',
-  'Éducation',
-  'B2B/Partenariat'
-];
 
 interface Etablissement {
   id: string;
@@ -80,7 +66,6 @@ export default function AdminSourcing() {
   const translations:Record<string,string>={"Erreur de géolocalisation. Veuillez activer le GPS.":"خطأ في تحديد الموقع. يرجى تفعيل GPS.","Géolocalisation non disponible sur cet appareil":"تحديد الموقع غير متاح على هذا الجهاز","Le nom et le téléphone sont obligatoires":"الاسم ورقم الهاتف إلزاميان","Vérification des droits…":"جارٍ التحقق من الصلاحيات…","Accès administrateur requis.":"يلزم دخول المسؤول.","Initialisation du GPS...":"جارٍ تشغيل GPS...","Erreur GPS":"خطأ GPS","Sourcing Terrain":"البحث الميداني","Mode cartographie avancé":"وضع الخرائط المتقدم","Arrêter le suivi":"إيقاف التتبّع","Activer le suivi":"تفعيل التتبّع","Quitter plein écran":"الخروج من ملء الشاشة","Plein écran":"ملء الشاشة","Ma position":"موقعي","🔴 Suivi actif":"🔴 التتبّع نشط","Modifier la fiche":"تعديل الصفحة","Recentrer":"إعادة التوسيط"};
   const tr=(fr:string)=>ar?(translations[fr]??fr):fr;
 
-  const t = useTranslation(language);
 
   useEffect(() => {
     document.title = 'Admin Sourcing - Dalil Tounes';
@@ -104,21 +89,13 @@ export default function AdminSourcing() {
   const [error, setError] = useState<string | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
-  const [proximityRadius, setProximityRadius] = useState(0.5); // 500m
+  const [proximityRadius] = useState(0.5); // 500m
   const [nearbyCount, setNearbyCount] = useState(0);
   const mapRef = useRef<any>(null);
   const watchIdRef = useRef<number | null>(null);
 
-  const [formData, setFormData] = useState({
-    nom: '',
-    telephone: '',
-    ville: '',
-    adresse: '',
-    gps: '',
-    categories: [] as string[]
-  });
 
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage] = useState('');
 
   // Get user location with high accuracy
   useEffect(() => {
@@ -263,68 +240,7 @@ export default function AdminSourcing() {
     return `https://supabase.com/dashboard/project/${projectId}/editor/28539?schema=public&tableId=28539&filter=id%3Aeq%3A${id}`;
   };
 
-  const handleCategoryToggle = (category: string) => {
-    setFormData(prev => ({
-      ...prev,
-      categories: prev.categories.includes(category)
-        ? prev.categories.filter(c => c !== category)
-        : [...prev.categories, category]
-    }));
-  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!formData.nom || !formData.telephone) {
-      alert(tr("Le nom et le téléphone sont obligatoires"));
-      return;
-    }
-
-    setSuccessMessage('');
-
-    try {
-      let latitude = null;
-      let longitude = null;
-
-      if (formData.gps.trim()) {
-        const gpsMatch = formData.gps.match(/([-]?\d+\.?\d*)[,\s]+([-]?\d+\.?\d*)/);
-        if (gpsMatch) {
-          latitude = parseFloat(gpsMatch[1]);
-          longitude = parseFloat(gpsMatch[2]);
-        }
-      }
-
-      const { error } = await supabase
-        .from('entreprise')
-        .insert({
-          nom: formData.nom.trim(),
-          telephone: formData.telephone.trim(),
-          ville: formData.ville || 'Non spécifié',
-          adresse: formData.adresse.trim() || null,
-          latitude,
-          longitude,
-          categories: formData.categories.join(', ') || 'Non catégorisé',
-          status: 'pending'
-        });
-
-      if (error) throw error;
-
-      setSuccessMessage(ar?`✅ تمت إضافة "${formData.nom}"!`:`✅ "${formData.nom}" ajouté !`);
-
-      setFormData({
-        nom: '',
-        telephone: '',
-        ville: '',
-        adresse: '',
-        gps: '',
-        categories: []
-      });
-
-      setTimeout(() => setSuccessMessage(''), 3000);
-    } catch (error: any) {
-      alert(ar?'تعذّر تنفيذ العملية.':`Erreur: ${error.message}`);
-    }
-  };
 
   if (!isAuthenticated) return <main dir={ar?'rtl':'ltr'} className="mx-auto max-w-lg p-6" role="status">{adminAccess === 'checking' ? tr("Vérification des droits…") : tr("Accès administrateur requis.")}</main>;
 

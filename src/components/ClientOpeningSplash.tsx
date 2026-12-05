@@ -16,7 +16,7 @@ export default function ClientOpeningSplash({ name, product, logo, cover, palett
   const isFramed = style === 'framed';
   // Both client variants use the same elegant Lienora-inspired composition:
   // a real product/facade photo across the center, light gold curves, and the client's own logo.
-  const surface: CSSProperties = {
+  const surface: CSSProperties & Record<'--client-opening-accent' | '--client-opening-bg', string> = {
     backgroundColor: palette.page,
     color: palette.text,
     '--client-opening-accent': palette.border,

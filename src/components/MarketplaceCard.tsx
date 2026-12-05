@@ -1,4 +1,4 @@
-import { MapPin, Eye, Zap, Share2, Heart, BadgeCheck, Star } from 'lucide-react';
+import { MapPin, Eye, Zap, Share2, BadgeCheck, Star } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -32,7 +32,7 @@ const copy = {
     verified: 'Vérifié',
     shareWhatsApp: 'Partager sur WhatsApp',
     shareFacebook: 'Partager sur Facebook',
-    justNow: 'À l'instant',
+    justNow: 'À l\'instant',
     hoursAgo: 'Il y a {n}h',
     daysAgo: 'Il y a {n}j',
     weeksAgo: 'Il y a {n}sem',

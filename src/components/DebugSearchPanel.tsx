@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DebugSearch, rpcLog, selectLikeLog, supabaseUrl, supabaseAnonKey } from '../lib/supabaseClient';
 import { Tables, RPC } from '../lib/dbTables';
-import { Search, Play, Trash2, Filter, X } from 'lucide-react';
+import { Search, Play, Trash2, X } from 'lucide-react';
 
 interface DebugTrace {
   id: string;
@@ -63,7 +63,7 @@ export default function DebugSearchPanel() {
 
     detectSearchBars();
 
-    return unsubscribe;
+    return () => { unsubscribe(); };
   }, []);
 
   const detectSearchBars = () => {

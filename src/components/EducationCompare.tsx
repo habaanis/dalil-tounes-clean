@@ -1,4 +1,4 @@
-import { X, Award, Users, TrendingUp, CheckCircle2, Video, MapPin, DollarSign, Globe, Calendar, Utensils, Home as HomeIcon } from 'lucide-react';
+import { X, Award, Users, TrendingUp, CheckCircle2, Video, DollarSign, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Etablissement {

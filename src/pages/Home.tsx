@@ -40,7 +40,7 @@ interface HomeProps {
   onSearchSubmit?: (keyword: string, city: string) => void;
 }
 
-export const Home = ({ onNavigate, onNavigateToBusiness }: HomeProps = {}) => {
+export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
   const { language } = useLanguage();
   const t = useTranslation(language);
   const residualT = getHomeJobsResidualTranslations(language).home;

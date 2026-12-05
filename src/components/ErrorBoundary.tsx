@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { useLanguage } from '../context/LanguageContext';
+import '../context/LanguageContext';
 
 interface Props {
   children: ReactNode;

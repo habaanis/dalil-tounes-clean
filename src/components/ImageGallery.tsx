@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, X, Image as ImageIcon, Maximize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Maximize2 } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 import { getGalleryImageUrls } from '../lib/imagekitUtils';
 import { useLanguage } from '../context/LanguageContext';
