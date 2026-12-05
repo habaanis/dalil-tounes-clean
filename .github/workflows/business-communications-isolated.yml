@@ -1,0 +1,32 @@
+name: Business Communications isolated checks
+on:
+  pull_request:
+    paths:
+      - 'docs/business-communications/**'
+      - 'src/lib/businessCommunications*.mjs'
+      - 'scripts/test-business-communications*.mjs'
+      - '.github/workflows/business-communications-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/test-business-communications.mjs
+          node scripts/test-business-communications-contacts.mjs
+          node scripts/test-business-communications-demo.mjs
+      - name: Browser test on loopback only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/communication-test/node_modules/playwright/index.mjs"
+          node scripts/test-business-communications-browser.mjs
