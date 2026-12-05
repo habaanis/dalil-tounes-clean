@@ -37,9 +37,9 @@ export default function BusinessOpportunityAccount({ownerId,scopeId,getClient,la
   <h3 className="font-semibold text-[#563a2b]">{t.title}</h3>
   <button type="button" className={'mt-2 '+cls} disabled={busy} onClick={()=>void run('refresh')}>{t.refresh}</button>
   {feedback&&<p role={error?'alert':'status'} className="mt-2 text-sm">{feedback}</p>}
+  {state&&<BusinessOpportunityPushAlerts ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} functionName="dalil-opportunities-release"/>}
   {!state?!feedback&&<p role="status">{t.loading}</p>:!state.status.enabled?<p className="mt-2 text-sm">{t.closed}</p>:!state.status.enrolled?<p className="mt-2 text-sm">{t.notEnrolled}</p>:<>
    <p className="my-2 text-sm"><strong>{t.credits} : {state.balance}</strong> · {t.unread} : {state.alerts.filter(x=>!x.read_at).length}</p>
-   <BusinessOpportunityPushAlerts ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} functionName="dalil-opportunities-release"/>
    {!state.rows.length&&<p className="text-sm">{t.empty}</p>}
    {state.rows.map(q=>{const unread=state.alerts.some(a=>a.request_id===q.request_id&&!a.read_at);return <article className="my-2 rounded-xl border bg-white p-3 text-sm" key={q.request_id}>
     <strong>{q.title}</strong>{unread&&<span className="ms-2 text-xs font-semibold">{t.new}</span>}
