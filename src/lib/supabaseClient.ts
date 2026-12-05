@@ -84,7 +84,7 @@ export async function rpcLog<T = any>(
     error: error?.message,
   });
 
-  return { data, error };
+  return { data: data as T | null, error };
 }
 
 export async function selectLikeLog<T = any>(

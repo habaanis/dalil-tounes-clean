@@ -91,7 +91,6 @@ function CompactPublicHours({ value }: { value: string }) {
 
 export default function GratuitCard({
   name,
-  logoUrl,
   imageUrl,
   category,
   ville,
@@ -115,7 +114,6 @@ export default function GratuitCard({
   const [showPhone, setShowPhone] = useState(false);
   const [showHours, setShowHours] = useState(false);
   const locationLabel = ville || gouvernorat || '';
-  const isOpen = isCurrentlyOpen(horaires_ok ?? null);
   const cardCopy = CARD_COPY[language] || CARD_COPY.fr;
   const illustration = getCategoryIllustration(category, name);
   const realPhoto = isRealBusinessPhoto(imageUrl);

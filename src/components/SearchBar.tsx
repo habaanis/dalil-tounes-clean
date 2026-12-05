@@ -123,16 +123,15 @@ export default function SearchBar({
   const setCertFilter = (value: CertFilter) => setCertSelection({ applied: appliedCertificationFilter, value });
   const [ent, setEnt] = React.useState<ResultItem[]>([]);
   const [suggested, setSuggested] = React.useState<SearchCorrection | null>(null);
-  const [villes, setVilles] = React.useState<VilleItem[]>([]);
+  const [, setVilles] = React.useState<VilleItem[]>([]);
   const [loadingEnt, setLoadingEnt] = React.useState(false);
-  const [loadingVille, setLoadingVille] = React.useState(false);
+  const [, setLoadingVille] = React.useState(false);
   const [errEnt, setErrEnt] = React.useState<string | null>(null);
-  const [errVille, setErrVille] = React.useState<string | null>(null);
+  const [, setErrVille] = React.useState<string | null>(null);
   const searchSequence = React.useRef(0);
   const citySequence = React.useRef(0);
   const tEnt = React.useRef<number | null>(null);
   const tVille = React.useRef<number | null>(null);
-  const tAutoSearch = React.useRef<number | null>(null);
   const cache = React.useRef<Map<string, ResultItem[]>>(new Map());
   const formRef = React.useRef<HTMLFormElement>(null);
   const [dropdownRect, setDropdownRect] = React.useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
@@ -157,7 +156,6 @@ export default function SearchBar({
   const isGlobal = scope === 'global';
   const appPageScope = isPlatformAppMode() && (scope === 'sante' || scope === 'services' || scope === 'magasin') ? scope : null;
   const appPageAssignment = appPageScope === 'sante' ? 'santé' : appPageScope === 'services' ? 'services citoyens' : appPageScope === 'magasin' ? 'commerces & magasins' : null;
-  const pageLabel = isGlobal ? null : getCategoryDisplayName(scope as PageCategorie);
   const like = (s: string) => `%${(s || '').trim()}%`;
   const GLOBAL_RAW_RESULT_LIMIT = 150;
   const CATEGORY_RAW_RESULT_LIMIT = 40;

@@ -220,7 +220,7 @@ export async function buildCompleteSitemap(supabase: any): Promise<string> {
       .limit(500);
 
     if (events) {
-      dynamicUrls.push(...generateEventURLs(events.map(e => ({
+      dynamicUrls.push(...generateEventURLs(events.map((e: { id: string; titre: string; localisation_ville: string; created_at: string }) => ({
         id: e.id,
         titre: e.titre,
         ville: e.localisation_ville,

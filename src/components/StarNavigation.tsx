@@ -14,7 +14,7 @@ interface StarNavigationProps {
   onNavigate?: (link: string) => void;
 }
 
-export default function StarNavigation({ onNavigate }: StarNavigationProps) {
+export default function StarNavigation(_props: StarNavigationProps) {
   const { language } = useLanguage();
   const labels: Record<string, Record<string, string>> = {
     fr: { sante: 'Santé', education: 'Éducation', magasin: 'Magasins & marché local', admin: 'Administratif', loisir: 'Loisirs & évènements', citoyens: 'Citoyens', services: 'Services citoyens' },
