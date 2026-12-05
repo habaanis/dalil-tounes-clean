@@ -1,0 +1,21 @@
+.bc-communications{--bcc-accent:#315747;--bcc-surface:#f9f8f3;--bcc-border:#ddcfaa;color:#242b28;display:grid;gap:12px;min-width:0;font-size:14px;line-height:1.45;text-align:start}
+.bc-communications[data-brand=dalil]{--bcc-accent:#62212a;--bcc-surface:#fbf8f0;--bcc-border:#e8d9bd}
+.bc-communications *{box-sizing:border-box;min-width:0}
+.bc-communications h2,.bc-communications h3,.bc-communications p{margin:0;overflow-wrap:anywhere}
+.bc-communications h2{color:var(--bcc-accent);font-size:20px;line-height:1.3}
+.bc-communications h3{color:var(--bcc-accent);font-size:15px;margin-block:12px 8px}
+.bc-communications header{display:grid;gap:5px}
+.bcc-eyebrow,.bcc-privacy,.bc-communications small{color:#525b55;font-size:12px;overflow-wrap:anywhere}
+.bcc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.bcc-actions button{border:1px solid var(--bcc-border);background:#fff;color:var(--bcc-accent);font-weight:600;padding:8px 12px;border-radius:9px;min-height:44px;cursor:pointer}
+.bcc-actions button:focus-visible{outline:2px solid var(--bcc-accent);outline-offset:3px}
+.bcc-actions button:disabled{opacity:.6;cursor:default}
+.bcc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.bcc-stats>div{background:var(--bcc-surface);border:1px solid var(--bcc-border);border-radius:10px;padding:9px;display:grid;gap:3px}
+.bcc-stats strong{font-size:21px;color:var(--bcc-accent)}
+.bcc-list{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.bcc-list>li{border:1px solid var(--bcc-border);border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:9px;overflow-wrap:anywhere}
+.bcc-list>li>div{display:grid;gap:3px;flex:1}
+.bcc-list .bcc-due{text-align:end;flex:0 1 43%;color:var(--bcc-accent)}
+.bcc-due[data-priority=overdue] strong{color:#8f2530}
+.bcc-privacy{border-top:1px solid var(--bcc-border);padding-block-start:9px}

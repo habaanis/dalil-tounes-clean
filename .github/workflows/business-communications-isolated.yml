@@ -1,0 +1,57 @@
+name: Business Communications isolated checks
+on:
+  pull_request:
+    paths:
+      - 'docs/business-communications/**'
+      - 'src/lib/businessCommunications*.mjs'
+      - 'src/lib/businessCommunications*.d.mts'
+      - 'src/components/business-communications/**'
+      - 'scripts/test-business-communications*.mjs'
+      - '.github/workflows/business-communications-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/test-business-communications.mjs
+          node scripts/test-business-communications-contacts.mjs
+          node scripts/test-business-communications-demo.mjs
+      - name: Browser test on loopback only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/communication-test/node_modules/playwright/index.mjs"
+          node scripts/test-business-communications-browser.mjs
+
+  account:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_BUSINESS_COMMUNICATIONS_PILOT: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Type-check the isolated professional component
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx --types vite/client src/components/business-communications/BusinessCommunicationsAccount.tsx
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Verify the existing contact-store integration with fictional accounts only
+        run: |
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          node scripts/test-business-communications-account-browser.mjs
