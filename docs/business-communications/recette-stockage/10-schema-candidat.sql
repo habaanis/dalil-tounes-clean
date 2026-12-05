@@ -173,6 +173,18 @@ create trigger communications_history after insert or update on public.dalil_com
 create trigger communications_history after insert or update on public.dalil_communications_opportunities for each row execute function dalil_communications_internal.record_history();
 revoke all on function dalil_communications_internal.limit_recipients(),dalil_communications_internal.set_revision(),dalil_communications_internal.record_history() from public,anon,authenticated,service_role;
 
+-- A trusted evidence writer still cannot attach a grant to an unrelated contact.
+-- This private trigger runs only on INSERT; contact deletion may null the FK.
+create function dalil_communications_internal.validate_consent_scope() returns trigger language plpgsql security definer set search_path='' as $
+begin
+ if tg_table_schema<>'dalil_communications_internal' or tg_table_name<>'consent_events' or tg_op<>'INSERT' then raise exception 'invalid source'; end if;
+ if new.status='allowed' and new.contact_id is null then raise exception 'contact required' using errcode='23514'; end if;
+ if new.contact_id is not null and not exists(select 1 from public.dalil_business_connect_contacts k where k.id=new.contact_id and k.scope_id=new.scope_id) then raise exception 'contact scope mismatch' using errcode='23514'; end if;
+ return new;
+end $;
+create trigger communications_consent_scope before insert on dalil_communications_internal.consent_events for each row execute function dalil_communications_internal.validate_consent_scope();
+revoke all on function dalil_communications_internal.validate_consent_scope() from public,anon,authenticated,service_role;
+
 -- Atomic group creation. A retried UUID returns the existing identical draft only.
 -- No elevated privilege and no arbitrary owner, timestamps, state, or proof arguments.
 create function public.dalil_communications_create_draft(p_id uuid,p_scope text,p_title text,p_body text,p_channel text,p_purpose text,p_contact_ids uuid[],p_reminder_date date default null)

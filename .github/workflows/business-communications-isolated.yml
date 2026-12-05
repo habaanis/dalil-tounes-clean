@@ -27,6 +27,7 @@ jobs:
           node scripts/test-business-communications-demo.mjs
           node scripts/test-business-communications-sharing.mjs
           node scripts/test-business-communications-workspace.mjs
+          node scripts/test-business-communications-persistence.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
@@ -57,3 +58,42 @@ jobs:
           export BS_CHROME="$(command -v google-chrome || command -v chromium)"
           test -n "$BS_CHROME"
           node scripts/test-business-communications-account-browser.mjs
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: communications_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d communications_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: communications_test
+      PGPASSWORD: local-fixture-only
+      PGPORT: ${{ job.services.postgres.ports[5432] }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the disposable database and run the candidate
+        shell: bash
+        run: |
+          set -o pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -c "select current_database(), version()"
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/00-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/10-schema-candidat.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/20-controles.sql 2>&1 | tee /tmp/communications-db-tests.log
+          test "$(grep -c 'NOTICE:  PASS ' /tmp/communications-db-tests.log)" = 50
