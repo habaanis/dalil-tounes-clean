@@ -9,6 +9,11 @@ const copy={
  ar:{heading:'إشعارات الفرص المهنية',hint:'اختيارية على هذا الجهاز ومستقلة عن الطلبات والمواعيد. استقبالها مجاني.',enable:'تفعيل إشعارات الفرص',disable:'إيقاف إشعارات الفرص',on:'تم السماح بالإشعارات على هذا الجهاز.',off:'الإشعارات معطلة على هذا الجهاز.',closed:'الخدمة غير متاحة بعد.',unsupported:'هذا المتصفح لا يدعم الإشعارات.',permission:'اسمح بالإشعارات في إعدادات الهاتف.',error:'لم يتم تأكيد الإجراء. أعد المحاولة.',retry:'التحقق من الإشعارات',loading:'جارٍ التحقق…'},
  en:{heading:'Opportunity alerts',hint:'Optional on this device, independent of order and appointment alerts. Receiving alerts is free.',enable:'Enable opportunity alerts',disable:'Disable opportunity alerts',on:'Alerts authorized on this device.',off:'Alerts disabled on this device.',closed:'The service is not open yet.',unsupported:'Notifications are not available in this browser.',permission:'Allow notifications in your device settings.',error:'Action not confirmed. Try again.',retry:'Check alerts',loading:'Checking…'}
 } as const;
+const trialCopy={
+ fr:{heading:'Test des alertes d’opportunités',hint:'Essai privé : une seule alerte fictive par appareil, sans client ni paiement. Fermez l’application après activation pour vérifier la réception.',enable:'Activer et recevoir une alerte test',on:'Appareil autorisé. Fermez l’application pour le test.',off:'Alertes test désactivées sur cet appareil.'},
+ ar:{heading:'اختبار إشعارات الفرص',hint:'اختبار خاص: إشعار تجريبي واحد لكل جهاز، دون حريف أو دفع. أغلق التطبيق بعد التفعيل للتحقق من الاستلام.',enable:'تفعيل واستلام إشعار تجريبي',on:'تم السماح للجهاز. أغلق التطبيق للاختبار.',off:'إشعارات الاختبار معطلة على هذا الجهاز.'},
+ en:{heading:'Opportunity alert test',hint:'Private trial: one fictional alert per device, no customer or payment. Close the app after enabling to check delivery.',enable:'Enable and receive one test alert',on:'Device authorized. Close the app for the test.',off:'Test alerts disabled on this device.'}
+} as const;
 const button='min-h-11 rounded-xl border border-[#cbb485] bg-white px-3 py-2 text-sm font-semibold text-[#543b2e] disabled:opacity-50';
 function keyBytes(value:unknown){
  if(typeof value!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(value))throw Error('key');
@@ -27,7 +32,7 @@ function credentials(sub:PushSubscription){
  return {endpoint:data.endpoint,p256dh:data.keys.p256dh,auth:data.keys.auth};
 }
 export default function BusinessOpportunityPushAlerts({ownerId,scopeId,getClient,language}:Props){
- const t=copy[language];
+ const t=import.meta.env.VITE_BUSINESS_OPPORTUNITIES_PUSH_TRIAL==='true'?{...copy[language],...trialCopy[language]}:copy[language];
  const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const [config,setConfig]=useState<Config|null>(null);
  const [active,setActive]=useState<boolean|null>(null);

@@ -10,11 +10,12 @@ const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl
 const client=enabled?createClient(url,anon,opts):null;
 const server=enabled?createClient(url,service,opts):null;
 const allowed=new Set(['push_config','push_status','push_subscribe','push_unsubscribe']);
-const origins=(Deno.env.get('DALIL_OPPORTUNITIES_TRIAL_ORIGINS')??'').split(',').map(s=>s.trim()).filter(s=>{try{const u=new URL(s);return u.protocol==='https:'&&u.origin===s&&u.hostname.endsWith('.vercel.app');}catch{return false;}});
+const origins=['https://dalil-tounes-clean-git-preview-opport-e6040c-haba-anis-projects.vercel.app'];
+const pilotScope='36f84b99-2c37-47d1-91ba-4c35cda8c1af';
 Deno.serve(createOpportunityHttpHandler({enabled,origins,
  auth:client?{getUser:(token:string)=>client.auth.getUser(token)}:null,
  db:server?{query:async(_sql:string,params:unknown[],action:string)=>{
-   if(!allowed.has(action))throw Error('forbidden');
+   if(!allowed.has(action)||params[1]!==pilotScope)throw Error('forbidden');
    const {data,error}=await server.rpc('dalil_opportunity_trial_dispatch',{p_action:action,p_args:params});
    if(error)throw error;
    return {rows:data};
