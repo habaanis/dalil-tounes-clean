@@ -266,7 +266,7 @@ export default function SearchBar({
 
         // Keep name suggestions available when the broad multi-column query fails.
         // Avoid empty autocomplete due to one malformed/unsupported searchable field.
-        let searchRows = resp.data || [];
+        let searchRows: { id: string; id_airtable?: string | null }[] = resp.data || [];
         if (resp.error) {
           console.error('[Search] broad query error, attempting safe name fallback:', resp.error);
           const fallback = await supabase
@@ -332,7 +332,7 @@ export default function SearchBar({
       cache.current.set(cacheKey, allResults);
       if (cache.current.size > 50) {
         const firstKey = cache.current.keys().next().value;
-        cache.current.delete(firstKey);
+        if (firstKey !== undefined) cache.current.delete(firstKey);
       }
 
       setEnt(allResults);

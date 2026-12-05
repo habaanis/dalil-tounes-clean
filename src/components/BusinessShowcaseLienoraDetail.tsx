@@ -1139,7 +1139,7 @@ export default function BusinessShowcaseLienoraDetail({
     ? 'noopener noreferrer'
     : 'noopener noreferrer sponsored';
   const shortShareUrl = isDedicatedClientRoute
-    ? buildClientCvUrl(business, language, activePalette)
+    ? buildClientCvUrl(business, language, activePalette ?? undefined)
     : buildShortShareUrl(business) || canonicalUrl;
   const richShareUrl = isDedicatedClientRoute
     ? shortShareUrl

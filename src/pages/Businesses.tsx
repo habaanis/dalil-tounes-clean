@@ -8,7 +8,7 @@ import { getBusinessesPageTranslations } from '../lib/businessesPageTranslations
 import { getBusinessBadgeLegendTranslations } from '../lib/businessBadgeLegendTranslations';
 import { supabase } from '../lib/supabaseClient';
 import { submitLegacySuggestion } from '../lib/businessRegistration';
-import { getHashQueryParams } from '../lib/url';
+import { getHashQueryParams, buildEntrepriseUrl as buildDirectorySearchUrl } from '../lib/url';
 import { readParams } from '../lib/urlParams';
 import { buildEntrepriseUrl } from '../lib/slugify';
 import { Tables } from '../lib/dbTables';
@@ -502,7 +502,7 @@ export const Businesses = ({
         return;
       }
 
-      const grouped = ((data || []) as BusinessNeedActivityRow[]).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
+      const grouped = ((data || []) as unknown[]).filter((row): row is BusinessNeedActivityRow => Boolean(row && typeof row === 'object' && 'id' in row && typeof row.id === 'string' && 'type' in row && typeof row.type === 'string')).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
         if (!row.id || !row.type || !PUBLIC_BUSINESS_NEED_ACTIVITY_TYPES.has(row.type)) return acc;
 
         const activity: BusinessActivity = {
@@ -604,7 +604,7 @@ export const Businesses = ({
           biz.category,
           biz.secteur,
           ...(biz.subCategories?.split(',').map(s => s.trim()) || [])
-        ].filter(Boolean).map(c => c.trim());
+        ].filter((c): c is string => typeof c === 'string' && Boolean(c)).map(c => c.trim());
 
         return selectedChipCategories.some((chipCat) =>
           bizCategories.some((bizCat) => bizCat === chipCat)
@@ -1506,7 +1506,7 @@ export const Businesses = ({
             <span>{isArabicSearch(searchTerm) || language === 'ar' ? 'هل تقصد:' : 'Vouliez-vous dire :'}</span>{' '}
             <button type="button" className="font-bold underline underline-offset-2"
               onClick={() => {
-                const url = buildEntrepriseUrl({ q: searchSuggestion.searchQuery });
+                const url = buildDirectorySearchUrl({ q: searchSuggestion.searchQuery });
                 navigate(url.startsWith('#') ? url.substring(1) : url);
               }}>{searchSuggestion.suggestion}</button>
           </div>
