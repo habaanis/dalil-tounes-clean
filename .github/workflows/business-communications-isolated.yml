@@ -169,7 +169,6 @@ jobs:
           --health-retries 10
     env:
       PGHOST: 127.0.0.1
-      PGPORT: ${{ job.services.postgres.ports[5432] }}
       PGUSER: postgres
       PGDATABASE: communications_auth_test
       PGPASSWORD: local-fixture-only
@@ -184,4 +183,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Real Auth and REST on a separate disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: bash docs/business-communications/recette-stockage/run-auth-fixture.sh
