@@ -9,6 +9,8 @@ on:
       - 'src/pages/CompanyDashboard.tsx'
       - 'scripts/test-business-agenda*.mjs'
       - 'public/agenda-client.*'
+      - 'src/pages/legal/PrivacyPolicy.tsx'
+      - 'src/pages/legal/MentionsLegales.tsx'
       - '.github/workflows/business-agenda-isolated.yml'
 permissions:
   contents: read
@@ -41,6 +43,7 @@ jobs:
           node scripts/test-business-agenda-account-browser.mjs
           node scripts/test-business-agenda-cors-browser.mjs
           node scripts/test-business-agenda-guest-browser.mjs
+          node scripts/test-business-agenda-privacy-browser.mjs
 
   agenda-disposable-db:
     runs-on: ubuntu-latest
