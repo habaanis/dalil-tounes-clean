@@ -38,7 +38,7 @@ jobs:
       - name: Tests JavaScript (donnees fictives)
         run: |
           node --version
-          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs docs/recette/test-opportunites-push-worker.mjs docs/recette/test-opportunites-http.mjs
+          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs docs/recette/test-opportunites-push-worker.mjs docs/recette/test-opportunites-http.mjs docs/recette/test-hosted-opportunities.mjs
       - name: PostgreSQL local et temporaire
         run: |
           set -euo pipefail
@@ -58,6 +58,7 @@ jobs:
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/opportunites-commerciales-hosted-rpc.sql
           docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF has_function_privilege('authenticated','public.dalil_opportunities_pilot_dispatch(text,jsonb)','EXECUTE') OR has_function_privilege('anon','public.dalil_opportunities_worker_dispatch(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'dispatcher_exposed'; END IF; END \$\$;"
           bash docs/recette/test-opportunites-auth.sh dalil-recipe-db
+          bash docs/recette/test-hosted-opportunities.sh dalil-recipe-db
       - name: Installer les dependances verrouillees
         if: ${{ !cancelled() }}
         id: deps
