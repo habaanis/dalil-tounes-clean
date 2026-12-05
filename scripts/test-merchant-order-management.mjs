@@ -222,3 +222,10 @@ await test('Archived protected completed requests can be hidden, never deleted',
  assert.equal(hidden.can_hide,false);assert.equal(hidden.can_restore,false);assert.equal(hidden.can_delete,false);
  assert.equal(orderCapabilities(clean).can_hide,false);
 });
+
+await test('Hide requires confirmation and forwards exact owner and revision',async()=>{
+ reset();assert.equal((await handler(request({action:'hide',profileId:company,id:orderId,expectedUpdatedAt:updatedAt}))).status,400);assert.equal(rpcCalls.length,0);
+ rpcAnswer=()=>({data:{id:orderId,action:'hide',status:'completed',merchant_removed_at:updatedAt},error:null});
+ const result=await handler(request({action:'hide',profileId:company,id:orderId,expectedUpdatedAt:updatedAt,confirmDelete:true}));
+ assert.equal(result.status,200);assert.equal(rpcCalls[0].args.p_user_id,actor);assert.equal(rpcCalls[0].args.p_action,'hide');assert.equal(rpcCalls[0].args.p_expected_updated_at,updatedAt);
+});

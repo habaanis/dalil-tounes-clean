@@ -111,5 +111,29 @@ await assert.rejects(() => db.query('select public.dalil_merchant_manage_order($
  '00000000-0000-4000-8000-000000000001','36f84b99-2c37-47d1-91ba-4c35cda8c1af',fixture,
 ]),/permission denied/);
 check('Actual authenticated-role SQL call is denied even with forged owner arguments', true);
+await db.exec('reset role');
+const removal = await readFile(new URL('../docs/sql/dalil-merchant-archive-removal-proposed.sql', import.meta.url), 'utf8');
+await db.exec(removal);
+await db.exec('begin');
+const before=(await db.query('select * from public.dalil_boutique_customer_orders where id=$1',[fixture])).rows[0];
+const actor='00000000-0000-4000-8000-000000000001', profile='36f84b99-2c37-47d1-91ba-4c35cda8c1af';
+await db.query("update public.dalil_boutique_customer_orders set status='completed',archived_at=now(),updated_at=now() where id=$1",[fixture]);
+const archived=(await db.query('select * from public.dalil_boutique_customer_orders where id=$1',[fixture])).rows[0];
+const invoke=(user,revision,confirm,action='hide')=>db.query('select public.dalil_merchant_manage_order($1,$2,$3,$4,$5,$6) as result',[user,profile,fixture,action,revision,confirm]);
+await db.exec('set local role service_role');
+async function rejectCall(fn,pattern){await db.exec('savepoint guard');await assert.rejects(fn,pattern);await db.exec('rollback to guard; release guard');}
+await rejectCall(()=>invoke('00000000-0000-4000-8000-000000000009',archived.updated_at,true),/order_not_found/);
+await rejectCall(()=>invoke(actor,'2020-01-01T00:00:00Z',true),/order_changed/);
+await rejectCall(()=>invoke(actor,archived.updated_at,false),/delete_confirmation_required/);
+await rejectCall(()=>invoke(actor,archived.updated_at,true,'delete'),/financial_history_protected/);
+const hidden=(await invoke(actor,archived.updated_at,true)).rows[0].result;
+assert.ok(hidden.merchant_removed_at);assert.equal(hidden.status,'completed');
+const saved=(await db.query('select * from public.dalil_boutique_customer_orders where id=$1',[fixture])).rows[0];
+assert.deepEqual({...saved,merchant_removed_at:null,updated_at:archived.updated_at},archived);
+await rejectCall(()=>invoke(actor,saved.updated_at,true,'restore'),/order_not_found/);
+assert.equal((await db.query("select count(*)::int as n from public.dalil_boutique_order_management_events where order_id=$1 and action='hide'",[fixture])).rows[0].n,1);
+await db.exec('rollback');
+assert.deepEqual((await db.query('select * from public.dalil_boutique_customer_orders where id=$1',[fixture])).rows[0],before);
+check('Archived completed order hidden atomically; ownership, confirmation, stale revision, protected deletion, restore and rollback checked',true);
 await db.close();
 console.log(`PASS ${passed} PostgreSQL order-management checks (including complete rollback suite)`);
