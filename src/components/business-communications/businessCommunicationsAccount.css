@@ -25,3 +25,12 @@
 .bcc-sharing label{font-weight:600;font-size:13px;color:var(--bcc-accent)}
 .bcc-sharing select,.bcc-sharing input{width:100%;min-width:0;min-height:44px;border:1px solid var(--bcc-border);border-radius:8px;padding:8px;background:#fff;color:#242b28;font:inherit}
 .bcc-sharing [role=alert]{color:#8f2530}
+
+.bcc-workspace summary{font-weight:600;cursor:pointer;color:var(--bcc-accent);padding-block:8px;overflow-wrap:anywhere}
+.bcc-workspace[open]>*:not(summary){margin-block-end:8px}
+.bcc-workspace-section{border:1px solid var(--bcc-border);border-radius:10px;padding:9px}
+.bcc-workspace-section[open]>*:not(summary){margin-block-end:8px}
+.bcc-workspace-section label{display:block}
+.bcc-workspace textarea{width:100%;min-width:0;border:1px solid var(--bcc-border);border-radius:8px;padding:8px;background:#fff;color:#242b28;font:inherit;resize:vertical}
+.bcc-workspace-item{border-top:1px solid var(--bcc-border);padding-block:9px;display:grid;gap:6px;overflow-wrap:anywhere}
+.bcc-draft-text{white-space:pre-wrap;overflow-wrap:anywhere}
