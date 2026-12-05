@@ -55,20 +55,6 @@ export function getWebPFilename(filename: string, useWebP?: boolean): string {
  * Teste si un fichier WebP existe dans Supabase Storage
  * Utilisé pour le fallback automatique
  */
-async function webpFileExists(filename: string): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .list('', {
-        search: filename,
-        limit: 1
-      });
-
-    return !error && data && data.length > 0;
-  } catch {
-    return false;
-  }
-}
 
 // ============================================
 // IMAGE PAR DÉFAUT - Configuration
@@ -89,8 +75,8 @@ const DEFAULT_IMAGE_PATH = '/images/placeholder.jpg';
  */
 export function getSupabaseImageUrl(
   filename: string | null | undefined,
-  defaultExtension: string = 'jpg',
-  preferWebP: boolean = false
+  _defaultExtension: string = 'jpg',
+  _preferWebP: boolean = false
 ): string {
   try {
     // Si le nom de fichier est vide ou invalide, retourner l'image par défaut

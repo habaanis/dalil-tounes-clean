@@ -8,14 +8,10 @@ import { SEOHead } from '../components/SEOHead';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Check,
-  ChevronRight,
   Clock3,
-  Info,
   MapPin,
   Phone,
-  Rocket,
   Send,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { SubscriptionRequestForm } from '../components/SubscriptionRequestForm';
@@ -1367,7 +1363,7 @@ export const Subscription = () => {
     presentationModelLabel?: string;
     paletteLabel?: string;
   } | null>(null);
-  const [selectedFormula, setSelectedFormula] = useState<'artisan' | 'premium' | null>(null);
+  const [, setSelectedFormula] = useState<'artisan' | 'premium' | null>(null);
   const [selectedPresentationModel, setSelectedPresentationModel] = useState<PresentationModel | null>(null);
   const [showSecondaryDetails, setShowSecondaryDetails] = useState(false);
   const [miniAppOpen, setMiniAppOpen] = useState(true);

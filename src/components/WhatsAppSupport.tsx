@@ -7,8 +7,7 @@ interface WhatsAppSupportProps {
 }
 
 export const WhatsAppSupport = ({
-  phoneNumber = '21627642252',
-  messengerPageId = 'daliltounes'
+  phoneNumber = '21627642252'
 }: WhatsAppSupportProps) => {
   const { language } = useLanguage();
 

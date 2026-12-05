@@ -2,7 +2,6 @@ import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertificati
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import { useState } from 'react';
 import { Clock, Phone, ChevronDown } from 'lucide-react';
-import { isCurrentlyOpen, translateOpenStatus, translateClosedStatus } from '../lib/horaireUtils';
 import { cleanArabicField } from '../lib/textNormalization';
 import GoogleRatingSummary from './GoogleRatingSummary';
 import { getCoverImageUrl } from '../lib/imagekitUtils';
@@ -91,7 +90,6 @@ function CompactPublicHours({ value }: { value: string }) {
 
 export default function GratuitCard({
   name,
-  logoUrl,
   imageUrl,
   category,
   ville,
@@ -115,7 +113,6 @@ export default function GratuitCard({
   const [showPhone, setShowPhone] = useState(false);
   const [showHours, setShowHours] = useState(false);
   const locationLabel = ville || gouvernorat || '';
-  const isOpen = isCurrentlyOpen(horaires_ok ?? null);
   const cardCopy = CARD_COPY[language] || CARD_COPY.fr;
   const illustration = getCategoryIllustration(category, name);
   const realPhoto = isRealBusinessPhoto(imageUrl);

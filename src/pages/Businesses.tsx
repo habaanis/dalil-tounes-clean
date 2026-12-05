@@ -2,7 +2,7 @@ import { applyCertificationFilter } from '../lib/businessCertification';
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import { hasGreenBusinessCard } from '../lib/businessCardPresentation';
 import { getShopFilterId, getShopFilterLabel, matchesShopFilter, SHOP_PAGE } from '../lib/shopFilters';
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { dedupeByAirtableId } from '../lib/dedupeByAirtableId';
@@ -14,12 +14,12 @@ import { submitLegacySuggestion } from '../lib/businessRegistration';
 import { getHashQueryParams } from '../lib/url';
 import { readParams } from '../lib/urlParams';
 import { buildEntrepriseUrl } from '../lib/slugify';
-import { RPC, Tables } from '../lib/dbTables';
+import { Tables } from '../lib/dbTables';
 import { FINANCE_SUBCATEGORIES } from '../lib/entrepriseCategories';
 import { Search, MapPin, Phone, Mail, Building2, X, Award, ArrowRight, ShieldCheck, Clock, QrCode, Calendar, Network, PackageSearch } from 'lucide-react';
 import { Toast } from '../components/Toast';
 import BusinessNeedForm from '../components/BusinessNeedForm';
-import { normalizeText, removeArabicDiacritics, extractFrenchName, cleanSearchTerm, cleanArabicField } from '../lib/textNormalization';
+import { normalizeText, extractFrenchName, cleanSearchTerm, cleanArabicField } from '../lib/textNormalization';
 import { getSearchVariants } from '../lib/searchVariants';
 import { rankBusinessSearchRows } from '../lib/businessSearchRelevance';
 import { findSearchCorrection, isArabicSearch, isNewSearchSuggestion, type SearchCorrection } from '../lib/searchCorrection';
@@ -27,14 +27,8 @@ import { BusinessCardWithActivity, type BusinessActivity } from '../components/B
 import { BusinessCardPreview, type BusinessCardPreviewLanguage } from '../components/BusinessCardPreview';
 import { CvBusinessSharingInfo } from '../components/CvBusinessSharingInfo';
 import SearchBar from '../components/SearchBar';
-import { getSubscriptionPriority } from '../lib/subscriptionHelper';
-import {
-  readBusinessesCache,
-  prefetchBusinessesData,
-  subscribeBusinessesData,
-  type BusinessRow,
-} from '../lib/businessesCache';
-import { extractMainCategory, getAllKeywords } from '../lib/categoryDisplay';
+import '../lib/subscriptionHelper';
+import { readBusinessesCache, prefetchBusinessesData, subscribeBusinessesData } from '../lib/businessesCache';
 import StructuredData from '../components/StructuredData';
 import { generateCollectionPageSchema } from '../lib/structuredDataSchemas';
 import { SEOHead } from '../components/SEOHead';
@@ -143,32 +137,6 @@ const DIRECTORY_NAV_COPY: Record<BusinessCardPreviewLanguage, {
   ru: { search: 'Поиск', businessCenter: 'Деловой центр', professionals: 'Для профессионалов', showDetails: 'Узнать о мини-приложении', hideDetails: 'Скрыть пояснения' },
 };
 
-const PROFESSIONAL_FAQ = [
-  {
-    question: 'Est-ce que Dalil remplace Google Business ?',
-    answer: "Non. Dalil Tounes ne remplace pas Google Business, Facebook, Instagram, LinkedIn ou votre site web. La plateforme les complète en réunissant les informations utiles dans une fiche claire pensée pour la Tunisie.",
-  },
-  {
-    question: 'Puis-je conserver mon site web ?',
-    answer: "Oui. Votre site web reste important. La fiche Dalil Tounes peut au contraire aider vos visiteurs à retrouver votre site officiel, vos réseaux sociaux, vos coordonnées et vos informations pratiques.",
-  },
-  {
-    question: 'Comment mettre ma fiche à jour ?',
-    answer: "L'objectif est de permettre aux entreprises de vérifier, compléter et mettre à jour leurs informations afin que la fiche reste fiable pour les futurs clients.",
-  },
-  {
-    question: 'Pourquoi créer une fiche professionnelle ?',
-    answer: "Parce qu'une fiche complète rassure les visiteurs. Elle montre votre activité, vos informations utiles, vos horaires, vos moyens de contact et facilite le premier échange.",
-  },
-  {
-    question: 'Les artisans peuvent-ils rejoindre Dalil Tounes ?',
-    answer: "Oui. La page s'adresse aussi aux artisans, indépendants, commerçants, professions libérales, PME et entreprises qui souhaitent être trouvés plus facilement.",
-  },
-  {
-    question: 'Les commerçants sont-ils concernés ?',
-    answer: "Oui. Un commerce peut utiliser sa fiche pour présenter ses horaires, sa localisation, ses photos, ses réseaux sociaux, son site web et ses moyens de contact.",
-  },
-];
 
 function SectionIntro({
   eyebrow,
@@ -327,21 +295,8 @@ function getSectorLabel(item: Record<string, unknown>): string {
   ]);
 }
 
-function isCertifiedDalilTounes(statut_carte: string | null | undefined): boolean {
-  if (!statut_carte) return false;
-  const upper = statut_carte.toUpperCase();
-  return upper.includes('CERTIF') && !upper.includes('NON CERTIF');
-}
 
-function isPaidSubscription(statut_abonnement: string | null | undefined): boolean {
-  if (!statut_abonnement) return false;
-  const s = statut_abonnement.toLowerCase().trim();
-  return s.includes('artisan') || s.includes('premium') || s.includes('elite') || s.includes('custom') || s.includes('personnalis');
-}
 
-function hasActivity(business: Record<string, any>): boolean {
-  return !!(business.imageUrl || business.logoUrl || (business.description && business.description.trim()) || business.horaires_ok);
-}
 
 // A CV published on Dalil Tounes is the primary trust and visibility signal.
 // A paid subscription without a published CV does not by itself outrank user reviews.
@@ -407,10 +362,8 @@ async function fetchAllDirectoryRows(query: any): Promise<{ data: any[]; error: 
 export const Businesses = ({
   showSuggestionForm = false,
   onCloseSuggestionForm,
-  onNavigate,
   initialSearchKeyword = '',
-  initialSearchCity = '',
-  onClearSearch
+  initialSearchCity = ''
 }: BusinessesProps) => {
   const { language } = useLanguage();
   const navigate = useNavigate();
@@ -442,12 +395,12 @@ export const Businesses = ({
   const [searching, setSearching] = useState(false);
   const [pendingSearch, setPendingSearch] = useState(false);
   const pendingSearchRef = useRef(false);
-  const [premiumJobs, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
-  const [loadingPremiumJobs, setLoadingPremiumJobs] = useState(false);
+  const [, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
+  const [, setLoadingPremiumJobs] = useState(false);
   const [filterPremium, setFilterPremium] = useState(false);
   const [filterCommerceLocal, setFilterCommerceLocal] = useState(false);
   const [filterStatutCarte, setFilterStatutCarte] = useState<'' | 'certifie' | 'non_certifie'>('');
-  const [availableCategories, setAvailableCategories] = useState<Array<{id: string, label: string, count: number}>>([]);
+  const [, setAvailableCategories] = useState<Array<{id: string, label: string, count: number}>>([]);
   const [selectedChipCategories, setSelectedChipCategories] = useState<string[]>([]);
   const [resultPage, setResultPage] = useState(0);
   const [businessActivitiesByCompany, setBusinessActivitiesByCompany] = useState<Record<string, BusinessActivity[]>>({});
@@ -518,7 +471,7 @@ export const Businesses = ({
         return;
       }
 
-      const grouped = ((data || []) as BusinessNeedActivityRow[]).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
+      const grouped = ((data || []) as unknown[]).filter((row): row is BusinessNeedActivityRow => Boolean(row && typeof row === 'object' && 'id' in row && typeof row.id === 'string' && 'type' in row && typeof row.type === 'string')).reduce<Record<string, BusinessActivity[]>>((acc, row) => {
         if (!row.id || !row.type || !PUBLIC_BUSINESS_NEED_ACTIVITY_TYPES.has(row.type)) return acc;
 
         const activity: BusinessActivity = {
@@ -599,19 +552,7 @@ export const Businesses = ({
   }, [businesses, searchTerm]);
 
   // Handler pour les chips
-  const handleToggleChipCategory = (categoryId: string) => {
-    setSelectedChipCategories((prev) => {
-      if (prev.includes(categoryId)) {
-        return prev.filter((id) => id !== categoryId);
-      } else {
-        return [...prev, categoryId];
-      }
-    });
-  };
 
-  const handleClearAllChips = () => {
-    setSelectedChipCategories([]);
-  };
 
   // Filtrer les résultats selon les chips sélectionnés
   const chipFilteredBusinesses = selectedChipCategories.length > 0
@@ -620,7 +561,7 @@ export const Businesses = ({
           biz.category,
           biz.secteur,
           ...(biz.subCategories?.split(',').map(s => s.trim()) || [])
-        ].filter(Boolean).map(c => c.trim());
+        ].filter((c): c is string => typeof c === 'string' && Boolean(c)).map(c => c.trim());
 
         return selectedChipCategories.some((chipCat) =>
           bizCategories.some((bizCat) => bizCat === chipCat)
@@ -779,25 +720,6 @@ export const Businesses = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchPremiumJobs = async () => {
-    try {
-      setLoadingPremiumJobs(true);
-      const { data, error } = await supabase
-        .from(Tables.JOB_POSTINGS)
-        .select('*')
-        .eq('statut', 'active')
-        .eq('est_premium', true)
-        .order('created_at', { ascending: false })
-        .limit(6);
-
-      if (error) throw error;
-      setPremiumJobs(data || []);
-    } catch (error) {
-      console.error('Error fetching premium jobs:', error);
-    } finally {
-      setLoadingPremiumJobs(false);
-    }
-  };
 
   // Garde anti-boucle : stocker les dernières valeurs
   const prevSearchRef = useRef({ selectedBusinessId: null as string | null, searchTerm: '', selectedCity: '', selectedCategory: '', pageCategorie: null as string | null, filterPremium: false, filterCommerceLocal: false, filterStatutCarte: '' as '' | 'certifie' | 'non_certifie' });
@@ -956,7 +878,9 @@ export const Businesses = ({
         });
       }
 
-      const mappedData = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]).map((item: any) => ({
+      const uniqueDirectoryRows = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]);
+      const directoryRankedRows = inPlatformApp && searchTerm && !selectedBusinessId ? rankBusinessSearchRows(uniqueDirectoryRows, searchTerm) : [];
+      const mappedData = uniqueDirectoryRows.map((item: any) => ({
         id: item.id,
         name: extractFrenchName(item.nom),
         category: getCategoryLabel(item),
@@ -1004,7 +928,7 @@ export const Businesses = ({
       }));
 
       if (inPlatformApp && searchTerm && !selectedBusinessId) {
-        const relevance = new Map(rankedRows.map((row: any) => [row.id, Number(row._searchRelevance || 0)]));
+        const relevance = new Map<string, number>(directoryRankedRows.map(row => [row.id, Number(row._searchRelevance || 0)]));
         mappedData.sort((a, b) =>
           (relevance.get(b.id) || 0) - (relevance.get(a.id) || 0) || compareAppBusinesses(a, b)
         );
@@ -1413,7 +1337,6 @@ export const Businesses = ({
     }
   };
 
-  const categories = Array.isArray(businesses) ? [...new Set(businesses.map((b) => b.category).filter(Boolean))].sort() : [];
 
   const activeShopFilter = inPlatformApp ? getShopFilterId(selectedCategory) : null;
   // Fail closed if general-directory data arrives while a shop shortcut is active.

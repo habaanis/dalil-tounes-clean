@@ -15,7 +15,7 @@ export const TierDebugBadge: React.FC<TierDebugBadgeProps> = ({
   if (!enabled) return null;
 
   const tierColors: Record<SubscriptionTier, string> = {
-    decouverte: 'bg-gray-500',
+    gratuit: 'bg-gray-500',
     artisan: 'bg-purple-600',
     premium: 'bg-green-600',
     elite: 'bg-black',

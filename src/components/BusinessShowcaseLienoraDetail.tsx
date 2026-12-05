@@ -1121,7 +1121,7 @@ export default function BusinessShowcaseLienoraDetail({
   const canonicalPath = buildEntrepriseUrl(business);
   const canonicalUrl = `https://dalil-tounes.com${canonicalPath}`;
   const shortShareUrl = isDedicatedClientRoute
-    ? buildClientCvUrl(business, language, activePalette)
+    ? buildClientCvUrl(business, language, activePalette ?? undefined)
     : buildShortShareUrl(business) || canonicalUrl;
   const richShareUrl = isDedicatedClientRoute
     ? shortShareUrl

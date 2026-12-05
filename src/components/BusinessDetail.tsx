@@ -45,7 +45,6 @@ import { getBusinessSeoMeta } from '../lib/seoMetaTemplates';
 import { useHreflangPath } from '../hooks/useHreflangPath';
 import {
   mapSubscriptionToTier,
-  getTierLabel,
   getMediaLimits,
 } from '../lib/subscriptionTiers';
 import { useViewTracking } from '../hooks/useViewTracking';
@@ -56,7 +55,6 @@ import {
   getParsedSchedule,
   translateOpenStatus,
   translateClosedStatus,
-  isCurrentlyOpen,
   getDayName,
   translateScheduleNotAvailable,
 } from '../lib/horaireUtils';
@@ -396,7 +394,6 @@ export const BusinessDetail = ({
   const routerLocation = useLocation();
 
   let extractedId: string | null = null;
-  let legacyShortId: string | null = null;
 
   if (urlSlug && !urlId) {
     const uuidMatch = urlSlug.match(
@@ -407,7 +404,6 @@ export const BusinessDetail = ({
     } else {
       const shortId = extractShortIdFromSlug(urlSlug);
       if (shortId) {
-        legacyShortId = shortId;
         extractedId = shortId;
       }
     }
@@ -452,7 +448,7 @@ export const BusinessDetail = ({
     : '';
 
   useEffect(() => {
-    if (asModal && handleCloseRef) {
+    if (asModal) {
       document.body.style.overflow = 'hidden';
 
       return () => {
@@ -851,7 +847,7 @@ export const BusinessDetail = ({
 
   const getShareHashtags = () => {
     if (!business) return [];
-    const tier = mapSubscriptionToTier(business.statut_abonnement);
+    const tier = mapSubscriptionToTier({ statut_abonnement: business.statut_abonnement });
     return generateHashtags({
       category: translatedCategory || business.categorie,
       ville: business.ville,
@@ -939,7 +935,6 @@ export const BusinessDetail = ({
     statut_abonnement: business.statut_abonnement || null,
   });
 
-  const tierLabel = getTierLabel(tier, language);
   const mediaLimits = getMediaLimits(tier);
   const handleClose = onClose || onNavigateBack || (() => {
     const historyIndex = Number(window.history.state?.idx);
@@ -1044,11 +1039,11 @@ export const BusinessDetail = ({
               site_web: business.site_web,
               photo_url: business.image_url,
               image_url: business.image_url,
-              latitude: business.latitude,
-              longitude: business.longitude,
+              latitude: business.latitude != null && String(business.latitude).trim() !== '' && Number.isFinite(Number(business.latitude)) ? Number(business.latitude) : undefined,
+              longitude: business.longitude != null && String(business.longitude).trim() !== '' && Number.isFinite(Number(business.longitude)) ? Number(business.longitude) : undefined,
               note_moyenne: averageRating || undefined,
               nombre_avis: reviewCount,
-              horaires: business.horaires_ok,
+              horaires: business.horaires_ok ?? undefined,
               categorie: translatedCategory,
               statut_abonnement: business.statut_abonnement || undefined,
               description: translatedDescription,

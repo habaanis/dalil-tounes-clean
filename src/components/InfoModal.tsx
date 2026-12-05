@@ -1,4 +1,4 @@
-import React from 'react';
+import 'react';
 import { useLanguage } from '../context/LanguageContext';
 
 interface InfoModalProps {

@@ -179,8 +179,6 @@ const COPY: Record<SupportedLanguage, Copy> = {
   },
 };
 
-const PROFESSIONAL_IMAGE = '/images/cv-business-professionnel-aux-saveurs-anis.png';
-const PORTFOLIO_IMAGE = '/images/cv-business-portfolio-aux-saveurs-anis.png';
 
 export const PALETTE_IDS: PaletteId[] = ['prestige', 'ivory', 'night'];
 

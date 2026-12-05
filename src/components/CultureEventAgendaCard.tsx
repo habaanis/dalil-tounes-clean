@@ -34,7 +34,7 @@ interface CultureEventAgendaCardProps {
   buttonText: string;
 }
 
-const CultureEventAgendaCard = ({ event, type, badge, noEventText, buttonText }: CultureEventAgendaCardProps) => {
+const CultureEventAgendaCard = ({ event, type, badge, noEventText }: CultureEventAgendaCardProps) => {
   const { language } = useLanguage();
   const isRTL = language === 'ar';
   const locale = DATE_LOCALES[language] || 'fr-FR';

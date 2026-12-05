@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapPin, Clock, FileText, Building2, AlertCircle, CheckCircle, Phone, ExternalLink, Download, Loader2, Landmark } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
-import { Tables } from '../lib/dbTables';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../lib/i18n';
 import SearchBar from '../components/SearchBar';
@@ -63,7 +61,7 @@ export default function CitizensAdmin() {
   const [adminSelectedGouvernorat, setAdminSelectedGouvernorat] = useState('');
   const [adminSelectedCategory, setAdminSelectedCategory] = useState('');
   const [adminResults, setAdminResults] = useState<any[]>([]);
-  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminLoading] = useState(false);
   const adminResultsRef = useRef<HTMLDivElement>(null);
   const hasActiveAdminSearch = !!adminSearchTerm || !!adminSelectedGouvernorat || !!adminSelectedCategory;
 
@@ -417,50 +415,6 @@ export default function CitizensAdmin() {
     }
   };
 
-  const runAdminSearch = async () => {
-    setAdminLoading(true);
-
-    try {
-      let query = supabase
-        .from(Tables.ENTREPRISE)
-        .select('id, nom, secteur_fk_autre_table, sous_categories_texte, gouvernorat, statut_carte')
-        .or('sous_categories_texte.ilike.%services citoyens%,sous_categories_clean.ilike.%services citoyens%')
-        .order('nom', { ascending: true })
-        .limit(100);
-
-      if (adminSelectedGouvernorat) {
-        query = query.eq('gouvernorat', adminSelectedGouvernorat);
-      }
-
-      if (adminSelectedCategory) {
-        query = query.ilike('sous_categories_texte', `%${adminSelectedCategory}%`);
-      }
-
-      if (adminSearchTerm) {
-        query = query.or(`nom.ilike.*${adminSearchTerm}*,"mots cles recherche".ilike.*${adminSearchTerm}*,description.ilike.*${adminSearchTerm}*`);
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      const sorted = [...(data || [])].sort((a: any, b: any) => {
-        const aP = a.is_premium === true || (a.statut_abonnement && !a.statut_abonnement.toLowerCase().includes('gratuit'));
-        const bP = b.is_premium === true || (b.statut_abonnement && !b.statut_abonnement.toLowerCase().includes('gratuit'));
-        return Number(bP) - Number(aP);
-      });
-      setAdminResults(sorted);
-
-      setTimeout(() => {
-        adminResultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    } catch (error) {
-      console.error('Erreur recherche administratif:', error);
-      setAdminResults([]);
-    } finally {
-      setAdminLoading(false);
-    }
-  };
 
   if (selectedDemarche) {
     return (

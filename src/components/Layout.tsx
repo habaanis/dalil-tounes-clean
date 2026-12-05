@@ -193,9 +193,6 @@ export const Layout = ({ children }: LayoutProps) => {
     },
   ];
 
-  const toggleMenu = (label: string) => {
-    setOpenMenu(openMenu === label ? null : label);
-  };
 
   const handleNavClick = (path: string) => {
     setOpenMenu(null);

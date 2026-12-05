@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Building2, MapPin, Tag, Search, Loader, Phone, Globe, Mail, ExternalLink, Star, ChevronDown } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Building2, MapPin, Tag, Search, Loader, Phone, Globe, Mail, Star, ChevronDown } from 'lucide-react';
 import { supabase } from '../../lib/BoltDatabase';
 import { withCache } from '../../lib/supabaseCache';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTranslation } from '../../lib/i18n';
 import SignatureCard from '../SignatureCard';
-import LazyImage from '../LazyImage';
+import '../LazyImage';
 import {
   mapSubscriptionToTier,
   getTierTextColor,
@@ -345,8 +345,7 @@ export default function BusinessDirectory({ mode, title, subtitle }: BusinessDir
           <div className="grid md:grid-cols-2 gap-6">
             {filteredBusinesses.map((business) => {
               const tier = mapSubscriptionToTier({
-                statut_abonnement: business.statut_abonnement,
-                is_premium: business.is_premium
+                statut_abonnement: business.statut_abonnement
               });
               const isPremium = isPremiumTier(tier);
               const tierLabel = getTierLabel(tier, language);

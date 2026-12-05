@@ -3,7 +3,7 @@
  */
 
 import { Language } from '../i18n';
-import { getKeywordsForCategory, getKeywordsString } from './keywords';
+import { getKeywordsString } from './keywords';
 
 /**
  * Interface pour les meta-tags

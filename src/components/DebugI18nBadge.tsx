@@ -1,4 +1,4 @@
-import React from 'react';
+import 'react';
 
 export default function DebugI18nBadge() {
   const isDev = import.meta.env.DEV;

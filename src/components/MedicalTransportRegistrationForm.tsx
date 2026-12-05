@@ -3,7 +3,7 @@ import { Check, Loader, X } from 'lucide-react';
 import { Toast } from './Toast';
 import { submitLegacySuggestion } from '../lib/businessRegistration';
 import { useLanguage } from '../context/LanguageContext';
-import { useTranslationExtended } from '../lib/useTranslationExtended';
+import { getTranslation, useTranslationExtended } from '../lib/useTranslationExtended';
 
 interface MedicalTransportRegistrationFormProps {
   onSuccess?: () => void;
@@ -55,25 +55,25 @@ export default function MedicalTransportRegistrationForm({
     const message = formData.message.trim();
 
     if (!title) {
-      showNotification(mt.errorTitleRequired, 'error');
+      showNotification(mt.errorTitleRequired ?? getTranslation('fr', 'medicalTransport.errorTitleRequired'), 'error');
       return false;
     }
 
     if (!phone && !email) {
-      showNotification(mt.errorContactRequired, 'error');
+      showNotification(mt.errorContactRequired ?? getTranslation('fr', 'medicalTransport.errorContactRequired'), 'error');
       return false;
     }
 
     if (email) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
-        showNotification(mt.errorEmailInvalid, 'error');
+        showNotification(mt.errorEmailInvalid ?? getTranslation('fr', 'medicalTransport.errorEmailInvalid'), 'error');
         return false;
       }
     }
 
     if (!message) {
-      showNotification(mt.errorMessageRequired, 'error');
+      showNotification(mt.errorMessageRequired ?? getTranslation('fr', 'medicalTransport.errorMessageRequired'), 'error');
       return false;
     }
 
@@ -115,7 +115,7 @@ export default function MedicalTransportRegistrationForm({
         elapsedMs: Date.now() - startedAtRef.current,
       });
 
-      showNotification(mt.successMessage, 'success');
+      showNotification(mt.successMessage ?? getTranslation('fr', 'medicalTransport.successMessage'), 'success');
 
       resetForm();
       startedAtRef.current = Date.now();
@@ -125,7 +125,7 @@ export default function MedicalTransportRegistrationForm({
       }, 1800);
     } catch (err) {
       console.error('[MedicalTransportRegistrationForm] Error:', err);
-      showNotification(mt.errorMessage, 'error');
+      showNotification(mt.errorMessage ?? getTranslation('fr', 'medicalTransport.errorMessage'), 'error');
     } finally {
       setLoading(false);
     }
