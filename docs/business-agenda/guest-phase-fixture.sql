@@ -58,7 +58,7 @@ BEGIN
  PERFORM public.dalil_agenda_pilot_dispatch(actor,jsonb_build_object('op','guest_revoke','id',id2));
  BEGIN PERFORM public.dalil_agenda_guest_dispatch(jsonb_build_object('op','read','id',id2,'hash',h2)); RAISE EXCEPTION 'Revoked invite accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM business_agenda_private.prune_live_details(ts+interval '92 days');
- IF (SELECT customer_phone FROM business_agenda_private.agenda_reservations WHERE id=id)<>'00000000' THEN RAISE EXCEPTION 'Retention scrub failed'; END IF;
+ IF (SELECT customer_phone FROM business_agenda_private.agenda_reservations WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid)<>'00000000' THEN RAISE EXCEPTION 'Retention scrub failed'; END IF;
 END $$;
 RESET ROLE;
 DO $$BEGIN
