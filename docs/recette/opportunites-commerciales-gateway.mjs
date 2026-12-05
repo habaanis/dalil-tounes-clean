@@ -27,6 +27,8 @@ const reasons=['invalid_contact','suspected_fraud','platform_error','quote_refus
 const decisionReasons=['confirmed_fraud','invalid_contact','platform_error','quote_refused','no_reply','other'];
 const allowedSubmit=['source','requester_kind','title','description','category','governorate','city','urgency','deadline','budget_min','budget_max','name','company','phone','whatsapp','email','consent'];
 const spec={
+ release_status:{fields:['scope_id'],sql:'select public.dalil_opportunities_release_dispatch(\'release_status\',jsonb_build_array($1::uuid,$2::text)) as result',params:b=>[scope(b.scope_id)]},
+ admin_snapshot:{fields:[],sql:'select public.dalil_opportunities_release_dispatch(\'admin_snapshot\',jsonb_build_array($1::uuid)) as result',params:()=>[]},
  balance:{fields:['scope_id'],sql:'select dalil_opportunities_pilot.credit_balance($1::uuid,$2::text) as result',params:b=>[scope(b.scope_id)]},
  list:{fields:['scope_id'],sql:'select request_id,title,description,category,governorate,city,urgency,deadline,budget_min,budget_max,expires_at,slots_used,unlock_status from dalil_opportunities_pilot.list_opportunities($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
  notifications:{fields:['scope_id'],sql:'select request_id,category,governorate,city,urgency,invited_at,read_at,expires_at from dalil_opportunities_pilot.list_notifications($1::uuid,$2::text)',params:b=>[scope(b.scope_id)]},
@@ -54,7 +56,7 @@ const listFields=['request_id','title','description','category','governorate','c
 const notificationFields=['request_id','category','governorate','city','urgency','invited_at','read_at','expires_at'];
 const response=(status,code,data)=>({status,body:data===undefined?{code}:{code,data}});
 const knownErrors={
- forbidden:403,ineligible:403,ineligible_invitation:403,pilot_disabled:503,unavailable:409,full:409,insufficient:409,duplicate:409,
+ self_contact:409,forbidden:403,ineligible:403,ineligible_invitation:403,pilot_disabled:503,unavailable:409,full:409,insufficient:409,duplicate:409,
  consent_required:400,invalid_phone:400,company_required:400,private_text:400,too_many_invitations:400,verification_note_required:400,push_disabled:503,device_conflict:409,invalid_device:400,device_limit:409
 };
 const safeResults=['enrolled','already_enrolled','updated','approved','unlocked','already_unlocked','refunded','reported','already_reported','rejected','withdrawn','closed','pending','read','already_read','subscribed','already_subscribed','unsubscribed'];
@@ -88,7 +90,16 @@ export async function handlePilotAction({auth,db},authorization,body){
    }
    if(rows.length!==1)return response(500,'internal_error');
    const value=rows[0].result;
-   if(action==='balance'){
+   if(action==='release_status'){
+     if(!value||typeof value.enabled!=='boolean'||typeof value.enrolled!=='boolean')return response(500,'internal_error');
+     return response(200,'ok',{enabled:value.enabled,enrolled:value.enrolled});
+   }else if(action==='admin_snapshot'){
+     if(!value||typeof value.enabled!=='boolean'||typeof value.enrolled!=='boolean'||typeof value.scope_id!=='string'||!Array.isArray(value.requests)||!Array.isArray(value.reports))return response(500,'internal_error');
+     const pick=(row,fields)=>Object.fromEntries(fields.map(key=>[key,row[key]]));
+     return response(200,'ok',{enabled:value.enabled,enrolled:value.enrolled,scope_id:value.scope_id,
+       requests:value.requests.map(row=>pick(row,['id','title','category','city','governorate','status','urgency','created_at','expires_at'])),
+       reports:value.reports.map(row=>pick(row,['id','request_id','reason','status','reported_at']))});
+   }else if(action==='balance'){
      if(!Number.isInteger(value)||value<0)return response(500,'internal_error');
    }else if(action==='push_config'){
      if(!value||typeof value.enabled!=='boolean')return response(500,'internal_error');
