@@ -1,6 +1,6 @@
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
-import BusinessAgendaAccount, { businessAgendaPilotScopeId, useBusinessAgendaPilot } from '../components/business-agenda/BusinessAgendaAccount';
+import BusinessAgendaAccount, { BusinessAgendaAccessStatus, businessAgendaPilotScopeId, useBusinessAgendaPilotAccess } from '../components/business-agenda/BusinessAgendaAccount';
 import { useState, useEffect } from 'react';
 import { Briefcase, Users, Building2, Settings, LogOut, CalendarDays } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -21,21 +21,23 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'connect' | 'agenda'>('jobs');
-  const [accounts,setAccounts]=useState<string[]>([]);
+  const [accountState,setAccountState]=useState<{ownerId:string;ids:string[]}|null>(null);
+  const accounts=accountState?.ownerId===user?.id?(accountState?.ids??[]):[];
   const pilotScope=accounts.find(id=>id===businessConnectPilotScopeId);
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
   const agendaScope=accounts.find(id=>id===businessAgendaPilotScopeId);
-  const agendaAvailable=useBusinessAgendaPilot(user?.id,agendaScope,getConnectClient);
-  useEffect(()=>{if(activeTab==='agenda'&&!agendaAvailable)setActiveTab('jobs');},[activeTab,agendaAvailable]);
+  const agendaAccess=useBusinessAgendaPilotAccess(user?.id,agendaScope,getConnectClient);
+  const agendaAvailable=agendaAccess.available;
+  useEffect(()=>{if(activeTab==='agenda'&&!agendaAccess.eligible)setActiveTab('jobs');},[activeTab,agendaAccess.eligible]);
   const [accountError,setAccountError]=useState(false);
-  useEffect(()=>{let current=true;setAccounts([]);setAccountError(false);
+  useEffect(()=>{let current=true;setAccountState(null);setAccountError(false);
     if(user?.id)void (async()=>{
       let claimError: unknown = null;
       try { await claimMyMiniapps(supabase); } catch(error) { claimError = error; }
       const {data,error}=await supabase.from('professional_profile_access').select('entreprise_id').eq('user_id',user.id);
       // Preserve existing access if automatic association is temporarily unavailable.
-      if(current){setAccountError(Boolean(error || (claimError && !data?.length)));setAccounts(error?[]:(data||[]).map(row=>row.entreprise_id));}
-    })().catch(()=>{if(current){setAccountError(true);setAccounts([]);}});
+      if(current){setAccountError(Boolean(error || (claimError && !data?.length)));setAccountState({ownerId:user.id,ids:error?[]:(data||[]).map(row=>row.entreprise_id)});}
+    })().catch(()=>{if(current){setAccountError(true);setAccountState(null);}});
     return ()=>{current=false};
   },[user?.id]);
   const [showWelcome, setShowWelcome] = useState(false);
@@ -96,13 +98,13 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex gap-6">
-          <div className="w-64 flex-shrink-0">
+        <div className={`flex gap-6 ${activeTab==='agenda'?'flex-col lg:flex-row':''}`}>
+          <div className={activeTab==='agenda'?'w-full lg:w-64 flex-shrink-0':'w-64 flex-shrink-0'}>
             {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
             {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='connect'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><Users className="w-5 h-5"/><span className="font-medium">{tr("Mes contacts", "جهات اتصالي")}</span></button>}
-              {agendaAvailable && user && agendaScope && <button type="button" onClick={()=>setActiveTab('agenda')} aria-current={activeTab==='agenda'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='agenda'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><CalendarDays className="w-5 h-5"/><span className="font-medium">{language==='en'?'My agenda':tr("Mon agenda", "مواعيدي")}</span></button>}
+              {agendaAccess.eligible && user && agendaScope && <button type="button" onClick={()=>setActiveTab('agenda')} aria-current={activeTab==='agenda'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='agenda'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><CalendarDays className="w-5 h-5"/><span className="font-medium">{language==='en'?'My agenda':tr("Mon agenda", "مواعيدي")}</span></button>}
               <button
                 onClick={() => setActiveTab('jobs')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
@@ -139,9 +141,10 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             </nav>
           </div>
 
-          <div className="flex-1">
-            <div className="bg-white rounded-lg shadow-sm p-6">
+          <div className="flex-1 min-w-0">
+            <div className={activeTab==='agenda'?'bg-white rounded-lg shadow-sm p-3 sm:p-6':'bg-white rounded-lg shadow-sm p-6'}>
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
+              {agendaAccess.eligible && !agendaAvailable && activeTab==='agenda' && <BusinessAgendaAccessStatus checking={agendaAccess.checking} retry={agendaAccess.retry} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} addServiceUrl={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab==='settings' && user && accounts.filter(id=>id===businessServicesPilotScopeId).map(id=><BusinessServicesSettings key={user.id+':'+id} ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab === 'jobs' && (
