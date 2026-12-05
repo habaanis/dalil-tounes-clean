@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapPin, Clock, FileText, Building2, AlertCircle, CheckCircle, Phone, ExternalLink, Download, Loader2, Landmark } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
-import { Tables } from '../lib/dbTables';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../lib/i18n';
 import SearchBar from '../components/SearchBar';
@@ -63,7 +61,7 @@ export default function CitizensAdmin() {
   const [adminSelectedGouvernorat, setAdminSelectedGouvernorat] = useState('');
   const [adminSelectedCategory, setAdminSelectedCategory] = useState('');
   const [adminResults, setAdminResults] = useState<any[]>([]);
-  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminLoading] = useState(false);
   const adminResultsRef = useRef<HTMLDivElement>(null);
   const hasActiveAdminSearch = !!adminSearchTerm || !!adminSelectedGouvernorat || !!adminSelectedCategory;
 

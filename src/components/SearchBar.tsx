@@ -96,7 +96,6 @@ export default function SearchBar({
 }: Props) {
   if (!enabled) return null;
 
-  mode = 'entreprises';
   const { language } = useLanguage();
   const navigate = useNavigate();
   const dir = isRTL(language as Lang) ? 'rtl' : 'ltr';
