@@ -11,10 +11,24 @@ const pass=label=>{checks++;console.log('PASS '+label)};
 const fixture=String.raw`
 import React,{useState,useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import Account,{BusinessCommunicationsAccountView as View,businessCommunicationsPilotEnabled} from '../../../src/components/business-communications/BusinessCommunicationsAccount';
+import Account,{BusinessCommunicationsAccountView as View,businessCommunicationsPilotEnabled,businessCommunicationsPersistenceEnabled} from '../../../src/components/business-communications/BusinessCommunicationsAccount';
 const realOwner='fixture-owner',otherOwner='fixture-other';
 const state={authCalls:0,queries:[],writes:0,opened:0,shares:0,agenda:0};
 let actor=realOwner,anonymous=false,delay=0,mode='active',withdrawn=false;
+let storageDenied=false,failSave=false,saveDelay=0,storedWrites=0,loads=0;
+const savedByScope=new Map();
+const repository=(key)=>{
+ let data=savedByScope.get(key);
+ if(!data){data={drafts:[],opportunities:[],history:[]};savedByScope.set(key,data)}
+ const check=()=>{if(storageDenied)throw Error('denied')};
+ const write=async(fn)=>{check();storedWrites++;if(saveDelay)await new Promise(r=>setTimeout(r,saveDelay));check();if(failSave)throw Error('unconfirmed');return fn()};
+ const history=(kind,id,event,revision)=>data.history.unshift({id:crypto.randomUUID(),draft_id:kind==='draft'?id:null,opportunity_id:kind==='opportunity'?id:null,event,revision,occurred_at:new Date().toISOString()});
+ const update=(kind,input)=>write(()=>{const row=data[kind==='draft'?'drafts':'opportunities'].find(x=>x.id===input.id);if(!row||row.revision!==input.revision)throw Error('reload-required');Object.assign(row,input.changes,{revision:row.revision+1});history(kind,row.id,kind+'-updated',row.revision);return {id:row.id,revision:row.revision}});
+ return {load:async()=>{loads++;check();return structuredClone(data)},
+ createDraft:input=>write(()=>{data.drafts.push({...input,reminderDate:input.reminderDate??null,reminderDone:false,revision:1,state:'draft',permission:'unverified',sent:false,deliveryVerified:false,incomplete:false});history('draft',input.id,'draft-created',1);return input.id}),
+ createOpportunity:input=>write(()=>{data.opportunities.push({...input,reminderDate:input.reminderDate??null,reminderDone:false,revision:1});history('opportunity',input.id,'opportunity-created',1);return {id:input.id,revision:1}}),
+ updateDraft:input=>update('draft',input),updateOpportunity:input=>update('opportunity',input)};
+};
 const getClient=async()=>({
  auth:{getUser:async()=>{state.authCalls++;return {data:{user:{id:actor,is_anonymous:anonymous}},error:null}}},
  from(table){
@@ -29,11 +43,12 @@ const getClient=async()=>({
  }
 });
 function Fixture(){
- const [owner,setOwner]=useState(realOwner),[scope,setScope]=useState('A'),[brand,setBrand]=useState('Dalil Tounes'),[language,setLanguage]=useState('fr'),[view,setView]=useState(false),[revision,setRevision]=useState(0),[sharing,setSharing]=useState(false);
+ const [owner,setOwner]=useState(realOwner),[scope,setScope]=useState('A'),[brand,setBrand]=useState('Dalil Tounes'),[language,setLanguage]=useState('fr'),[view,setView]=useState(false),[revision,setRevision]=useState(0),[sharing,setSharing]=useState(false),[persistent,setPersistent]=useState(false);
  const open=useCallback(()=>{state.opened++},[]);
+ const loadPersistence=useCallback(async()=>repository(JSON.stringify([brand,owner,scope])),[brand,owner,scope]);
  const loadShares=useCallback(async()=>{state.shares++;return withdrawn?[]:[{id:'showcase',kind:'showcase',title:'',target:'showcase',url:'https://lienora.fr/exemple-fictif'}]},[]);
- window.fixture={state,switchScope:()=>setScope('B'),setOwner,changeBrand:()=>setBrand('Lienora France'),setLanguage,show:()=>setView(true),hide:()=>setView(false),reset:()=>setRevision(v=>v+1),setMode:v=>{mode=v},setActor:v=>{actor=v},setAnonymous:v=>{anonymous=v},setDelay:v=>{delay=v},enableSharing:()=>setSharing(true),withdraw:()=>{withdrawn=true},enabled:businessCommunicationsPilotEnabled};
- const props={brand,ownerId:owner,scopeId:scope,getClient,language,onOpenContacts:open,loadShares:sharing?loadShares:undefined,onOpenAgenda:sharing?()=>{state.agenda++}:undefined};
+ window.fixture={state,switchScope:()=>setScope('B'),setOwner,changeBrand:()=>setBrand('Lienora France'),setLanguage,show:()=>setView(true),hide:()=>setView(false),reset:()=>setRevision(v=>v+1),setMode:v=>{mode=v},setActor:v=>{actor=v},setAnonymous:v=>{anonymous=v},setDelay:v=>{delay=v},enableSharing:()=>setSharing(true),withdraw:()=>{withdrawn=true},enablePersistence:()=>setPersistent(true),denyStorage:v=>{storageDenied=v},failSave:v=>{failSave=v},saveDelay:v=>{saveDelay=v},getStorageStats:()=>({writes:storedWrites,loads}),enabled:businessCommunicationsPilotEnabled,persistenceEnabled:businessCommunicationsPersistenceEnabled};
+ const props={brand,ownerId:owner,scopeId:scope,getClient,language,onOpenContacts:open,loadPersistence:persistent?loadPersistence:undefined,loadShares:sharing?loadShares:undefined,onOpenAgenda:sharing?()=>{state.agenda++}:undefined};
  return <main><div id="disabled"><Account {...props}/></div><div id="fixture">{view&&<View key={revision} {...props}/>}</div></main>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
@@ -54,7 +69,7 @@ try{
  const visible=page.locator('#fixture'),state=()=>page.evaluate(()=>window.fixture.state);
  const waitText=async(pattern)=>{await visible.getByText(pattern).first().waitFor({state:'visible'})};
  const noSecret=async()=>assert.doesNotMatch(await visible.innerText(),/private@example\.test|NOTE_PRIVEE_FIXTURE|\+12025550100/);
- assert.equal(await page.evaluate(()=>window.fixture.enabled),false);assert.equal(await page.locator('#disabled').innerText(),'');assert.equal((await state()).authCalls,0);pass('pilot disabled by default, no data load');
+ assert.equal(await page.evaluate(()=>window.fixture.enabled),false);assert.equal(await page.evaluate(()=>window.fixture.persistenceEnabled),false);assert.equal(await page.locator('#disabled').innerText(),'');assert.equal((await state()).authCalls,0);pass('pilot disabled by default, no data load');
  await api('show');await waitText('Contact fictif A');await noSecret();assert.match(await visible.innerText(),/En retard/);assert.doesNotMatch(await visible.innerText(),/Relance future/);pass('existing follow-up, no phone, email or note displayed');
  assert.equal(await visible.locator('a').count(),0);assert.equal(await visible.locator('a').count(),0);assert.equal(await visible.locator('[data-communications-workspace]').count(),1);pass('private view, no send links');
  await visible.getByRole('button',{name:'Mes contacts',exact:true}).click();assert.equal((await state()).opened,1);pass('return to existing contact book');
@@ -78,7 +93,27 @@ try{
  await visible.getByRole('button',{name:'Afficher les contenus publiés'}).click();await visible.getByLabel('Contenu',{exact:true}).selectOption('showcase');await visible.getByRole('button',{name:'Vérifier et préparer le lien'}).click();await visible.getByLabel('Lien public à partager').waitFor();assert.equal(await visible.getByLabel('Lien public à partager').inputValue(),'https://lienora.fr/exemple-fictif');assert.equal((await state()).shares,2);pass('public link revalidated before preparation');
  await visible.getByRole('button',{name:'Inviter depuis Mon agenda'}).click();assert.equal((await state()).agenda,1);pass('agenda uses original navigation');
  await api('withdraw');await visible.getByRole('button',{name:'Vérifier et préparer le lien'}).click();await visible.getByRole('alert').waitFor();assert.equal(await visible.getByLabel('Lien public à partager').count(),0);pass('withdrawn publication removes prepared link');
- await noSecret();assert.equal((await state()).writes,0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);pass('no writes, external requests or JS errors');
+ await api('enablePersistence');await visible.getByRole('button',{name:'Actualiser',exact:true}).click();await waitText('Contact fictif B');
+ const persistent=visible.locator('[data-communications-workspace]');
+ await persistent.locator(':scope > summary').click();await persistent.getByRole('button',{name:'Recharger le suivi'}).waitFor();
+ await persistent.getByText('Préparer un brouillon',{exact:true}).click();
+ const form=persistent.locator('.bcc-workspace-section').nth(0);
+ await form.getByLabel('Contact',{exact:true}).selectOption('one');await form.getByLabel('Titre du brouillon').fill('Brouillon conserve');await form.getByLabel('Texte du brouillon').fill('Texte fictif conserve');
+ await form.getByRole('button',{name:'Enregistrer le brouillon',exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();await persistent.getByText('Sauvegarde confirmée.',{exact:true}).waitFor();pass('persistent mode confirms write only after reload');
+ await persistent.getByText('Nouvelle opportunité',{exact:true}).click();const savedOpp=persistent.locator('.bcc-workspace-section').nth(1);
+ await savedOpp.getByLabel('Contact',{exact:true}).selectOption('one');await savedOpp.getByLabel('Nom de l’opportunité').fill('Projet conserve');await savedOpp.getByLabel('Rappel manuel (facultatif)').fill('2099-12-30');await savedOpp.getByRole('button',{name:'Ajouter une opportunité',exact:true}).click();await savedOpp.getByLabel('Étape déclarée · Projet conserve').selectOption('negotiation');await persistent.getByText('Sauvegarde confirmée.',{exact:true}).waitFor();pass('persistent opportunity update');
+ await api('hide');await api('show');await waitText('Contact fictif B');await persistent.locator(':scope > summary').click();await persistent.getByText('Préparer un brouillon',{exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();
+ await persistent.getByText('Nouvelle opportunité',{exact:true}).click();assert.equal(await savedOpp.getByLabel('Étape déclarée · Projet conserve').inputValue(),'negotiation');
+ await persistent.getByText('Historique commercial',{exact:true}).click();await persistent.getByText('Opportunité modifiée',{exact:false}).first().waitFor();pass('close and reopen restores drafts opportunities and server history');
+ await persistent.getByText('Mes rappels manuels',{exact:true}).click();const savedRem=persistent.locator('.bcc-workspace-section').nth(2);
+ await savedRem.getByLabel('Nouvelle date').fill('2099-12-31');await savedRem.getByRole('button',{name:'Reporter',exact:true}).click();await savedRem.getByText(/2099-12-31/).waitFor();await savedRem.getByRole('button',{name:'Marquer le rappel traité'}).click();await savedRem.getByText('Aucun élément pour le moment.').waitFor();pass('persistent reminder postpone and complete');
+ await api('failSave',true);await form.getByLabel('Contact',{exact:true}).selectOption('one');await form.getByLabel('Titre du brouillon').fill('Sauvegarde incertaine');await form.getByLabel('Texte du brouillon').fill('Fictif');await form.getByRole('button',{name:'Enregistrer le brouillon',exact:true}).click();await persistent.getByRole('alert').waitFor();assert.equal(await persistent.getByText('Sauvegarde confirmée.',{exact:true}).count(),0);assert.equal(await persistent.locator('.bcc-workspace-section').count(),0);pass('failed save clears stale view and never claims success');
+ await api('failSave',false);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByText('Préparer un brouillon',{exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();assert.equal(await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Sauvegarde incertaine$/}).count(),0);pass('explicit reload recovers confirmed data');
+ await api('denyStorage',true);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByRole('alert').waitFor();assert.equal(await persistent.locator('.bcc-workspace-section').count(),0);assert.equal(await persistent.getByText('Enregistrer le brouillon temporaire',{exact:true}).count(),0);pass('denied storage never falls back to temporary mode');
+ await api('denyStorage',false);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByText('Préparer un brouillon',{exact:true}).waitFor();
+ await api('changeBrand'); // already France, use a real owner/scope switch instead
+ await api('setOwner','fixture-other');await waitText('Impossible de vérifier les relances.');assert.equal(await persistent.count(),0);pass('lost identity removes stored workspace');
+ await noSecret();assert.equal((await state()).writes,0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);pass('no writes to contact store, external requests or JS errors');
  console.log(checks+' account browser assertions passed');
  await ctx.close();
 }finally{await browser?.close();await server?.close();await rm(dir,{recursive:true,force:true})}

@@ -12,8 +12,9 @@ export function restoredWorkspace(scope,snapshot){
 }
 export async function persistWorkspaceCommand({store,snapshot,scope,contacts,brand,instant,command}){
  const state=restoredWorkspace(scope,snapshot);
- const next=applyWorkspaceCommand(state,{scope,contacts,today:workspaceDay(brand,instant),instant,command});
- if(next===state)return;
+ const validationState={...state,history:state.history.slice(0,499)};
+ const next=applyWorkspaceCommand(validationState,{scope,contacts,today:workspaceDay(brand,instant),instant,command});
+ if(next===validationState)return;
  if(command.type==='draft'){
   const d=next.drafts.find(x=>x.id===command.eventId);
   if(!d)throw Error('invalid-command');
