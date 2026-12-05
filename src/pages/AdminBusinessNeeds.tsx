@@ -1,5 +1,7 @@
 import { useLanguage } from '../context/LanguageContext';
 import BusinessNeedsPilotAdmin from '../components/BusinessNeedsPilotAdmin';
+import BusinessNeedsHostedAdmin from '../components/BusinessNeedsHostedAdmin';
+import { opportunityHostedEnabled } from '../lib/opportunityHosted';
 import { useState, useEffect, useCallback } from 'react';
 import { Check, X, Clock, Eye, RefreshCw, AlertTriangle, FileText } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -74,7 +76,7 @@ const FILTER_TABS: { value: FilterStatus; label: string }[] = [
 export default function AdminBusinessNeeds() {
   const pilotPreview = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
   // In this explicit test mode, do not mount the real admin data-fetching component.
-  return pilotPreview ? <BusinessNeedsPilotAdmin /> : <ExistingAdminBusinessNeeds />;
+  return pilotPreview ? <BusinessNeedsPilotAdmin /> : <>{opportunityHostedEnabled&&<BusinessNeedsHostedAdmin/>}<ExistingAdminBusinessNeeds /></>;
 }
 
 function ExistingAdminBusinessNeeds() {
