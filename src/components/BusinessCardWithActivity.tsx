@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import type { LucideIcon } from 'lucide-react';
-import { AlertCircle, Briefcase, CalendarDays, Handshake, MapPin, Package, Search, TrendingUp, Wallet, X } from 'lucide-react';
+import { AlertCircle, Briefcase, CalendarDays, Handshake, MapPin, Package, Search, Wallet, X } from 'lucide-react';
 import { BusinessCard } from './BusinessCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useTranslation } from '../lib/i18n';
