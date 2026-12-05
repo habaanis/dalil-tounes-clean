@@ -1,0 +1,126 @@
+name: Business Agenda isolated checks
+on:
+  pull_request:
+    paths:
+      - 'docs/business-agenda/**'
+      - 'src/lib/businessAgenda*'
+      - 'src/pages/BusinessAgendaPreview.tsx'
+      - 'src/components/business-agenda/**'
+      - 'src/pages/CompanyDashboard.tsx'
+      - 'scripts/test-business-agenda*.mjs'
+      - '.github/workflows/business-agenda-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: node scripts/test-business-agenda.mjs
+      - run: node scripts/test-business-agenda-pilot-client.mjs
+      - run: node scripts/test-business-agenda-pilot-gateway.mjs
+      - run: node scripts/test-business-agenda-push-worker.mjs
+      - run: npm ci
+      - name: Type-check the isolated agenda page
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx --types vite/client src/pages/BusinessAgendaPreview.tsx src/components/business-agenda/BusinessAgendaAccount.tsx
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Local-only browser test
+        run: |
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          node scripts/test-business-agenda-browser.mjs
+          node scripts/test-business-agenda-account-browser.mjs
+          node scripts/test-business-agenda-cors-browser.mjs
+
+  agenda-disposable-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-agenda-fixture-only
+          POSTGRES_DB: agenda_fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d agenda_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local-agenda-fixture-only
+      PGDATABASE: agenda_fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test private transactional schema in disposable PostgreSQL only
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/schema-fixture.sql
+      - name: Concurrent acceptance of the same slot
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; BEGIN; SELECT business_agenda_private.owner_action('pilot-a','11111111-1111-4111-8111-111111111111','c0000000-0000-4000-8000-000000000001','accept'); SELECT pg_sleep(2); COMMIT;" > /tmp/agenda-a.log 2>&1 &
+          first=$!
+          sleep 0.3
+          set +e
+          psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT business_agenda_private.owner_action('pilot-a','11111111-1111-4111-8111-111111111111','c0000000-0000-4000-8000-000000000002','accept');" > /tmp/agenda-b.log 2>&1
+          second=$?
+          wait "$first"
+          first_status=$?
+          set -e
+          cat /tmp/agenda-a.log /tmp/agenda-b.log
+          if [ "$first_status" -eq 0 ]; then
+            test "$second" -ne 0
+            grep -q 'Slot occupied' /tmp/agenda-b.log
+          else
+            test "$second" -eq 0
+            grep -q 'Slot occupied' /tmp/agenda-a.log
+          fi
+          test "$(psql -At -c "select count(*) from business_agenda_private.appointments where reservation_id in ('c0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000002') and status='offered'")" = 1
+          echo "PASS: exactly one offer survived the concurrent acceptance test"
+
+      - name: Test pilot-only gateway RPC in the disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/pilot-gateway-fixture.sql
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test two verified fixture sessions through HTTP and PostgreSQL
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: node scripts/test-business-agenda-pilot-db.mjs
+      - name: Test background reminder preparation and explicit device consent
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/background-fixture.sql
+      - name: Test private delivery ledger and revocation without sending
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-delivery-fixture.sql
+      - name: Test independent agenda device registration and opt-out
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: psql -v ON_ERROR_STOP=1 -f docs/business-agenda/push-device-fixture.sql
+      - name: Test exact hosted pilot in a separate disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE agenda_hosted_fixture"
+          psql -d agenda_hosted_fixture -v ON_ERROR_STOP=1 -f docs/business-agenda/hosted-fixture.sql

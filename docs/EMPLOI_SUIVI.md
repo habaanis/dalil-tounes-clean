@@ -59,3 +59,36 @@ Chaque exécution doit consigner dans le journal durable : date/heure, sources c
 
 ## 27 novembre — correction menu réel et confidentialité
 - Les PR #476/#477 sont fusionnées et READY; le pied de page n'est pas rendu dans PlatformAppShell. Le lien public administrateur est remplacé par une connexion neutre. Le raccourci de gestion Emploi est présent dans le menu réel de l'application et dans la navigation du site uniquement après contrôle de la session et de la table admins. Deux comptes administrateurs actuellement. Aucun changement aux droits de base. Les alertes publiques restent désactivées tant que réception réelle non vérifiée.
+
+
+## 4 décembre 2026 — recette finale Emploi
+- PR #576/#577 et #578/#580 fusionnées ; productions site et PWA vérifiées READY lors du contrôle précédent. Test automatique de navigation site réussi ; recette authentifiée et mobile encore nécessaire.
+- Contrôle Supabase : 304 offres enregistrées, dont 286 au statut published, 193 dans leur période de validité lors du contrôle précédent, 93 hors délai de contrôle, 12 expired, 3 pending, 3 rejected. Au 04/12 à 00h24, 184 offres published arrivent à review_until dans les trois jours. Ne renouveler qu'après preuve actuelle sur la source originale. Aucun renouvellement fictif effectué.
+- Tâche unique Dalil Tounes – Emploi réactivée, prochain passage 04/12 à 08h Europe/Paris. Dernier bilan SQL disponible : 27/11, partial, 38 publiées. Aucun nouveau bilan confirmé au moment du contrôle.
+- CVthèque : 0 profil public et 0 demande de contact au contrôle. Règles d'accès et transitions contrôlées précédemment ; recette réelle avec deux comptes distincts non effectuée. Alertes publiques désactivées, 0 abonnement actif et 0 livraison au contrôle précédent. Ne pas activer sans preuve de réception. Lien candidat : https://dalil-tounes.com/candidate-profile ; PWA : https://appli.dalil-tounes.com/candidate-profile.
+- Règle permanente de communication inscrite et relue dans AGENTS.md des deux branches Dalil et de la branche France : terminer chaque bilan par « Ce que je dois faire » et « Ce que tu dois faire ». Aucun changement de fonctionnalité dans cette mise à jour documentaire.
+- Clôture suspendue : recontrôle des sources des offres, bilan automatique réel, recette contact et notifications. Aucun faux candidat ni notification à un tiers.
+
+
+### Recette du 04/12/2026 à 00h36
+- Propriétaire : confirmation verte reçue puis validation administrative du profil de test. Supabase : 1 profil public, métier cuisinier à Sousse, 0 demande de mise en relation. Enregistrement et publication confirmés ; test recruteur depuis une session distincte encore requis.
+- Echéances : 93 offres published hors délai et 184 arrivant à échéance les 4 (4) et 5 décembre (180). Tentatives d'ouverture des quatre sources du 4 décembre (Tanitjobs 2070127, 2070258, 2070262 et Keejob 249498) : accès impossible via le navigateur de recherche. Aucune validité renouvelée ni suppression effectuée. Les 180 autres restent à contrôler.
+- Tâche Emploi active, prochaine exécution 04/12 à 08h ; dernier bilan disponible 27/11, partial. Réception effective des notifications non prouvée, alertes publiques maintenues désactivées. Clôture non validée.
+
+
+### 4 décembre 2026 — refus recruteur et contrôle des offres
+Le POST 403 Android est associé au compte propriétaire du seul profil publié de Sousse. PostgreSQL confirme un refus RLS. Le statut par défaut est approved et le recruteur est déduit de la session. Aucun contact enregistré en production. La règle anti-auto-contact est correcte. Le formulaire précise désormais le refus sur les branches de correction, en cinq langues.
+
+Recette PostgreSQL isolée avec identités locales et règles du dépôt : création, lecture candidat, acceptation, refus, doublon, auto-contact, profil retiré, confidentialité et onzième demande bloquée. Chromium aux largeurs 390 et 1280 : formulaire des deux branches, succès et refus sur réponses simulées. Les builds et le lint du composant passent. TypeScript et lint globaux en échec hors correction. Connexion réelle avec deux comptes de recette et réception physique non validées. Aucun déclencheur de notification identifié sur la table des demandes. Alertes publiques désactivées.
+
+Offres : 304 au total, 286 au statut published dont 193 dans le délai et 93 hors délai ; 184 échéances les 4 et 5 décembre, 12 expired, 3 pending, 3 rejected. Sur 289 URL interrogées par le contrôle groupé, 13 réponses HTTP 200 et 276 sans lecture utilisable. Ce contrôle technique ne valide aucune prolongation. Lecture complémentaire des sources : Tanitjobs 2070258, 2070262 et 2070127 expirent le 04/12. Keejob 249498 retrouvée, prolongation non établie. Les trois arrêtés JORT des dossiers en attente indiquent des clôtures au 21/12 (technicien) et 15/12 (analystes et ingénieurs). Vérifier notice de candidature et doublons avant publication. Aucun renouvellement en lot.
+
+Tâche existante active. Exécution du 03/12 terminée selon le planificateur ; dernier bilan Supabase du 27/11, partiel, 38 offres vérifiées. Prochain passage annoncé le 04/12 à 8 h Paris. Versions publiques observées : index-DSz12wrH.js (site), index-BwqAxYfQ.js (application). Chantier ouvert.
+
+
+### 4 décembre — contre-épreuve et recette avec connexion réelle
+Comparaison des arbres Git 8a2f06e / f7c6e0d (site), 14a6a98 / e23aeb8 (application), dépendances identiques. TypeScript : sorties identiques, 202 diagnostics sur chaque arbre. ESLint : diagnostics comparés par fichier, règle, ligne et message ; identiques, site 383 erreurs / 68 avertissements, application 390 / 62. Les prévisualisations Vercel des deux corrections ont réussi.
+
+Recette locale sans production : vrais comptes créés et connectés par mot de passe via Supabase Auth v2.186.0, PostgREST 16.6 et PostgreSQL. Demandes croisées, lecture dans chaque session, acceptation, refus, réponse lisible par le recruteur, refus de doublon et d’auto-contact, invisibilité pour un troisième compte. Proposition SQL privée docs/emploi_contact_notifications_recette.sql testée sur ces événements : quatre événements pour deux demandes, destinataires validés, aucun doublon. Aucune inscription des utilisateurs aux alertes publiques. La livraison push de bout en bout avec consentement Emploi par compte et appareil reste ouverte. Aucune preuve de réception physique.
+
+Offres : le catalogue actif Inetum à Tunis (API SmartRecruiters, filtre pays tn et ville Tunis, 10 entrées) contient 744000163259034 et 744000163267529. Deux enregistrements Supabase reconfirmés le 04/12, prochain contrôle le 18/12. Trois anciennes fiches de stage ont encore une page de détail mais leur référence manque dans ce catalogue ; aucune prolongation. Tâche active, dernière exécution terminée le 03/12 ; dernier bilan en base le 27/11, 38 vérifiées et publiées, statut partial. Le 04/12 à 8 h Paris est encore à venir au contrôle.

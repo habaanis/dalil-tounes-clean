@@ -28,3 +28,7 @@ Ce fichier sert de guide permanent pour toute future intervention sur le projet 
 - Distinguer explicitement : à faire, PR ouverte, fusionnée, déployée, testée en production, validée par le propriétaire. Une fusion ne prouve ni le déploiement ni le fonctionnement. Ne rien déclarer terminé sans preuve.
 - À chaque clôture, mettre à jour le journal de suivi Markdown existant (ou le créer dans docs si absent) : date, objectif, fichiers, branche, PR/commit, tests et résultats, version réellement déployée, anomalies, prochaine action. Répercuter la synthèse dans le dossier de référence ChatGPT quand accessible. Ne pas écraser l'historique ; distinguer idées Phase 2 des travaux actuels.
 - Communiquer en français simple, expliquer les résultats, les limites et les actions restantes. Si une source est inaccessible, le dire ; ne pas inventer son contenu.
+
+## Communication de fin de réponse — règle permanente (2026-12-04)
+
+- Pour chaque réponse de suivi de chantier, bilan, intervention technique et compte rendu d'automatisation, terminer obligatoirement par deux rubriques distinctes : « Ce que je dois faire » (actions restantes de l'assistant, limites et blocages) puis « Ce que tu dois faire » (uniquement les actions réellement nécessaires du propriétaire). Si aucune action du propriétaire n'est nécessaire, écrire explicitement « Rien pour le moment ». Ne pas promettre une exécution future non programmée. Cette règle s'applique à Dalil Tounes, Lienora France et Lienora World, y compris lors de la reprise dans un nouveau chat.

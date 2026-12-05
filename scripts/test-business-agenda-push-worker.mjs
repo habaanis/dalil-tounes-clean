@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {authorizeAgendaWorker,buildAgendaPush,dispatchAgendaPush,pushOutcome} from '../docs/business-agenda/push-worker.mjs';
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+const id='11111111-1111-4111-8111-111111111111', claim='22222222-2222-4222-8222-222222222222';
+const item={id,kind:'requested',endpoint:'https://fcm.googleapis.com/fcm/send/fixture',p256dh:'A'.repeat(87),auth:'B'.repeat(22),phone:'not in payload',name:'not in payload'};
+const payload=buildAgendaPush(item);eq(payload.notification.tag,'dalil-agenda-'+id);eq(payload.notification.url.startsWith('https://app.dalil-tounes.com/'),true);
+eq(JSON.stringify(payload.notification).includes('not in payload'),false);
+for(const endpoint of ['http://fcm.googleapis.com/x','https://fcm.googleapis.com.evil.test/x','https://fcm.googleapis.com:444/x','https://localhost/x','https://user@fcm.googleapis.com/x'])eq(buildAgendaPush({...item,endpoint}),null);
+eq(buildAgendaPush({...item,kind:'toString'}),null);eq(buildAgendaPush({...item,auth:'bad'}),null);
+for(const [status,outcome] of [[404,'gone'],[410,'gone'],[429,'rate_limited'],[400,'failed'],[500,'unknown'],[undefined,'unknown']])eq(pushOutcome({statusCode:status}),outcome);
+const secret='a'.repeat(64), req=(token,origin)=>new Request('https://fixture.test',{method:'POST',headers:{'x-dalil-agenda-worker-token':token,...(origin?{origin}:{})}});
+eq(await authorizeAgendaWorker(req(secret),secret),true);eq(await authorizeAgendaWorker(req('b'.repeat(64)),secret),false);eq(await authorizeAgendaWorker(req(secret,'https://app.dalil-tounes.com'),secret),false);eq(await authorizeAgendaWorker(req(secret),''),false);
+const run=async({prepared=item,sendError=null,ack=true,enabled=true}={})=>{
+ let calls=[],sends=[],claimed=false;
+ const rpc=async(name,args)=>{calls.push({name,args});
+ switch(name){case 'dalil_agenda_push_tick':return 1;case 'dalil_agenda_push_claim':if(claimed)return null;claimed=true;return{id,claim};case 'dalil_agenda_push_prepare':return prepared;case 'dalil_agenda_push_ack':return ack;default:throw Error('unexpected');}};
+ const send=async(p)=>{sends.push(p);if(sendError)throw sendError;};
+ const totals=await dispatchAgendaPush({enabled,rpc,send,max:10});return{calls,sends,totals};
+};
+let r=await run({enabled:false});eq(r.calls.length,0);eq(r.sends.length,0);
+r=await run();eq(r.sends.length,1);eq(r.totals.sent,1);eq(r.calls.map(c=>c.name),['dalil_agenda_push_tick','dalil_agenda_push_claim','dalil_agenda_push_prepare','dalil_agenda_push_ack','dalil_agenda_push_claim']);
+eq(r.calls[3].args.p_outcome,'sent');
+r=await run({prepared:null});eq(r.sends.length,0);eq(r.totals.skipped,1);
+r=await run({sendError:{statusCode:429}});eq(r.totals.rate_limited,1);eq(r.sends.length,1);
+r=await run({sendError:Error('network')});eq(r.totals.unknown,1);eq(r.sends.length,1);
+r=await run({ack:false});eq(r.totals.unacknowledged,1);eq(r.calls.length,4);eq(r.sends.length,1);
+r=await run({prepared:{...item,id:claim}});eq(r.sends.length,0);eq(r.totals.skipped,1);
+console.log('Business Agenda private push worker: '+n+' checks passed');

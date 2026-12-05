@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import { Share2, Copy, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
+import { Share2, Copy, X, Download } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 const APP_SHARE_URL = 'https://appli.dalil-tounes.com/';
@@ -33,6 +33,18 @@ export default function PlatformShareDialog({ onClose }: { onClose: () => void }
   const lang = (['fr','ar','en','it','ru'].includes(language) ? language : 'fr') as AppLang;
   const copy = APP_COPY[lang];
   const [copied, setCopied] = useState(false);
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const downloadLabel = {fr:'Télécharger le QR code',ar:'تنزيل رمز QR',en:'Download QR code',it:'Scarica il codice QR',ru:'Скачать QR-код'}[lang];
+  const downloadQr = () => {
+    const canvas = qrRef.current;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'Dalil-Tounes-QR.png';
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
   return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onClick={() => onClose()}>
         <section role="dialog" aria-modal="true" aria-label={copy.share} onClick={event => event.stopPropagation()}
@@ -47,6 +59,10 @@ export default function PlatformShareDialog({ onClose }: { onClose: () => void }
             <QRCodeSVG value={APP_SHARE_URL} size={192} level="H" marginSize={4} fgColor="#222222" bgColor="#FFFFFF" />
           </div>
           <p dir="ltr" className="my-3 break-all text-xs text-[#605B54]">{APP_SHARE_URL}</p>
+          <div hidden aria-hidden="true"><QRCodeCanvas ref={qrRef} value={APP_SHARE_URL} size={1200} level="H" marginSize={4} fgColor="#000000" bgColor="#FFFFFF" /></div>
+          <button type="button" onClick={downloadQr} className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#C9A65D] bg-white px-2 text-sm font-semibold text-[#1C5948]">
+            <Download className="h-4 w-4" aria-hidden="true" />{downloadLabel}
+          </button>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(APP_SHARE_URL); setCopied(true); } catch { window.prompt(copy.copyLink, APP_SHARE_URL); } }}
               className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-[#C9A65D] bg-white px-2 text-xs font-semibold">
