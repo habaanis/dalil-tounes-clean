@@ -1,6 +1,6 @@
 import { applyCertificationFilter } from '../lib/businessCertification';
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { dedupeByAirtableId } from '../lib/dedupeByAirtableId';
 import { useTranslation } from '../lib/i18n';
@@ -132,32 +132,6 @@ const DIRECTORY_NAV_COPY: Record<BusinessCardPreviewLanguage, {
   ru: { search: 'Поиск', businessCenter: 'Деловой центр', professionals: 'Для профессионалов', showDetails: 'Что такое CV Business', hideDetails: 'Скрыть пояснения' },
 };
 
-const PROFESSIONAL_FAQ = [
-  {
-    question: 'Est-ce que Dalil remplace Google Business ?',
-    answer: "Non. Dalil Tounes ne remplace pas Google Business, Facebook, Instagram, LinkedIn ou votre site web. La plateforme les complète en réunissant les informations utiles dans une fiche claire pensée pour la Tunisie.",
-  },
-  {
-    question: 'Puis-je conserver mon site web ?',
-    answer: "Oui. Votre site web reste important. La fiche Dalil Tounes peut au contraire aider vos visiteurs à retrouver votre site officiel, vos réseaux sociaux, vos coordonnées et vos informations pratiques.",
-  },
-  {
-    question: 'Comment mettre ma fiche à jour ?',
-    answer: "L'objectif est de permettre aux entreprises de vérifier, compléter et mettre à jour leurs informations afin que la fiche reste fiable pour les futurs clients.",
-  },
-  {
-    question: 'Pourquoi créer une fiche professionnelle ?',
-    answer: "Parce qu'une fiche complète rassure les visiteurs. Elle montre votre activité, vos informations utiles, vos horaires, vos moyens de contact et facilite le premier échange.",
-  },
-  {
-    question: 'Les artisans peuvent-ils rejoindre Dalil Tounes ?',
-    answer: "Oui. La page s'adresse aussi aux artisans, indépendants, commerçants, professions libérales, PME et entreprises qui souhaitent être trouvés plus facilement.",
-  },
-  {
-    question: 'Les commerçants sont-ils concernés ?',
-    answer: "Oui. Un commerce peut utiliser sa fiche pour présenter ses horaires, sa localisation, ses photos, ses réseaux sociaux, son site web et ses moyens de contact.",
-  },
-];
 
 function SectionIntro({
   eyebrow,
@@ -328,9 +302,6 @@ function isPaidSubscription(statut_abonnement: string | null | undefined): boole
   return s.includes('artisan') || s.includes('premium') || s.includes('elite') || s.includes('custom') || s.includes('personnalis');
 }
 
-function hasActivity(business: Record<string, any>): boolean {
-  return !!(business.imageUrl || business.logoUrl || (business.description && business.description.trim()) || business.horaires_ok);
-}
 
 // A CV published on Dalil Tounes is the primary trust and visibility signal.
 // A paid subscription without a published CV does not by itself outrank user reviews.
@@ -394,15 +365,12 @@ async function fetchAllDirectoryRows(query: any): Promise<{ data: any[]; error: 
 export const Businesses = ({
   showSuggestionForm = false,
   onCloseSuggestionForm,
-  onNavigate,
   initialSearchKeyword = '',
-  initialSearchCity = '',
-  onClearSearch
+  initialSearchCity = ''
 }: BusinessesProps) => {
   const { language } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const t = useTranslation(language);
   const pageT = getBusinessesPageTranslations(language);
   const directoryCopy = DIRECTORY_NAV_COPY[language as BusinessCardPreviewLanguage] ?? DIRECTORY_NAV_COPY.fr;
@@ -427,11 +395,11 @@ export const Businesses = ({
   const [pendingSearch, setPendingSearch] = useState(false);
   const pendingSearchRef = useRef(false);
   const [premiumJobs, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
-  const [loadingPremiumJobs, setLoadingPremiumJobs] = useState(false);
+  const [, setLoadingPremiumJobs] = useState(false);
   const [filterPremium, setFilterPremium] = useState(false);
   const [filterCommerceLocal, setFilterCommerceLocal] = useState(false);
   const [filterStatutCarte, setFilterStatutCarte] = useState<'' | 'certifie' | 'non_certifie'>('');
-  const [availableCategories, setAvailableCategories] = useState<Array<{id: string, label: string, count: number}>>([]);
+  const [, setAvailableCategories] = useState<Array<{id: string, label: string, count: number}>>([]);
   const [selectedChipCategories, setSelectedChipCategories] = useState<string[]>([]);
   useEffect(() => { setResultPage(0); }, [
     searchTerm, selectedBusinessId, selectedCity, selectedCategory, pageCategorie,
@@ -583,19 +551,7 @@ export const Businesses = ({
   }, [businesses, searchTerm]);
 
   // Handler pour les chips
-  const handleToggleChipCategory = (categoryId: string) => {
-    setSelectedChipCategories((prev) => {
-      if (prev.includes(categoryId)) {
-        return prev.filter((id) => id !== categoryId);
-      } else {
-        return [...prev, categoryId];
-      }
-    });
-  };
 
-  const handleClearAllChips = () => {
-    setSelectedChipCategories([]);
-  };
 
   // Filtrer les résultats selon les chips sélectionnés
   const chipFilteredBusinesses = selectedChipCategories.length > 0
@@ -754,25 +710,6 @@ export const Businesses = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchPremiumJobs = async () => {
-    try {
-      setLoadingPremiumJobs(true);
-      const { data, error } = await supabase
-        .from(Tables.JOB_POSTINGS)
-        .select('*')
-        .eq('statut', 'active')
-        .eq('est_premium', true)
-        .order('created_at', { ascending: false })
-        .limit(6);
-
-      if (error) throw error;
-      setPremiumJobs(data || []);
-    } catch (error) {
-      console.error('Error fetching premium jobs:', error);
-    } finally {
-      setLoadingPremiumJobs(false);
-    }
-  };
 
   // Garde anti-boucle : stocker les dernières valeurs
   const prevSearchRef = useRef({ selectedBusinessId: null as string | null, searchTerm: '', selectedCity: '', selectedCategory: '', pageCategorie: null as string | null, filterPremium: false, filterCommerceLocal: false, filterStatutCarte: '' as '' | 'certifie' | 'non_certifie' });
@@ -1283,7 +1220,6 @@ export const Businesses = ({
     }
   };
 
-  const categories = Array.isArray(businesses) ? [...new Set(businesses.map((b) => b.category).filter(Boolean))].sort() : [];
 
   // Final safeguard applies to all result paths, including filter chips and cache.
   // Stable sort leaves the relevance order untouched INSIDE each presentation tier.
