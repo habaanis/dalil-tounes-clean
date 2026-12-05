@@ -1,3 +1,4 @@
+import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
 import BusinessAgendaAccount, { BusinessAgendaAccessStatus, businessAgendaPilotScopeId, useBusinessAgendaPilotAccess } from '../components/business-agenda/BusinessAgendaAccount';
@@ -590,6 +591,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
           </div>
         </div>
       </div>
+      {clientAppMode && <div className="mx-auto max-w-xl pb-6"><PlatformLegalLinks language={language} /></div>}
     </div>
   );
 }
