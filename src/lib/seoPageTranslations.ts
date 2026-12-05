@@ -18,8 +18,8 @@ export type SeoPageTranslations = {
   otherGovernorates: string;
   associatedTrades: string;
   popularTrades: string;
-  sectorByCity: string;
-  specializationsAvailable: string;
+  sectorByCity: (sectorLabel: string) => string;
+  specializationsAvailable: (cityLabel: string) => string;
   tradesInSector: (sectorLabel: string) => string;
   citiesInGovernorate: (governorateLabel: string) => string;
   sectorTrades: (sectorLabel: string) => string;
@@ -201,7 +201,7 @@ const translations: Record<Language, SeoPageTranslations> = {
     faqWhatBusinessesGovernorate: (g) => `Quels types d'entreprises trouve-t-on dans le gouvernorat de ${g} ?`,
     faqWhatBusinessesGovernorateAnswer: (g) => `Dalil Tounes référence tous types d'entreprises dans le gouvernorat de ${g} : professionnels de santé, artisans, commerces, restaurants, services juridiques et bien plus encore.`,
     faqFindGovernorateProfessional: (g) => `Comment trouver un professionnel dans le gouvernorat de ${g} ?`,
-    faqFindGovernorateProfessionalAnswer: (g, citiesList) => `Utilisez la barre de recherche Dalil Tounes ou parcourez les villes et métiers ci-dessous. Vous pouvez filtrer par ville${citiesList ? ` (${citiesList}...)` : ''} ou par métier.`,
+    faqFindGovernorateProfessionalAnswer: (_g, citiesList) => `Utilisez la barre de recherche Dalil Tounes ou parcourez les villes et métiers ci-dessous. Vous pouvez filtrer par ville${citiesList ? ` (${citiesList}...)` : ''} ou par métier.`,
     faqHowManyCitiesGovernorate: (g) => `Combien de villes sont référencées dans le gouvernorat de ${g} ?`,
     faqHowManyCitiesGovernorateAnswer: (count, g, citiesList) => `Dalil Tounes couvre ${count} villes dans le gouvernorat de ${g}, dont ${citiesList}. De nouvelles localités sont ajoutées régulièrement.`,
 
@@ -306,7 +306,7 @@ const translations: Record<Language, SeoPageTranslations> = {
     faqWhatBusinessesGovernorate: (g) => `ما أنواع المؤسسات الموجودة في ولاية ${g}؟`,
     faqWhatBusinessesGovernorateAnswer: (g) => `يسجل دليل تونس جميع أنواع المؤسسات في ولاية ${g}: مهنيون صحيون، حرفيون، متاجر، مطاعم، خدمات قانونية والمزيد.`,
     faqFindGovernorateProfessional: (g) => `كيف تجد محترفا في ولاية ${g}؟`,
-    faqFindGovernorateProfessionalAnswer: (g, citiesList) => `استخدم شريط البحث في دليل تونس أو تصفح المدن والمهن أدناه. يمكنك التصفية حسب المدينة${citiesList ? ` (${citiesList}...)` : ''} أو حسب المهنة.`,
+    faqFindGovernorateProfessionalAnswer: (_g, citiesList) => `استخدم شريط البحث في دليل تونس أو تصفح المدن والمهن أدناه. يمكنك التصفية حسب المدينة${citiesList ? ` (${citiesList}...)` : ''} أو حسب المهنة.`,
     faqHowManyCitiesGovernorate: (g) => `كم عدد المدن المسجلة في ولاية ${g}؟`,
     faqHowManyCitiesGovernorateAnswer: (count, g, citiesList) => `يغطي دليل تونس ${count} مدن في ولاية ${g}، منها ${citiesList}. تتم إضافة مواقع جديدة بانتظام.`,
 
@@ -411,7 +411,7 @@ const translations: Record<Language, SeoPageTranslations> = {
     faqWhatBusinessesGovernorate: (g) => `What types of businesses are found in the governorate of ${g}?`,
     faqWhatBusinessesGovernorateAnswer: (g) => `Dalil Tounes lists all types of businesses in the governorate of ${g}: health professionals, artisans, shops, restaurants, legal services, and much more.`,
     faqFindGovernorateProfessional: (g) => `How to find a professional in the governorate of ${g}?`,
-    faqFindGovernorateProfessionalAnswer: (g, citiesList) => `Use the Dalil Tounes search bar or browse the cities and trades below. You can filter by city${citiesList ? ` (${citiesList}...)` : ''} or by trade.`,
+    faqFindGovernorateProfessionalAnswer: (_g, citiesList) => `Use the Dalil Tounes search bar or browse the cities and trades below. You can filter by city${citiesList ? ` (${citiesList}...)` : ''} or by trade.`,
     faqHowManyCitiesGovernorate: (g) => `How many cities are listed in the governorate of ${g}?`,
     faqHowManyCitiesGovernorateAnswer: (count, g, citiesList) => `Dalil Tounes covers ${count} cities in the governorate of ${g}, including ${citiesList}. New locations are added regularly.`,
 
@@ -516,7 +516,7 @@ const translations: Record<Language, SeoPageTranslations> = {
     faqWhatBusinessesGovernorate: (g) => `Quali tipi di attività si trovano nel governatorato di ${g}?`,
     faqWhatBusinessesGovernorateAnswer: (g) => `Dalil Tounes registra tutti i tipi di attività nel governatorato di ${g}: professionisti sanitari, artigiani, negozi, ristoranti, servizi legali e molto altro.`,
     faqFindGovernorateProfessional: (g) => `Come trovare un professionista nel governatorato di ${g}?`,
-    faqFindGovernorateProfessionalAnswer: (g, citiesList) => `Usa la barra di ricerca Dalil Tounes o sfoglia le città e i mestieri qui sotto. Puoi filtrare per città${citiesList ? ` (${citiesList}...)` : ''} o per mestiere.`,
+    faqFindGovernorateProfessionalAnswer: (_g, citiesList) => `Usa la barra di ricerca Dalil Tounes o sfoglia le città e i mestieri qui sotto. Puoi filtrare per città${citiesList ? ` (${citiesList}...)` : ''} o per mestiere.`,
     faqHowManyCitiesGovernorate: (g) => `Quante città sono registrate nel governatorato di ${g}?`,
     faqHowManyCitiesGovernorateAnswer: (count, g, citiesList) => `Dalil Tounes copre ${count} città nel governatorato di ${g}, tra cui ${citiesList}. Nuove località vengono aggiunte regolarmente.`,
 
@@ -621,7 +621,7 @@ const translations: Record<Language, SeoPageTranslations> = {
     faqWhatBusinessesGovernorate: (g) => `Какие типы компаний есть в губернаторстве ${g}?`,
     faqWhatBusinessesGovernorateAnswer: (g) => `Dalil Tounes регистрирует все типы компаний в губернаторстве ${g}: медицинских работников, ремесленников, магазины, рестораны, юридические услуги и многое другое.`,
     faqFindGovernorateProfessional: (g) => `Как найти профессионала в губернаторстве ${g}?`,
-    faqFindGovernorateProfessionalAnswer: (g, citiesList) => `Используйте строку поиска Dalil Tounes или просмотрите города и профессии ниже. Вы можете фильтровать по городу${citiesList ? ` (${citiesList}...)` : ''} или по профессии.`,
+    faqFindGovernorateProfessionalAnswer: (_g, citiesList) => `Используйте строку поиска Dalil Tounes или просмотрите города и профессии ниже. Вы можете фильтровать по городу${citiesList ? ` (${citiesList}...)` : ''} или по профессии.`,
     faqHowManyCitiesGovernorate: (g) => `Сколько городов зарегистрировано в губернаторстве ${g}?`,
     faqHowManyCitiesGovernorateAnswer: (count, g, citiesList) => `Dalil Tounes охватывает ${count} город${count === 1 ? '' : count < 5 ? 'а' : 'ов'} в губернаторстве ${g}, включая ${citiesList}. Новые локации добавляются регулярно.`,
 

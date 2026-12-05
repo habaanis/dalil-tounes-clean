@@ -66,19 +66,13 @@ export const Layout = ({ children }: LayoutProps) => {
   const isAdmin = useVerifiedAdmin();
 
   // PWA install banner state
-  const [deferredPrompt, setDeferredPrompt] = useState<InstallPromptEvent | null>(
+  const [, setDeferredPrompt] = useState<InstallPromptEvent | null>(
     () => (window as InstallPromptWindow).__dalilInstallPrompt || null,
   );
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [showInstallGuide, setShowInstallGuide] = useState<'android' | 'desktop' | null>(null);
   const [pwaInstalled, setPwaInstalled] = useState(false);
 
-  const pwaDetectPlatform = (): 'android' | 'ios' | 'other' => {
-    const ua = navigator.userAgent || '';
-    if (/android/i.test(ua)) return 'android';
-    if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-    return 'other';
-  };
 
   useEffect(() => {
     if (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone) {
@@ -104,26 +98,6 @@ export const Layout = ({ children }: LayoutProps) => {
     };
   }, []);
 
-  const handleInstallApp = async () => {
-    const platform = pwaDetectPlatform();
-    if (platform === 'ios') { setShowIOSGuide(true); return; }
-    const promptEvent = deferredPrompt || (window as InstallPromptWindow).__dalilInstallPrompt || null;
-    if (promptEvent) {
-      try {
-        await promptEvent.prompt();
-        const { outcome } = await promptEvent.userChoice;
-        if (outcome === 'accepted') setPwaInstalled(true);
-        else setShowInstallGuide(platform === 'android' ? 'android' : 'desktop');
-      } catch {
-        setShowInstallGuide(platform === 'android' ? 'android' : 'desktop');
-      } finally {
-        (window as InstallPromptWindow).__dalilInstallPrompt = undefined;
-        setDeferredPrompt(null);
-      }
-      return;
-    }
-    setShowInstallGuide(platform === 'android' ? 'android' : 'desktop');
-  };
 
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -222,9 +196,6 @@ export const Layout = ({ children }: LayoutProps) => {
       window.dispatchEvent(new CustomEvent('dalil-open-home-section',{detail:{sectionId}}));
       window.requestAnimationFrame(()=>document.getElementById(sectionId)?.scrollIntoView({behavior:'smooth',block:'start'}));
     }
-  };
-  const toggleMenu = (label: string) => {
-    setOpenMenu(openMenu === label ? null : label);
   };
 
   const handleNavClick = (path: string) => {

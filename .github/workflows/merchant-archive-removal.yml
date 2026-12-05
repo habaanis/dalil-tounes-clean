@@ -1,0 +1,32 @@
+name: Dalil merchant archive removal isolated checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/boutique/BoutiqueCustomerOrders.tsx'
+      - 'supabase/functions/dalil-boutique-merchant-orders/**'
+      - 'docs/sql/dalil-merchant-archive-removal-proposed.sql'
+      - 'scripts/test-merchant-order-management*.mjs'
+      - 'scripts/boutique-order-actions.test.mjs'
+      - '.github/workflows/merchant-archive-removal.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test-merchant-order-management.mjs
+      - run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.15 react-test-renderer@18.3.1
+      - run: node scripts/test-merchant-order-management-sql.mjs
+      - run: node scripts/boutique-order-actions.test.mjs
+      - run: npx eslint src/components/boutique/BoutiqueCustomerOrders.tsx --max-warnings 0
+      - run: npm run build

@@ -15,13 +15,15 @@ function ready(v:unknown,d:Draft,revision:number):v is Ready{
  const r=v as Partial<Ready>;
  return r.status==='ready'&&r.draftId===d.id&&r.revision===revision&&r.channel===d.channel&&r.title===d.title&&typeof r.body==='string'&&r.body.length<=4000&&typeof r.receipt==='string'&&/^[a-f0-9]{64}$/.test(r.receipt)&&r.sent===false&&r.deliveryVerified===false;
 }
+// Reject control characters without disabling the project's lint rule.
+const hasControl=(value:string)=>Array.from(value).some(ch=>{const code=ch.charCodeAt(0);return code<32||code===127;});
 function safeComposer(value:unknown,channel:Draft['channel']):value is string{
- if(typeof value!=='string'||value.length>8000||/[\x00-\x1f\x7f]/.test(value))return false;
+ if(typeof value!=='string'||value.length>8000||hasControl(value))return false;
  try{
   const u=new URL(value);
   if(channel==='whatsapp')return u.origin==='https://wa.me'&&u.protocol==='https:'&&!u.username&&!u.password&&!u.hash&&/^\/[1-9]\d{6,14}$/.test(u.pathname)&&[...u.searchParams.keys()].join(',')==='text';
   if(u.protocol!=='mailto:'||u.host||u.hash||[...u.searchParams.keys()].join(',')!=='subject,body')return false;
-  const to=decodeURIComponent(u.pathname);return /^[^\s,;<>@]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(to)&&!/[\x00-\x1f\x7f]/.test(u.searchParams.get('subject')||'');
+  const to=decodeURIComponent(u.pathname);return /^[^\s,;<>@]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(to)&&!hasControl(to)&&!hasControl(u.searchParams.get('subject')||'');
  }catch{return false;}
 }
 export default function BusinessCommunicationsManualPanel({draft,revision,language,prepare,openComposer}:{draft:Draft;revision:number;language:Locale;prepare:ManualPrepare;openComposer:ManualOpen}){

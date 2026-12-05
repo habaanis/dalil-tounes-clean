@@ -213,12 +213,12 @@ export default function BusinessShowcaseLienoraEnhanced() {
     && String(business?.ville || '').toLowerCase() === 'sousse';
   const images = (String(business?.['image_url'] || '').match(/https:\/\/[^\s,]+/g) || []).map(url => url.trim());
   const pilotProducts: BoutiqueProduct[] = boutiqueDemo
-    ? [
+    ? ([
       { id: 'mariage', title: 'Buffet de mariage', imageUrl: images[1], currency: 'TND', mode: 'quote', description: 'Prestation traiteur sur mesure — devis personnalisé.' },
       { id: 'plateaux', title: 'Plateaux traiteur', imageUrl: images[3], currency: 'TND', mode: 'quote', description: 'Pour vos événements et repas professionnels.' },
       { id: 'dessert', title: 'Desserts à l’assiette', imageUrl: images[0], currency: 'TND', mode: 'quote', description: 'Créations et desserts selon votre événement.' },
       { id: 'bouchees', title: 'Amuse-bouches', imageUrl: images[4], currency: 'TND', mode: 'quote', description: 'Pièces cocktail et propositions sur mesure.' },
-    ].filter(product => Boolean(product.imageUrl))
+    ] satisfies BoutiqueProduct[]).filter(product => Boolean(product.imageUrl))
     : [];
   const typedCatalogue=pilotCatalogue?.scopeId===business?.id?pilotCatalogue:null;
   const visibleProducts = boutiqueDemo ? pilotProducts : typedCatalogue ? typedCatalogue.products : approvedBoutiqueProducts.length ? approvedBoutiqueProducts : products;

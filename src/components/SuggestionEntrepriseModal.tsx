@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, ArrowLeft, Building2 } from 'lucide-react';
+import { X, Send, Building2 } from 'lucide-react';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../lib/supabaseClient';
 import { Toast } from './Toast';
 import { useFormTranslation } from '../hooks/useFormTranslation';
@@ -63,10 +63,8 @@ export const SuggestionEntrepriseModal = ({ isOpen, onClose }: SuggestionEntrepr
           formData.emailSuggesteur2.trim() ? `Email2: ${formData.emailSuggesteur2.trim()} (clean: ${cleanEmail(formData.emailSuggesteur2)})` : '',
         ].filter(Boolean).join('\n') || null,
         type_demande: 'suggestion',
+        submission_lang,
       };
-
-      // Ajouter submission_lang
-      suggestionData.submission_lang = submission_lang;
 
       // Validation des champs obligatoires
       if (!suggestionData.nom_entreprise || !suggestionData.secteur) {

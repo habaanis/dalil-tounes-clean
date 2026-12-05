@@ -1,0 +1,89 @@
+name: Opportunites - recette isolee
+on:
+  push:
+    branches:
+      - preview/opportunites-commerciales-site
+      - preview/opportunites-commerciales-app
+    paths:
+      - '.github/workflows/opportunites-recette.yml'
+      - 'docs/recette/**'
+      - 'api/recette-opportunites.mjs'
+      - 'scripts/test-business-needs-pilot*.mjs'
+      - 'src/**'
+      - 'src/lib/businessNeedPilotTranslations.ts'
+      - 'src/components/BusinessNeedForm.tsx'
+      - 'src/components/BusinessNeedsPilotAdmin.tsx'
+      - 'src/pages/AdminBusinessNeeds.tsx'
+      - 'src/components/business-connect/BusinessOpportunityPushAlerts.tsx'
+      - 'src/components/business-connect/BusinessConnectAccount.tsx'
+      - 'public/service-worker.js'
+      - 'src/components/AlerteRechercheForm.tsx'
+      - 'src/pages/CitizensServices.tsx'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: opportunites-recette-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  recette:
+    if: github.ref_name == 'preview/opportunites-commerciales-site' || github.ref_name == 'preview/opportunites-commerciales-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout sans identifiants persistants
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tests JavaScript (donnees fictives)
+        run: |
+          node --version
+          node --test scripts/test-business-needs-pilot.mjs scripts/test-business-needs-pilot-workflow.mjs scripts/test-business-needs-pilot-mobile.mjs docs/recette/test-opportunites-commerciales-gateway.mjs docs/recette/test-opportunites-push-worker.mjs docs/recette/test-opportunites-http.mjs docs/recette/test-hosted-opportunities.mjs
+      - name: PostgreSQL local et temporaire
+        run: |
+          set -euo pipefail
+          docker run -d --name dalil-recipe-db -e POSTGRES_PASSWORD=fixture_only -e POSTGRES_DB=dalil_opportunities_recipe postgres:17
+          trap 'docker rm -f dalil-recipe-db >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if docker exec dalil-recipe-db pg_isready -U postgres -d dalil_opportunities_recipe; then break; fi
+            sleep 2
+          done
+          docker exec dalil-recipe-db pg_isready -U postgres -d dalil_opportunities_recipe
+          docker exec dalil-recipe-db mkdir -p /recipe
+          docker cp docs/recette/. dalil-recipe-db:/recipe/
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-commerciales-backend.sql
+          bash docs/recette/test-opportunites-concurrence.sh dalil-recipe-db
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-emploi-recommandations.sql
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunites-push.sql
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/opportunites-commerciales-hosted-rpc.sql
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF has_function_privilege('authenticated','public.dalil_opportunities_pilot_dispatch(text,jsonb)','EXECUTE') OR has_function_privilege('anon','public.dalil_opportunities_worker_dispatch(text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'dispatcher_exposed'; END IF; END \$\$;"
+          bash docs/recette/test-opportunites-auth.sh dalil-recipe-db
+          bash docs/recette/test-hosted-opportunities.sh dalil-recipe-db
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_recipe -v ON_ERROR_STOP=1 -f /recipe/test-private-opportunity-transport.sql
+          docker exec dalil-recipe-db createdb -U postgres dalil_opportunities_release_recipe
+          docker exec dalil-recipe-db psql -X -U postgres -d dalil_opportunities_release_recipe -v ON_ERROR_STOP=1 -f /recipe/test-opportunity-release.sql
+      - name: Installer les dependances verrouillees
+        if: ${{ !cancelled() }}
+        id: deps
+        run: npm ci --no-audit --no-fund
+      - name: Tests historiques de notation
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: node --experimental-strip-types --test src/lib/ratingUtils.test.ts scripts/test-opportunity-transport-trial-route.mjs
+      - name: Verification TypeScript
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Compilation Vite de la recette
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: fictitious-test-key-not-a-secret
+          VITE_BUSINESS_NEEDS_PILOT_PREVIEW: 'true'
+        run: npx --no-install vite build --mode business-needs-pilot
+
+      - name: Tests navigateur et service worker (application fermee)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.0
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          node scripts/test-business-needs-pilot-push-browser.mjs

@@ -30,14 +30,8 @@ export default function SimpleJobCard({ job, onClick }: SimpleJobCardProps) {
     return diffInDays <= 7;
   };
 
-  const truncateDescription = (text: string, maxLength: number = 150) => {
-    if (text.length <= maxLength) return text;
-    return text.substring(0, maxLength) + '...';
-  };
-
-  const displayDescription = job.description_poste || job.description || '';
   const displayContractType = job.type_contrat || job.contract_type;
-  const isPremium = job.is_premium;
+  const isPremium = job.est_premium;
 
   return (
     <div

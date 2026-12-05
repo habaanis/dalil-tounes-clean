@@ -212,3 +212,20 @@ await test('Replaying a deleted request returns 410 and cannot recreate it or no
   assert.equal(rpcCalls.length, 0);
 });
 console.log(`${passed} merchant order protection and endpoint tests passed.`);
+
+await test('Archived protected completed requests can be hidden, never deleted',()=>{
+ const archived={...clean,status:'completed',archived_at:'2026-12-05T00:00:00Z'};
+ assert.equal(orderCapabilities(archived).can_hide,true);
+ assert.equal(orderCapabilities(archived).can_delete,false);
+ assert.equal(orderCapabilities({...archived,payment_status:'pending'}).can_hide,false);
+ const hidden=orderCapabilities({...archived,merchant_removed_at:'2026-12-05T01:00:00Z'});
+ assert.equal(hidden.can_hide,false);assert.equal(hidden.can_restore,false);assert.equal(hidden.can_delete,false);
+ assert.equal(orderCapabilities(clean).can_hide,false);
+});
+
+await test('Hide requires confirmation and forwards exact owner and revision',async()=>{
+ reset();assert.equal((await handler(request({action:'hide',profileId:company,id:orderId,expectedUpdatedAt:updatedAt}))).status,400);assert.equal(rpcCalls.length,0);
+ rpcAnswer=()=>({data:{id:orderId,action:'hide',status:'completed',merchant_removed_at:updatedAt},error:null});
+ const result=await handler(request({action:'hide',profileId:company,id:orderId,expectedUpdatedAt:updatedAt,confirmDelete:true}));
+ assert.equal(result.status,200);assert.equal(rpcCalls[0].args.p_user_id,actor);assert.equal(rpcCalls[0].args.p_action,'hide');assert.equal(rpcCalls[0].args.p_expected_updated_at,updatedAt);
+});

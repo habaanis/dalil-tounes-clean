@@ -1,3 +1,4 @@
+import PlatformLegalLinks from './PlatformLegalLinks';
 import {serviceButtonLabel,type ServiceLabels} from '../lib/businessServiceLabels';
 import { isCertifiedBusiness, CERTIFIED_LABEL } from '../lib/businessCertification';
 import { cachedShowcaseRecord, rememberShowcaseRecord } from '../lib/showcaseRecordCache';
@@ -1139,7 +1140,7 @@ export default function BusinessShowcaseLienoraDetail({
     ? 'noopener noreferrer'
     : 'noopener noreferrer sponsored';
   const shortShareUrl = isDedicatedClientRoute
-    ? buildClientCvUrl(business, language, activePalette)
+    ? buildClientCvUrl(business, language, activePalette ?? undefined)
     : buildShortShareUrl(business) || canonicalUrl;
   const richShareUrl = isDedicatedClientRoute
     ? shortShareUrl
@@ -1738,6 +1739,7 @@ export default function BusinessShowcaseLienoraDetail({
             <VisitorSuggestions source="app"/>
           </div>
         )}
+        {!embeddedPreview && isClientAppMode && <PlatformLegalLinks language={language} color="#544428" />}
         {selectedImage && (
           <GalleryLightbox
             images={galleryItems}
@@ -2021,6 +2023,7 @@ export default function BusinessShowcaseLienoraDetail({
             <img src="/images/logo_dalil_tounes_crop.png" alt="" />
             Dalil Tounes
           </p>
+          {!embeddedPreview && isClientAppMode && <PlatformLegalLinks language={language} color="var(--dt-copy, #544428)" />}
         </article>
 
         {!embeddedPreview && !isClientAppMode && capabilities.showSimilarBusinesses && (

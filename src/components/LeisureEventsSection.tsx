@@ -1,6 +1,6 @@
 import React from 'react';
-import { MapPin, Palette, PartyPopper, Utensils, Building, Mountain, Dumbbell } from 'lucide-react';
-import { SECTEURS_CONFIG } from '../lib/cultureEventCategories';
+import { MapPin, PartyPopper, Utensils, Building, Mountain, Dumbbell } from 'lucide-react';
+import '../lib/cultureEventCategories';
 import { useLanguage } from '../context/LanguageContext';
 import { t, type Lang } from '../lib/i18n';
 

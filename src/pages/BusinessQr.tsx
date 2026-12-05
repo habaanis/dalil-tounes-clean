@@ -1,9 +1,10 @@
+import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessConnectPublicShare from '../components/business-connect/BusinessConnectPublicShare';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { supabase, supabaseUrl } from '../lib/supabaseClient';
-import { buildEntrepriseUrl, buildShortSharePath, generateSlug } from '../lib/slugify';
+import { generateSlug } from '../lib/slugify';
 import { getLogoUrl } from '../lib/logoUtils';
 import { mapSubscriptionToTier } from '../lib/subscriptionTiers';
 import { HERO_IMAGE_URL } from '../constants/images';
@@ -310,10 +311,6 @@ export default function BusinessQr() {
     };
   }, []);
 
-  const cvPath = useMemo(
-    () => business ? buildShortSharePath(business) || buildEntrepriseUrl(business) : '/entreprises',
-    [business],
-  );
   const displayName = business
     ? String(getMultilingualField(business, 'nom', language) || business.nom)
     : '';
@@ -576,6 +573,7 @@ export default function BusinessQr() {
         palette={paletteTheme.id}
         interactive
       />
+      <PlatformLegalLinks language={language} color={paletteTheme.muted} />
     </main>
   );
 }

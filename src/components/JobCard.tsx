@@ -1,5 +1,5 @@
-import React from 'react';
-import { Building2, MapPin, Clock, Briefcase, Award } from 'lucide-react';
+import 'react';
+import { Building2, MapPin, Clock, Award } from 'lucide-react';
 import { JobPosting } from '../hooks/useJobSearch';
 import { useLanguage } from '../context/LanguageContext';
 import { useTranslation } from '../lib/i18n';

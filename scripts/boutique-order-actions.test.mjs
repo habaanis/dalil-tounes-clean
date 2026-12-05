@@ -17,6 +17,8 @@ const bundle = await build({
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic',
   external: ['react', 'react/jsx-runtime'],
   plugins: [{ name: 'order-api-fixture', setup(builder) {
+    builder.onResolve({ filter: /LanguageContext$/ }, () => ({ path: 'language', namespace: 'order-language-fixture' }));
+    builder.onLoad({ filter: /.*/, namespace: 'order-language-fixture' }, () => ({ loader: 'js', contents: "export const useLanguage=()=>({language:'fr'});" }));
     builder.onResolve({ filter: /supabaseClient$/ }, () => ({ path: 'supabase', namespace: 'order-api-fixture' }));
     builder.onLoad({ filter: /.*/, namespace: 'order-api-fixture' }, () => ({ loader: 'js', contents: `
       export const supabaseUrl = 'https://orders.example.invalid';
@@ -64,7 +66,7 @@ globalThis.fetch = async (url, request) => {
   state.calls.push(input);
   assert.equal(input.profileId, profileId);
   if (input.action === 'list') {
-    const orders = state.orders.filter(row => !row.deleted_at && Boolean(row.archived_at) === input.archived);
+    const orders = state.orders.filter(row => !row.deleted_at && !row.merchant_removed_at && Boolean(row.archived_at) === input.archived);
     return respond({ profileId, archived: input.archived, orders, total: orders.length, hasMore: false });
   }
   if (state.waitForMutation) await state.waitForMutation;
@@ -83,6 +85,8 @@ globalThis.fetch = async (url, request) => {
   } else if (input.action === 'archive') {
     assert.ok(row.can_archive);
     Object.assign(row, { archived_at: changedTimestamp, updated_at: changedTimestamp, can_archive: false, can_restore: true });
+  } else if (input.action === 'hide') {
+    assert.equal(input.confirmDelete,true);assert.ok(row.can_hide);row.merchant_removed_at=changedTimestamp;
   } else if (input.action === 'restore') {
     assert.ok(row.can_restore);
     Object.assign(row, { archived_at: null, updated_at: changedTimestamp, can_archive: true, can_restore: false });
@@ -177,6 +181,14 @@ try {
   assert.equal(renderer.root.findAllByType('article').length, 0);
   assert.match(textContent(renderer.root.findByType('summary')), /Commandes archivées \(0\)/);
   pass('Archived eligible requests retain Restore/Delete and disappear from archives after confirmed deletion');
+  const protectedArchive=order('completed',{archived_at:initialTimestamp,can_archive:false,can_restore:true,can_delete:false,can_hide:true});
+  await fixture([protectedArchive],{confirm:false});
+  assert.deepEqual(options(protectedArchive),['','restore','hide']);
+  await choose(protectedArchive,'hide');assert.equal(mutations().length,0);
+  state.confirm=true;await choose(protectedArchive,'hide');
+  assert.equal(mutations().length,1);assert.equal(renderer.root.findAllByType('article').length,0);
+  assert.equal(state.orders[0].status,'completed');assert.equal(state.orders[0].customer_contact,protectedArchive.customer_contact);
+  pass('Protected archive: confirm then hide, no data redaction');
 
   for (const mode of ['serverError', 'wrongStatus', 'missingDeletion', 'wrongProfile']) {
     const row = order('received');

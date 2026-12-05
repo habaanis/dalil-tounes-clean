@@ -2,7 +2,7 @@ import { Phone, MapPin, Users, Clock, Star, Ambulance, Car } from 'lucide-react'
 import { motion } from 'framer-motion';
 import SignatureCard from './SignatureCard';
 import { useLanguage } from '../context/LanguageContext';
-import { useTranslationExtended } from '../lib/useTranslationExtended';
+import { getTranslation, useTranslationExtended } from '../lib/useTranslationExtended';
 
 interface MedicalTransportCardProps {
   provider: {
@@ -90,7 +90,7 @@ export default function MedicalTransportCard({ provider }: MedicalTransportCardP
           {isTaxi && provider.capacite_passagers && (
             <div className={`flex items-center gap-2 text-sm ${isPremium ? 'text-gray-200' : 'text-gray-700'}`}>
               <Users className={`w-4 h-4 ${isPremium ? 'text-[#D4AF37]' : 'text-gray-500'}`} />
-              <span className="font-medium">{te.interpolate(mt.cardCapacity, { count: provider.capacite_passagers })}</span>
+              <span className="font-medium">{te.interpolate(mt.cardCapacity ?? getTranslation('fr', 'medicalTransport.cardCapacity'), { count: provider.capacite_passagers })}</span>
             </div>
           )}
 
