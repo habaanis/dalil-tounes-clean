@@ -28,6 +28,7 @@ jobs:
           node scripts/test-business-communications-sharing.mjs
           node scripts/test-business-communications-workspace.mjs
           node scripts/test-business-communications-persistence.mjs
+          node scripts/test-business-communications-persistent-workspace.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
@@ -41,6 +42,7 @@ jobs:
     timeout-minutes: 10
     env:
       VITE_BUSINESS_COMMUNICATIONS_PILOT: 'false'
+      VITE_BUSINESS_COMMUNICATIONS_PERSISTENCE: 'false'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

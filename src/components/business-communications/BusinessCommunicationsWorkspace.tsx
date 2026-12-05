@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
-import { applyWorkspaceCommand, draftAudience, emptyWorkspace, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
+import { draftAudience, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
+import { useCommunicationsWorkspace } from './useCommunicationsWorkspace';
+import type { PersistenceStore } from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
 import type { CommunicationsBrand, CommunicationsContact } from '../../lib/businessCommunicationsContacts.mjs';
 type Locale='fr'|'en'|'ar';
 type Action=Command extends infer T?T extends Command?Omit<T,'eventId'>:never:never;
@@ -13,27 +15,35 @@ const templates={
  en:{intro:['Business introduction','Hello, I would like to introduce our business.'],quote:['Your quote request','Hello, I am following up on your quote request.'],news:['Our latest offers','Hello, discover our latest offers.'],thanks:['Thank you','Hello, thank you for your trust.']},
  ar:{intro:['التعريف بالنشاط','مرحباً، أود التعريف بنشاطنا.'],quote:['طلب عرض السعر','مرحباً، أتابع معكم طلب عرض السعر.'],news:['مستجداتنا','مرحباً، اكتشفوا مستجداتنا.'],thanks:['شكراً على ثقتكم','مرحباً، شكراً على ثقتكم.']}
 } as const;
+const persistentCopy={
+ fr:{notice:'Conservation privée en recette. Aucun message ne peut être envoyé. L’historique affiche le titre et les contacts actuels des éléments liés.',save:'Enregistrer le brouillon',add:'Ajouter une opportunité',history:'Historique commercial',saved:'Sauvegarde confirmée.',loading:'Chargement du suivi commercial…',saving:'Vérification de la sauvegarde…',error:'Enregistrement ou accès non confirmé. Actualisez le suivi et vérifiez les données avant toute nouvelle tentative.',reload:'Recharger le suivi',draftUpdated:'Brouillon modifié',opportunityUpdated:'Opportunité modifiée'},
+ en:{notice:'Private storage in testing. No sending. History shows the current title and contacts of linked items.',save:'Save draft',add:'Add opportunity',history:'Sales history',saved:'Save confirmed.',loading:'Loading sales follow-up…',saving:'Checking save…',error:'Save or access not confirmed. Refresh and check your data before trying again.',reload:'Reload follow-up',draftUpdated:'Draft updated',opportunityUpdated:'Opportunity updated'},
+ ar:{notice:'حفظ خاص قيد الاختبار. لا إرسال. يعرض السجل العناوين وجهات الاتصال الحالية للعناصر المرتبطة.',save:'حفظ المسودة',add:'إضافة فرصة',history:'السجل التجاري',saved:'تم تأكيد الحفظ.',loading:'جارٍ تحميل المتابعة…',saving:'جارٍ التحقق من الحفظ…',error:'لم يتم تأكيد الحفظ أو الوصول. حدّث المتابعة وتحقق من البيانات قبل المحاولة مجدداً.',reload:'إعادة تحميل المتابعة',draftUpdated:'تم تعديل المسودة',opportunityUpdated:'تم تعديل الفرصة'}
+} as const;
 type Template=keyof typeof templates.fr|'custom';
-export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale}){
+export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>}){
  const t=copy[language],prefix=useId();
  const today=workspaceDay(brand,new Date().toISOString());
- const [state,setState]=useState(()=>emptyWorkspace(scope));
+ const session=useCommunicationsWorkspace({brand,scope,contacts,loadPersistence});
+ const {state,persistent,status}=session;
+ const p=persistentCopy[language], busy=status!=='ready';
  const [audience,setAudience]=useState<'individual'|Group>('individual'),[contactId,setContactId]=useState(''),[channel,setChannel]=useState<Channel>(brand==='Dalil Tounes'?'whatsapp':'email'),[purpose,setPurpose]=useState<Purpose>('marketing'),[template,setTemplate]=useState<Template>('custom'),[title,setTitle]=useState(''),[body,setBody]=useState(''),[date,setDate]=useState('');
  const [oppContact,setOppContact]=useState(''),[oppTitle,setOppTitle]=useState(''),[oppStage,setOppStage]=useState<Stage>('new'),[oppDate,setOppDate]=useState('');
  const [filter,setFilter]=useState(''),[notice,setNotice]=useState<'saved'|'error'|''>(''),[postponeDates,setPostponeDates]=useState<Record<string,string>>({});
  const view=workspaceSummary(state,{scope,contacts,today});
  const ids=draftAudience(contacts,audience,contactId);
  const stageLabel=(s:Stage)=>t[s==='quote'?'quoteStage':s];
- const eventLabel=(e:typeof view.history[number]['event'])=>t[e==='stage'?'stageEvent':e==='done'?'doneEvent':e];
+ const eventLabel=(e:typeof view.history[number]['event'])=>e==='draftUpdated'||e==='opportunityUpdated'?p[e]:t[e==='stage'?'stageEvent':e==='done'?'doneEvent':e];
  const contactName=(id:string)=>{const c=contacts.find(c=>c.id===id);return c?.name||c?.company||t.contact};
  const contactOptions=()=>[...contacts].sort((a,b)=>contactName(a.id).localeCompare(contactName(b.id),language)).map(c=><option key={c.id} value={c.id}>{contactName(c.id)}</option>);
- const run=(command:Action)=>{
-  try{const instant=new Date().toISOString();const next=applyWorkspaceCommand(state,{scope,contacts,today:workspaceDay(brand,instant),instant,command:{...command,eventId:crypto.randomUUID()} as Command});setState(next);setNotice('saved');return true}
-  catch{setNotice('error');return false}
+ const run=async(command:Action)=>{
+  setNotice('');const ok=await session.run({...command,eventId:crypto.randomUUID()} as Command);setNotice(ok?'saved':'error');return ok;
  };
  const inputId=(s:string)=>prefix+s;
  return <details className="bcc-sharing bcc-workspace" data-communications-workspace>
-  <summary>{t.heading}</summary><p className="bcc-eyebrow">{t.notice}</p>
+  <summary>{t.heading}</summary><p className="bcc-eyebrow">{persistent?p.notice:t.notice}</p>
+  {persistent&&<><div className="bcc-actions"><button type="button" disabled={status==='loading'||status==='saving'} onClick={()=>{setNotice('');session.reload()}}>{p.reload}</button></div>{status!=='ready'&&<p role={status==='error'?'alert':'status'}>{p[status]}</p>}</>}
+  {(!persistent||status==='ready'||status==='saving')&&<fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <div className="bcc-stats"><div><small>{t.drafts}</small><strong>{view.stats.drafts}</strong></div><div><small>{t.opportunities}</small><strong>{view.stats.openOpportunities}</strong></div><div><small>{t.due}</small><strong>{view.stats.remindersDue}</strong></div></div>
   <details className="bcc-workspace-section"><summary>{t.newDraft}</summary>
    <label htmlFor={inputId('audience')}>{t.audience}</label><select id={inputId('audience')} value={audience} onChange={e=>setAudience(e.target.value as 'individual'|Group)}><option value="individual">{t.individual}</option>{groups.map(g=><option key={g} value={g}>{t[g]}</option>)}</select>
@@ -46,7 +56,7 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
    <label htmlFor={inputId('body')}>{t.body}</label><textarea id={inputId('body')} value={body} maxLength={2000} rows={4} onChange={e=>setBody(e.target.value)}/>
    <label htmlFor={inputId('date')}>{t.reminder}</label><input id={inputId('date')} type="date" min={today} value={date} onChange={e=>setDate(e.target.value)}/>
    <p className="bcc-eyebrow">{t.permission}</p>
-   <div className="bcc-actions"><button type="button" disabled={!ids.length||ids.length>50||!title.trim()||!body.trim()||(purpose==='request'&&audience!=='individual')} onClick={()=>{if(run({type:'draft',audience,contactId,channel,purpose,title,body,reminderDate:date||null})){setTitle('');setBody('');setDate('');setTemplate('custom')}}}>{t.save}</button></div>
+   <div className="bcc-actions"><button type="button" disabled={!ids.length||ids.length>50||!title.trim()||!body.trim()||(purpose==='request'&&audience!=='individual')} onClick={async()=>{if(await run({type:'draft',audience,contactId,channel,purpose,title,body,reminderDate:date||null})){setTitle('');setBody('');setDate('');setTemplate('custom')}}}>{persistent?p.save:t.save}</button></div>
    {view.drafts.map(d=><div className="bcc-workspace-item" key={d.id}><strong>{d.title}</strong><small>{d.channel==='email'?'E-mail':'WhatsApp'} · {t.preview} · {d.contactIds.length}</small><details><summary>{t.body}</summary><p className="bcc-draft-text">{d.body}</p></details></div>)}
   </details>
   <details className="bcc-workspace-section"><summary>{t.newOpportunity}</summary>
@@ -54,18 +64,19 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
    <label htmlFor={inputId('oppTitle')}>{t.opportunityTitle}</label><input id={inputId('oppTitle')} value={oppTitle} maxLength={100} onChange={e=>setOppTitle(e.target.value)}/>
    <label htmlFor={inputId('oppStage')}>{t.stage}</label><select id={inputId('oppStage')} value={oppStage} onChange={e=>setOppStage(e.target.value as Stage)}>{stages.map(s=><option key={s} value={s}>{stageLabel(s)}</option>)}</select>
    <label htmlFor={inputId('oppDate')}>{t.reminder}</label><input id={inputId('oppDate')} type="date" min={today} value={oppDate} onChange={e=>setOppDate(e.target.value)}/>
-   <div className="bcc-actions"><button type="button" disabled={!oppContact||!oppTitle.trim()} onClick={()=>{if(run({type:'opportunity',contactId:oppContact,title:oppTitle,stage:oppStage,reminderDate:oppDate||null})){setOppTitle('');setOppDate('')}}}>{t.add}</button></div>
+   <div className="bcc-actions"><button type="button" disabled={!oppContact||!oppTitle.trim()} onClick={async()=>{if(await run({type:'opportunity',contactId:oppContact,title:oppTitle,stage:oppStage,reminderDate:oppDate||null})){setOppTitle('');setOppDate('')}}}>{persistent?p.add:t.add}</button></div>
    {view.opportunities.map(o=><div className="bcc-workspace-item" key={o.id}><strong>{o.title}</strong><small>{contactName(o.contactId)}</small><select aria-label={t.stage+' · '+o.title} value={o.stage} onChange={e=>run({type:'stage',id:o.id,stage:e.target.value as Stage})}>{stages.map(s=><option key={s} value={s}>{stageLabel(s)}</option>)}</select></div>)}
   </details>
   <details className="bcc-workspace-section"><summary>{t.reminders}</summary>
    {!view.reminders.length&&<p>{t.empty}</p>}{view.reminders.map(r=><div className="bcc-workspace-item" key={r.id}><strong>{r.title}</strong><small>{r.date} · {t[r.priority]}</small><div className="bcc-actions"><button type="button" onClick={()=>run({type:'reminder',id:r.id,kind:r.kind,action:'done'})}>{t.done}</button></div><label htmlFor={inputId(r.id)}>{t.date}</label><input id={inputId(r.id)} type="date" min={today} value={postponeDates[r.id]||''} onChange={e=>setPostponeDates(v=>({...v,[r.id]:e.target.value}))}/><div className="bcc-actions"><button type="button" disabled={!postponeDates[r.id]||postponeDates[r.id]<=r.date||postponeDates[r.id]<today} onClick={()=>run({type:'reminder',id:r.id,kind:r.kind,action:'postpone',reminderDate:postponeDates[r.id]})}>{t.postpone}</button></div></div>)}
   </details>
-  <details className="bcc-workspace-section"><summary>{t.history}</summary>
+  <details className="bcc-workspace-section"><summary>{persistent?p.history:t.history}</summary>
    <label htmlFor={inputId('filter')}>{t.filter}</label><select id={inputId('filter')} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>{contactOptions()}</select>
    {view.history.filter(h=>!filter||h.contactIds.includes(filter)).map(h=><div className="bcc-workspace-item" key={h.id}><strong>{h.label}</strong><small>{eventLabel(h.event)} · {new Intl.DateTimeFormat(language,{dateStyle:'short',timeStyle:'short',timeZone:brand==='Dalil Tounes'?'Africa/Tunis':'Europe/Paris'}).format(new Date(h.at))}</small></div>)}
    {!view.history.some(h=>!filter||h.contactIds.includes(filter))&&<p>{t.empty}</p>}
   </details>
-  {notice&&<p role="status">{t[notice]}</p>}
-  <div className="bcc-actions"><button type="button" onClick={()=>{if(window.confirm(t.confirm)){setState(emptyWorkspace(scope));setTitle('');setBody('');setDate('');setOppTitle('');setOppDate('');setPostponeDates({});setNotice('')}}}>{t.clear}</button></div>
+  {notice&&status==='ready'&&<p role="status">{persistent&&notice==='saved'?p.saved:t[notice]}</p>}
+  {!persistent&&<div className="bcc-actions"><button type="button" onClick={()=>{if(window.confirm(t.confirm)){session.clearTemporary();setTitle('');setBody('');setDate('');setOppTitle('');setOppDate('');setPostponeDates({});setNotice('')}}}>{t.clear}</button></div>}
+  </fieldset>}
  </details>;
 }

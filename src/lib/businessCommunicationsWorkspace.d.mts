@@ -6,7 +6,7 @@ export type Purpose='marketing'|'request';
 type Reminder={reminderDate:string|null;reminderDone:boolean};
 export type Draft=Reminder&{id:string;contactIds:string[];title:string;body:string;channel:Channel;purpose:Purpose;state:'draft';permission:'unverified';sent:false;deliveryVerified:false};
 export type Opportunity=Reminder&{id:string;contactId:string;title:string;stage:Stage};
-export type Entry={id:string;event:'draft'|'opportunity'|'stage'|'done'|'postponed';contactIds:string[];label:string;at:string};
+export type Entry={id:string;event:'draft'|'opportunity'|'stage'|'done'|'postponed'|'draftUpdated'|'opportunityUpdated';contactIds:string[];label:string;at:string};
 export type Workspace={scope:string;drafts:Draft[];opportunities:Opportunity[];history:Entry[]};
 export type Command=({type:'draft';audience:'individual'|Group;contactId:string;channel:Channel;purpose:Purpose;title:string;body:string;reminderDate:string|null}|{type:'opportunity';contactId:string;title:string;stage:Stage;reminderDate:string|null}|{type:'stage';id:string;stage:Stage}|{type:'reminder';kind:'draft'|'opportunity';id:string;action:'done'|'postpone';reminderDate?:string|null})&{eventId:string};
 export const stages:readonly Stage[];
