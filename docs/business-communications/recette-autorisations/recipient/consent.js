@@ -1,6 +1,8 @@
 (()=>{'use strict';
 const t=document.body.dataset,$=id=>document.getElementById(id);
 const status=$('status'),choice=$('choice'),submit=$('submit'),accept=$('accept'),row=$('accept-row');
+// A second link can open in the same tab, changing only the fragment.
+window.addEventListener('hashchange',()=>{if(location.hash)location.reload()});
 const raw=location.hash.slice(1);const m=/^(confirm|withdraw)\.([A-Za-z0-9_-]{43})$/.exec(raw);
 let busy=false,receipt=null;
 const setStatus=k=>{status.textContent=t[k]};

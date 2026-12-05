@@ -58,6 +58,7 @@ export async function runRecipientConsentBrowser({brand,secret,flow,describe,iss
   await page.goto(link('confirm',confirmationToken));await page.getByText('Ce lien ne permet pas de confirmer votre choix.',{exact:false}).waitFor();
   ok(eventCount()===baseline+1,'used confirmation link does not grant again');
   await page.setViewportSize({width:1280,height:800});await page.goto(link('withdraw',withdrawalToken));
+  await page.waitForFunction(()=>location.hash==='');
   const withdraw=page.getByRole('button',{name:'Me désabonner',exact:true});await withdraw.waitFor();
   ok(await withdraw.isEnabled()&&!(await page.locator('#accept-row').isVisible()),'unsubscribe needs no checkbox or account');
   await withdraw.click();await page.getByText('Votre désabonnement est enregistré.',{exact:true}).waitFor();
