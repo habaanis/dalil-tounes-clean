@@ -1,3 +1,4 @@
+import GuestLinks from './BusinessAgendaGuestLinks';
 import BusinessAgendaPushAlerts from './BusinessAgendaPushAlerts';
 import { useEffect, useRef, useState } from 'react';
 import { businessAgendaPilotScopeId, callAgendaPilot, verifyAgendaPilot, makePilotCapability, parsePilotCapability, type AgendaPilotClient, type Capability } from '../../lib/businessAgendaPilot.mjs';
@@ -31,9 +32,9 @@ export function BusinessAgendaAccessStatus({checking,retry,language}:{checking:b
  return <section aria-label={c.title} className="space-y-3"><h2 className="text-xl font-semibold text-[#62212a]">{c.title}</h2><p role={checking?'status':'alert'} className="text-sm">{checking?c.checking:c.error}</p>{!checking&&<button type="button" className="min-h-11 rounded-xl border border-[#d9c397] bg-white px-3 py-2 text-sm font-semibold text-[#62212a]" onClick={retry}>{c.retry}</button>}</section>;
 }
 type Locale='fr'|'ar'|'en';
-type Settings={enabled:boolean;duration:number;week:DayAvailability[]};
+type Settings={enabled:boolean;duration:number;week:DayAvailability[];live?:boolean};
 type Slot={startAt:string;endAt:string;time:string};
-type Appointment={id:string;subject:string;startAt:string;endAt:string;status:string;deadline:string|null;urgent:boolean};
+type Appointment={id:string;customerName?:string;customerPhone?:string;subject:string;startAt:string;endAt:string;status:string;deadline:string|null;urgent:boolean};
 type Customer={reservation_id:string;subject:string;starts_at:string;ends_at:string;status:string;deadline:string|null};
 type PilotNotice={appointmentId:string;revision:number;kind:string;createdAt:string;startAt:string;currentStatus:string};
 const noticeCopy={
@@ -55,11 +56,11 @@ const defaultDate=()=>dayFor(new Date(Date.now()+86400000));
 function isSettings(v:unknown):v is Settings{
  if(!v||typeof v!=='object')return false;
  const s=v as Settings;
- return typeof s.enabled==='boolean'&&[30,60,90,120].includes(s.duration)&&Array.isArray(s.week)&&s.week.length===7&&s.week.every(d=>d&&typeof d.open==='boolean'&&['from','to','breakFrom','breakTo'].every(k=>typeof d[k as keyof DayAvailability]==='string'));
+ return (s.live===undefined||typeof s.live==='boolean')&&typeof s.enabled==='boolean'&&[30,60,90,120].includes(s.duration)&&Array.isArray(s.week)&&s.week.length===7&&s.week.every(d=>d&&typeof d.open==='boolean'&&['from','to','breakFrom','breakTo'].every(k=>typeof d[k as keyof DayAvailability]==='string'));
 }
 const rowsOf=<T,>(v:unknown):T[]=>{if(!Array.isArray(v))throw Error('unavailable');return v as T[];};
 
-function PilotInbox({ownerId,scopeId,getClient,language,cap,version}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language:Locale;cap?:Capability;version:number}){
+function PilotInbox({ownerId,scopeId,getClient,language,cap,version,live=false}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language:Locale;cap?:Capability;version:number;live?:boolean}){
  const t=noticeCopy[language], statuses=copy[language].status;
  const [notices,setNotices]=useState<PilotNotice[]>([]);
  const [failed,setFailed]=useState(false),[reload,setReload]=useState(0),[loading,setLoading]=useState(true);
@@ -83,13 +84,15 @@ function PilotInbox({ownerId,scopeId,getClient,language,cap,version}:{ownerId:st
   return()=>{alive=false;window.clearInterval(interval);document.removeEventListener('visibilitychange',resume);};
  },[ownerId,scopeId,getClient,id,token,version,reload]);
  const dt=(v:string)=>new Intl.DateTimeFormat(language,{timeZone:'Africa/Tunis',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
- return <section className={panel} aria-label={t.heading}><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{t.heading} ({notices.length})</h3><button type="button" className={button} onClick={()=>setReload(n=>n+1)}>{t.refresh}</button></div><p className="mt-1 text-xs">{t.hint}</p>{failed?<p role="alert" className="mt-2 text-sm">{t.error}</p>:loading?<p role="status" className="mt-2 text-sm">{copy[language].loading}</p>:notices.length===0?<p className="mt-2 text-sm">{t.empty}</p>:<div className="mt-2 max-h-80 space-y-2 overflow-y-auto">{notices.map(n=><article key={n.appointmentId+':'+n.revision+':'+n.kind} className="rounded-lg border border-[#e5d8bb] p-2 text-sm"><strong>{t[n.kind as keyof typeof t]??n.kind}</strong><p>{dt(n.startAt)}</p><p className="text-xs">{t.current}: {statuses[n.currentStatus as keyof typeof statuses]??n.currentStatus} · {dt(n.createdAt)}</p></article>)}</div>}</section>;
+ return <section className={panel} aria-label={t.heading}><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{t.heading} ({notices.length})</h3><button type="button" className={button} onClick={()=>setReload(n=>n+1)}>{t.refresh}</button></div><p className="mt-1 text-xs">{t.hint}</p>{failed?<p role="alert" className="mt-2 text-sm">{t.error}</p>:loading?<p role="status" className="mt-2 text-sm">{copy[language].loading}</p>:notices.length===0?<p className="mt-2 text-sm">{live?({fr:'Aucune notification.',en:'No notifications.',ar:'لا توجد إشعارات.'}[language]):t.empty}</p>:<div className="mt-2 max-h-80 space-y-2 overflow-y-auto">{notices.map(n=><article key={n.appointmentId+':'+n.revision+':'+n.kind} className="rounded-lg border border-[#e5d8bb] p-2 text-sm"><strong>{t[n.kind as keyof typeof t]??n.kind}</strong><p>{dt(n.startAt)}</p><p className="text-xs">{t.current}: {statuses[n.currentStatus as keyof typeof statuses]??n.currentStatus} · {dt(n.createdAt)}</p></article>)}</div>}</section>;
 }
 
 export default function BusinessAgendaAccount({ownerId,scopeId,getClient,language='fr'}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language?:Locale}){
  const t=copy[language];
+ const liveCopy={fr:{info:'Agenda professionnel — rendez-vous sur invitation privée, sans paiement. Le client conserve son lien de suivi ; contactez-le pour l’informer de votre réponse.',list:'Demandes de rendez-vous',empty:'Aucun rendez-vous.',enabled:'Autoriser les nouvelles demandes'},en:{info:'Professional agenda — private invitation only, no payment. The customer keeps their tracking link; contact them with your response.',list:'Appointment requests',empty:'No appointments.',enabled:'Allow new requests'},ar:{info:'مواعيد مهنية عبر دعوة خاصة دون دفع. يحتفظ العميل برابط المتابعة؛ اتصل به لإبلاغه بالرد.',list:'طلبات المواعيد',empty:'لا توجد مواعيد.',enabled:'السماح بالطلبات الجديدة'}}[language];
  const [role,setRole]=useState<'pro'|'customer'>('pro');
  const [settings,setSettings]=useState<Settings|null>(null);
+ const live=settings?.live===true;
  const [items,setItems]=useState<Appointment[]>([]);
  const [date,setDate]=useState(defaultDate);
  const [slots,setSlots]=useState<Slot[]|null>(null);
@@ -113,7 +116,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
    try{await fn(alive);if(alive())setNoticeVersion(v=>v+1);}catch{if(alive())setMessage('error');}
    finally{if(alive()){gate.current=false;setBusy(false);}}
  };
- const load=()=>run(async alive=>{const [s,l]=await Promise.all([api({op:'settings'}),api({op:'list'})]);if(!isSettings(s))throw Error('unavailable');if(alive()){setSettings(s);setItems(rowsOf<Appointment>(l));}});
+ const load=()=>run(async alive=>{const [s,l]=await Promise.all([api({op:'settings'}),api({op:'list'})]);if(!isSettings(s))throw Error('unavailable');if(alive()){setSettings(s);setItems(rowsOf<Appointment>(l));if(s.live===true)setRole('pro');}});
  useEffect(()=>{
    generation.current++;gate.current=false;setBusy(false);setSettings(null);setItems([]);setCap(null);setCode('');setPending(null);setCustomer(null);setSlots(null);setPicked('');
    void load();
@@ -122,7 +125,7 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[ownerId,scopeId,getClient]);
  const edit=(index:number,patch:Partial<DayAvailability>)=>setSettings(s=>s?{...s,week:s.week.map((d,i)=>i===index?{...d,...patch}:d)}:s);
- const save=()=>settings&&run(async alive=>{const s=await api({op:'configure',...settings});if(!isSettings(s))throw Error('unavailable');if(alive()){setSettings(s);setSlots(null);setPicked('');setMessage('saved');}});
+ const save=()=>settings&&run(async alive=>{const s=await api({op:'configure',enabled:settings.enabled,duration:settings.duration,week:settings.week});if(!isSettings(s))throw Error('unavailable');if(alive()){setSettings(s);setSlots(null);setPicked('');setMessage('saved');}});
  const showSlots=()=>run(async alive=>{const list=rowsOf<Slot>(await api({op:'slots',date}));if(alive()){setSlots(list);setPicked('');}});
  const readCustomer=async(c:Capability,alive:()=>boolean)=>{const r=await api({op:'customer_read',...c}) as Customer;if(!r||r.reservation_id!==c.id)throw Error('unavailable');if(alive())setCustomer(r);};
  const create=()=>run(async alive=>{
@@ -140,20 +143,21 @@ export default function BusinessAgendaAccount({ownerId,scopeId,getClient,languag
  const ownerAction=(id:string,action:string)=>run(async alive=>{await api({op:'owner_action',id,action});const list=rowsOf<Appointment>(await api({op:'list'}));if(alive())setItems(list);});
  const page=(role:'pro'|'customer')=>{setRole(role);setMessage(null);if(role==='pro')void load();};
  return <section aria-label={t.title} lang={language} dir={language==='ar'?'rtl':'ltr'} className="space-y-3 text-[#292725]">
- <h2 className="text-xl font-semibold text-[#62212a]">{t.title}</h2><p className="text-sm">{t.test}</p>
- <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className={role==='pro'?primary:button} aria-pressed={role==='pro'} onClick={()=>page('pro')}>{t.pro}</button><button type="button" disabled={busy} className={role==='customer'?primary:button} aria-pressed={role==='customer'} onClick={()=>page('customer')}>{t.customer}</button></div>
+ <h2 className="text-xl font-semibold text-[#62212a]">{t.title}</h2><p className="text-sm">{live?liveCopy.info:t.test}</p>
+ {!live&&<div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className={role==='pro'?primary:button} aria-pressed={role==='pro'} onClick={()=>page('pro')}>{t.pro}</button><button type="button" disabled={busy} className={role==='customer'?primary:button} aria-pressed={role==='customer'} onClick={()=>page('customer')}>{t.customer}</button></div>}
  {message&&<p role={message==='saved'?'status':'alert'} className="text-sm">{t[message]}</p>}
- {role==='pro'&&settings&&<BusinessAgendaPushAlerts key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language}/>}
- {role==='pro'&&settings&&<PilotInbox key={ownerId+':'+scopeId+':owner'} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} version={noticeVersion}/>}
+ {role==='pro'&&settings&&<BusinessAgendaPushAlerts key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} live={live}/>}
+ {role==='pro'&&settings&&<PilotInbox key={ownerId+':'+scopeId+':owner'} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} version={noticeVersion} live={live}/>}
+ {role==='pro'&&live&&<GuestLinks key={ownerId+':'+scopeId} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} panel={panel} button={button} field={field}/>}
  {role==='customer'&&customer&&cap&&customer.reservation_id===cap.id&&<PilotInbox key={ownerId+':'+scopeId+':'+cap.id} ownerId={ownerId} scopeId={scopeId} getClient={getClient} language={language} cap={cap} version={noticeVersion}/>}
  {!settings?<><p role="status">{t.loading}</p><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></>:role==='pro'?<>
  <details className={panel}><summary className="font-semibold">{t.settings}</summary>
- <fieldset disabled={busy} className="mt-3 space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.enabled} onChange={e=>setSettings({...settings,enabled:e.target.checked})}/>{t.enabled}</label>
+ <fieldset disabled={busy} className="mt-3 space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.enabled} onChange={e=>setSettings({...settings,enabled:e.target.checked})}/>{live?liveCopy.enabled:t.enabled}</label>
  <label className="grid gap-1 text-sm">{t.duration}<select className={field} value={settings.duration} onChange={e=>setSettings({...settings,duration:Number(e.target.value)})}>{[30,60,90,120].map(v=><option key={v}>{v}</option>)}</select></label>
  {settings.week.map((d,i)=><div key={i} className={panel}><label className="flex gap-2 items-center text-sm font-medium"><input type="checkbox" checked={d.open} onChange={e=>edit(i,{open:e.target.checked})}/>{t.days[i]}</label>{d.open&&<div className="mt-2 grid grid-cols-2 gap-2">{(['from','to','breakFrom','breakTo'] as const).map(k=><label key={k} className="min-w-0 grid gap-1 text-xs">{t[k==='breakFrom'?'pauseFrom':k==='breakTo'?'pauseTo':k]}<input aria-label={t.days[i]+' '+t[k==='breakFrom'?'pauseFrom':k==='breakTo'?'pauseTo':k]} type="time" value={d[k]} className={field} onChange={e=>edit(i,{[k]:e.target.value})}/></label>)}</div>}</div>)}
  <button type="button" className={primary} onClick={save}>{t.save}</button></fieldset></details>
- <div className={panel}><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{t.list}</h3><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></div>
- {!items.length&&<p className="mt-2 text-sm">{t.empty}</p>}{items.map(a=><article key={a.id} className="mt-3 border-t border-[#e5d8bb] pt-3 text-sm"><strong>{dt(a.startAt)} · {status(a.status)}</strong><p>{a.subject}</p>{a.deadline&&<p>{t.deadline}: {dt(a.deadline)}</p>}<div className="mt-2 flex flex-wrap gap-2">{(a.status==='requested'?[['accept',t.accept],['refuse',t.refuse]]:a.status==='offered'||a.status==='confirmed'?[['cancel',t.cancel],...(a.status==='confirmed'&&Date.parse(a.endAt)<=Date.now()?[['complete',t.complete]]:[])]:[]).map(([action,label])=><button type="button" key={action} disabled={busy} className={button} onClick={()=>{if(action!=='cancel'||window.confirm(t.cancel+' ?'))void ownerAction(a.id,action);}}>{label}</button>)}</div></article>)}</div>
+ <div className={panel}><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{live?liveCopy.list:t.list}</h3><button type="button" disabled={busy} className={button} onClick={load}>{t.refresh}</button></div>
+ {!items.length&&<p className="mt-2 text-sm">{live?liveCopy.empty:t.empty}</p>}{items.map(a=><article key={a.id} className="mt-3 border-t border-[#e5d8bb] pt-3 text-sm"><strong>{dt(a.startAt)} · {status(a.status)}</strong><p>{a.subject}</p>{live&&a.customerName&&<p>{a.customerName} · {a.customerPhone}</p>}{a.deadline&&<p>{t.deadline}: {dt(a.deadline)}</p>}<div className="mt-2 flex flex-wrap gap-2">{(a.status==='requested'?[['accept',t.accept],['refuse',t.refuse]]:a.status==='offered'||a.status==='confirmed'?[['cancel',t.cancel],...(a.status==='confirmed'&&Date.parse(a.endAt)<=Date.now()?[['complete',t.complete]]:[])]:[]).map(([action,label])=><button type="button" key={action} disabled={busy} className={button} onClick={()=>{if(action!=='cancel'||window.confirm(t.cancel+' ?'))void ownerAction(a.id,action);}}>{label}</button>)}</div></article>)}</div>
  </>:<>
  <div className={panel}><fieldset disabled={busy||!!pending} className="grid gap-2"><label className="grid gap-1 text-sm">{t.date}<input type="date" min={dayFor(new Date())} className={field} value={date} onChange={e=>{setDate(e.target.value);setSlots(null);setPicked('');}}/></label><button type="button" className={button} onClick={showSlots}>{t.slots}</button>{slots&&<>{slots.length?<label className="grid gap-1 text-sm">{t.choose}<select aria-label={t.choose} className={field} value={picked} onChange={e=>setPicked(e.target.value)}><option value="">{t.choose}</option>{slots.map(s=><option key={s.startAt} value={s.startAt}>{s.time}</option>)}</select></label>:<p>{t.noSlots}</p>}</>}<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={urgent} onChange={e=>setUrgent(e.target.checked)}/>{t.urgent}</label><button type="button" className={primary} disabled={!picked} onClick={create}>{t.create}</button></fieldset>{pending&&<button type="button" disabled={busy} className={button} onClick={create}>{t.retry}</button>}</div>
  <div className={panel}><label className="grid gap-1 text-sm">{t.code}<input aria-label={t.code} className={field} type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} value={code} disabled={busy} onChange={e=>{setCode(e.target.value);setCustomer(null);setCap(null);}}/></label><p className="mt-1 text-xs">{t.codeHint}</p><button type="button" disabled={busy||!code} className={'mt-2 '+button} onClick={lookup}>{t.lookup}</button>
