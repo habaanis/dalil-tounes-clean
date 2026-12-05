@@ -175,13 +175,13 @@ revoke all on function dalil_communications_internal.limit_recipients(),dalil_co
 
 -- A trusted evidence writer still cannot attach a grant to an unrelated contact.
 -- This private trigger runs only on INSERT; contact deletion may null the FK.
-create function dalil_communications_internal.validate_consent_scope() returns trigger language plpgsql security definer set search_path='' as $
+create function dalil_communications_internal.validate_consent_scope() returns trigger language plpgsql security definer set search_path='' as $consent$
 begin
  if tg_table_schema<>'dalil_communications_internal' or tg_table_name<>'consent_events' or tg_op<>'INSERT' then raise exception 'invalid source'; end if;
  if new.status='allowed' and new.contact_id is null then raise exception 'contact required' using errcode='23514'; end if;
  if new.contact_id is not null and not exists(select 1 from public.dalil_business_connect_contacts k where k.id=new.contact_id and k.scope_id=new.scope_id) then raise exception 'contact scope mismatch' using errcode='23514'; end if;
  return new;
-end $;
+end $consent$;
 create trigger communications_consent_scope before insert on dalil_communications_internal.consent_events for each row execute function dalil_communications_internal.validate_consent_scope();
 revoke all on function dalil_communications_internal.validate_consent_scope() from public,anon,authenticated,service_role;
 
