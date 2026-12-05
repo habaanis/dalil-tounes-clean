@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {restoredWorkspace,persistWorkspaceCommand} from '../src/lib/businessCommunicationsPersistentWorkspace.mjs';
+import {restoredWorkspace,persistWorkspaceCommand,confirmPersistedCommand} from '../src/lib/businessCommunicationsPersistentWorkspace.mjs';
 const scope='fixture',brand='Dalil Tounes',instant='2026-12-05T12:00:00Z',contacts=[{id:'a',kind:'prospect'},{id:'b',kind:'client'}];
 const snapshot={drafts:[{id:'d',contactIds:['a'],title:'Draft',body:'Text',channel:'email',purpose:'marketing',reminderDate:'2026-12-05',reminderDone:false,revision:4,state:'draft',permission:'unverified',sent:false,deliveryVerified:false}],opportunities:[{id:'o',contactId:'a',title:'Project',stage:'quote',reminderDate:'2026-12-05',reminderDone:false,revision:7}],history:[{id:'h1',draft_id:'d',opportunity_id:null,event:'draft-created',occurred_at:instant},{id:'h2',draft_id:null,opportunity_id:'o',event:'opportunity-updated',occurred_at:instant},{id:'h3',draft_id:'missing',opportunity_id:null,event:'draft-created',occurred_at:instant}]};
 let n=0,calls=[];
@@ -25,4 +25,18 @@ await assert.rejects(()=>run({type:'opportunity',eventId:'x',contactId:'foreign'
 await assert.rejects(()=>run({type:'draft',eventId:'x',audience:'prospect',contactId:'',channel:'email',purpose:'request',title:'Group',body:'Text',reminderDate:null}));n++;eq(calls,[]);
 await assert.rejects(()=>persistWorkspaceCommand({store:{...store,updateOpportunity:async()=>{throw Error('reload-required')}},snapshot,scope,contacts,brand,instant,command:{type:'stage',eventId:'conflict',id:'o',stage:'lost'}}),/reload-required/);n++;
 eq(snapshot.opportunities[0].stage,'quote');
+const stageCommand={type:'stage',eventId:'stage-check',id:'o',stage:'negotiation'};
+const confirm=(fresh,command=stageCommand)=>confirmPersistedCommand({previous:snapshot,fresh,scope,contacts,brand,instant,command});
+const updated={...snapshot,opportunities:[{...snapshot.opportunities[0],stage:'negotiation',revision:8}]};
+confirm(updated);n++;
+assert.throws(()=>confirm(snapshot),/reload-required/);n++;
+assert.throws(()=>confirm({...updated,opportunities:[]}),/reload-required/);n++;
+assert.throws(()=>confirm({...updated,opportunities:[{...updated.opportunities[0],revision:9}]}),/reload-required/);n++;
+assert.throws(()=>confirm({...updated,opportunities:[{...updated.opportunities[0],stage:'lost'}]}),/reload-required/);n++;
+const addDraft={type:'draft',eventId:'new-draft',audience:'prospect',contactId:'',channel:'email',purpose:'marketing',title:'New',body:'Message',reminderDate:null};
+const newRow={...snapshot.drafts[0],id:'new-draft',title:'New',body:'Message',reminderDate:null,revision:1};
+confirm({...snapshot,drafts:[...snapshot.drafts,newRow]},addDraft);n++;
+assert.throws(()=>confirm(snapshot,addDraft),/reload-required/);n++;
+assert.throws(()=>confirm({...snapshot,drafts:[...snapshot.drafts,{...newRow,contactIds:['b']}]},addDraft),/reload-required/);n++;
+assert.throws(()=>confirm({...snapshot,drafts:[...snapshot.drafts,{...newRow,sent:true}]},addDraft),/reload-required/);n++;
 console.log(n+' persistent workspace assertions passed');

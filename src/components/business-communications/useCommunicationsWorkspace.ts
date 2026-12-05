@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {emptyWorkspace,applyWorkspaceCommand,workspaceDay,type Command} from '../../lib/businessCommunicationsWorkspace.mjs';
-import {restoredWorkspace,persistWorkspaceCommand,type PersistenceStore,type PersistenceSnapshot} from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
+import {restoredWorkspace,persistWorkspaceCommand,confirmPersistedCommand,type PersistenceStore,type PersistenceSnapshot} from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
 import type {CommunicationsBrand,CommunicationsContact} from '../../lib/businessCommunicationsContacts.mjs';
 type LoadStore=()=>Promise<PersistenceStore>;
 type Status='loading'|'ready'|'saving'|'error';
@@ -33,6 +33,7 @@ export function useCommunicationsWorkspace({brand,scope,contacts,loadPersistence
    if(current.generation!==n)return false;
    const fresh=await store.load();
    if(current.generation!==n)return false;
+   confirmPersistedCommand({previous,fresh,scope,contacts,brand,instant,command});
    current.snapshot=fresh;setSnapshot(fresh);setStatus('ready');return true;
   }catch{
    if(current.generation===n){current.snapshot=null;current.store=null;setSnapshot(null);setStatus('error');}

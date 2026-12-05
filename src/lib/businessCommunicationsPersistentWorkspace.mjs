@@ -36,3 +36,22 @@ export async function persistWorkspaceCommand({store,snapshot,scope,contacts,bra
   if(isDraft)await store.updateDraft(input);else await store.updateOpportunity(input);
  }else throw Error('invalid-command');
 }
+
+// Never report a successful save merely because a write returned without error.
+// Compare the reloaded row with the command's expected outcome and version.
+export function confirmPersistedCommand({previous,fresh,scope,contacts,brand,instant,command}){
+ const state=restoredWorkspace(scope,previous);
+ const validationState={...state,history:state.history.slice(0,499)};
+ const expected=applyWorkspaceCommand(validationState,{scope,contacts,today:workspaceDay(brand,instant),instant,command});
+ if(expected===validationState)return;
+ const draft=command.type==='draft'||(command.type==='reminder'&&command.kind==='draft');
+ const key=draft?'drafts':'opportunities';
+ const rowId=command.type==='draft'||command.type==='opportunity'?command.eventId:command.id;
+ const want=expected[key].find(x=>x.id===rowId),got=fresh[key].find(x=>x.id===rowId),before=previous[key].find(x=>x.id===rowId);
+ if(!want||!got||got.revision!==(before?before.revision+1:1))throw Error('reload-required');
+ const fields=draft?['title','body','channel','purpose','reminderDate','reminderDone','state','permission','sent','deliveryVerified']:['contactId','title','stage','reminderDate','reminderDone'];
+ // The SQL trigger closes a reminder on won/lost only if a reminder date exists.
+ const expectedReminderDone=!draft&&command.type==='stage'&&['won','lost'].includes(want.stage)&&want.reminderDate===null?before.reminderDone:want.reminderDone;
+ if(fields.some(k=>(k==='reminderDone'?expectedReminderDone:want[k])!==got[k]))throw Error('reload-required');
+ if(draft&&(JSON.stringify([...want.contactIds].sort())!==JSON.stringify([...got.contactIds].sort())))throw Error('reload-required');
+}
