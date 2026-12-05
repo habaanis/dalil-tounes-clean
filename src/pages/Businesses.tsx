@@ -29,7 +29,6 @@ import { CvBusinessSharingInfo } from '../components/CvBusinessSharingInfo';
 import SearchBar from '../components/SearchBar';
 import '../lib/subscriptionHelper';
 import { readBusinessesCache, prefetchBusinessesData, subscribeBusinessesData } from '../lib/businessesCache';
-import { extractMainCategory, getAllKeywords } from '../lib/categoryDisplay';
 import StructuredData from '../components/StructuredData';
 import { generateCollectionPageSchema } from '../lib/structuredDataSchemas';
 import { SEOHead } from '../components/SEOHead';
@@ -396,7 +395,7 @@ export const Businesses = ({
   const [searching, setSearching] = useState(false);
   const [pendingSearch, setPendingSearch] = useState(false);
   const pendingSearchRef = useRef(false);
-  const [premiumJobs, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
+  const [, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
   const [, setLoadingPremiumJobs] = useState(false);
   const [filterPremium, setFilterPremium] = useState(false);
   const [filterCommerceLocal, setFilterCommerceLocal] = useState(false);
