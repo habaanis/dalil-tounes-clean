@@ -28,7 +28,7 @@ async function smallBody(request){
  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>2048){await reader.cancel();return null;}chunks.push(Buffer.from(value));}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return null;}finally{reader.releaseLock();}
 }
-export function createRecipientConsentHandler({origin,brand,secret,lifecycle,describe,allowRequest,clock=()=>Date.now()}){
+export function createRecipientConsentHandler({origin,brand,secret,lifecycle,describe,allowRequest,manualWithdrawal,clock=()=>Date.now()}){
  const url=new URL(origin);
  if(url.origin!==origin||!['https:','http:'].includes(url.protocol)||url.protocol==='http:'&&url.hostname!=='127.0.0.1'||!['Dalil Tounes','Lienora France'].includes(brand)||!Buffer.isBuffer(secret)||secret.length<32||typeof describe!=='function'||typeof allowRequest!=='function'||typeof lifecycle?.act!=='function')throw Error('invalid-context');
  const seal=(action,digest,d,bucket)=>createHmac('sha256',secret).update(JSON.stringify(['recipient-view-v1',brand,origin,action,digest,d.businessName,d.channel,d.noticeVersion,bucket])).digest('hex');
@@ -51,13 +51,15 @@ export function createRecipientConsentHandler({origin,brand,secret,lifecycle,des
    const allowed=p.operation==='inspect'?['operation','action','value']:['operation','action','value','explicit','receipt'];
    if(Object.keys(p).some(k=>!allowed.includes(k)))return fail();
    if(p.operation==='apply'&&(p.explicit!==true||typeof p.receipt!=='string'))return fail();
-   const digest=consentTokenHash(secret,brand,p.action,p.value);
+   const originalDigest=consentTokenHash(secret,brand,p.action,p.value);
+   const manualDigest=p.action==='withdraw'&&manualWithdrawal?await manualWithdrawal.resolve(p.value):null;
+   const digest=manualDigest||originalDigest;
    const d=await describe({action:p.action,digest});
    if(!descriptorValid(d)||d.available!==true)return fail();
    const bucket=Math.floor(clock()/300000);
    if(p.operation==='inspect')return json({status:'ready',businessName:d.businessName,channel:d.channel,noticeVersion:d.noticeVersion,receipt:seal(p.action,digest,d,bucket)});
    if(![bucket,bucket-1].some(v=>compare(p.receipt,seal(p.action,digest,d,v))))return fail();
-   const result=await lifecycle.act({method:'POST',action:p.action,value:p.value,explicit:true});
+   const result=manualDigest?await manualWithdrawal.apply(p.value):await lifecycle.act({method:'POST',action:p.action,value:p.value,explicit:true});
    const expected=p.action==='confirm'?'confirmed':'withdrawn';
    return result?.status===expected?json({status:expected}):fail();
   }catch{return fail(503);}

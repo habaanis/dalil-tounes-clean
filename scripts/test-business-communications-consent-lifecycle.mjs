@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {execFileSync,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {runRecipientConsentBrowser} from './test-business-communications-recipient-browser.mjs';
+import {runManualHandoffDatabase} from './test-business-communications-manual-handoff-db.mjs';
 import {createConsentLifecycle,consentTokenHash} from '../docs/business-communications/recette-autorisations/server/consentLifecycle.mjs';
 import {destinationKey,individualPreparation} from '../docs/business-communications/recette-autorisations/server/individualPreparation.mjs';
 assert.equal(process.env.PGHOST,'127.0.0.1');assert.equal(process.env.PGDATABASE,'communications_test');
@@ -107,3 +108,5 @@ const describe=async({action,digest})=>{
  return q?{businessName:'Entreprise fictive de recette',channel:q.channel,noticeVersion:q.noticeVersion,available:action==='withdraw'||q.pending===true}:null;
 };
 await runRecipientConsentBrowser({brand,secret,flow,describe,issue,fixtureId,eventCount,preview});
+
+await runManualHandoffDatabase({brand,secret,noticeVersion,scope,owner,contacts,flow,issue,evidence,preview,sql,readJson,literals,schema,repo,describe,eventCount});
