@@ -6,6 +6,7 @@ import { CheckoutRegistrationBridge } from './components/CheckoutRegistrationBri
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
 import { PlatformPrestigeLaunch } from './components/PlatformPrestigeLaunch';
 import { isDedicatedClientHostname } from './lib/clientAppUrl';
+import { isOpportunityTrialRoute } from './lib/opportunityTransportTrial';
 
 const WELCOME_SEEN_KEY = 'dalilTounes_welcome_seen_v1';
 
@@ -178,6 +179,8 @@ function App() {
     }
   }, [navigate]);
 
+  // Do not display unrelated public navigation, offers, or overlays during the private trial.
+  if (isOpportunityTrialRoute(window.location.hostname, location.pathname)) return <AppRouter />;
   return (
     <>
       <CheckoutRegistrationBridge />

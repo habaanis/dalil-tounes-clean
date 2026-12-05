@@ -5,6 +5,7 @@ import SearchBar from './components/SearchBar';
 import LanguageSelector from './components/LanguageSelector';
 import { getCvPaletteTheme } from './lib/cvPalette';
 import { isDedicatedClientHostname } from './lib/clientAppUrl';
+import { isOpportunityTrialRoute } from './lib/opportunityTransportTrial';
 
 if (typeof window !== 'undefined') {
   (window as any).__DALIL_SEARCHBAR_STATIC__ = SearchBar;
@@ -83,6 +84,7 @@ const BusinessNeeds = lazy(() => import('./pages/BusinessNeeds'));
 const BusinessDetail = lazy(() => import('./components/BusinessShowcaseDetail'));
 const BusinessQr = lazy(() => import('./pages/BusinessQr'));
 const ClientAccount = lazy(() => import('./pages/ClientAccount'));
+const OpportunityTransportTrial = lazy(() => import('./pages/OpportunityTransportTrial'));
 const ClientAccountLogin = lazy(() => import('./pages/ClientAccount').then(m => ({default:m.ClientAccountLogin})));
 
 const LegacyBusinessRedirect = lazy(() => import('./components/LegacyBusinessRedirect').then(m => ({ default: m.LegacyBusinessRedirect })));
@@ -227,6 +229,7 @@ function AppRouter() {
     ]).catch(() => { /* Online fallback remains usable if preloading fails. */ });
   }, [isClientAppRoute]);
 
+  if (isOpportunityTrialRoute(window.location.hostname, location.pathname)) return <RouteLoadBoundary routeKey={location.pathname}><Suspense fallback={<ClientPageLoader />}><OpportunityTransportTrial /></Suspense></RouteLoadBoundary>;
   return (
     <Layout>
       <ScrollToTop />
