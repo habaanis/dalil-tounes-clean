@@ -3,7 +3,7 @@
 // No business data or credentials are logged. Deny by default.
 import {handlePilotAction} from './opportunites-commerciales-gateway.mjs';
 const MAX_BYTES=16384;
-const allowedHeaders=new Set(['authorization','apikey','content-type','x-client-info','x-supabase-api-version']);
+const allowedHeaders=new Set(['authorization','apikey','content-type','x-client-info','x-application-name','x-supabase-api-version']);
 const encoder=new TextEncoder();
 const safeOrigin=value=>{
  try{const u=new URL(value);return u.protocol==='https:'&&u.origin===value&&!u.username&&!u.password;}catch{return false;}
