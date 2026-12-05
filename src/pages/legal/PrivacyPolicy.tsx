@@ -28,7 +28,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     updated: 'Dernière mise à jour : 5 décembre 2026',
     contactPrefix: "Pour exercer l'un de ces droits, adressez votre demande par e-mail à :",
     contactSuffix: "Nous nous engageons à répondre dans un délai d'un mois à compter de la réception de votre demande.",
-    consentPrefix: 'En utilisant le site dalil-tounes.com, vous reconnaissez avoir pris connaissance de la présente Politique de Confidentialité et consentez au traitement de vos données personnelles conformément aux conditions décrites ci-dessus. Ce consentement est révocable à tout moment en adressant une demande à l’adresse :',
+    consentPrefix: "La simple consultation du site ne vaut pas consentement général à tous les traitements. Lorsque votre consentement est requis, il vous est demandé séparément et peut être retiré à tout moment en adressant une demande à :",
     consentSuffix: '',
     sections: [
       { title: '1. Collecte des données', paragraphs: ['Nous collectons des informations lorsque vous utilisez la plateforme dalil-tounes.com, notamment :'], bullets: [
@@ -43,7 +43,7 @@ const COPY: Record<PublicLanguage, Copy> = {
       ] },
       { title: '3. Protection des données — RGPD', paragraphs: [
         "En tant qu'éditeur basé en France (Anis Taieb HABA), nous nous engageons à respecter le Règlement Général sur la Protection des Données (RGPD — Règlement UE 2016/679). Vos données personnelles sont traitées de manière sécurisée et ne sont en aucun cas vendues, louées ou cédées à des tiers à des fins commerciales.",
-        'Hébergement des données : Vos données sont stockées sur les serveurs de Namecheap, Inc. (4600 East Washington Street, Suite 300, Phoenix, AZ 85034, États-Unis), qui applique des mesures de sécurité techniques et organisationnelles conformes aux standards internationaux en vigueur. Ce transfert de données hors de l’Union européenne est encadré par les garanties appropriées prévues par le RGPD.',
+        "Hébergement : différents prestataires techniques interviennent selon les fonctionnalités. Pour les modules professionnels Mes contacts et Mon agenda, l’interface est hébergée par Vercel et la base de données par Supabase. Les éventuels transferts internationaux de données doivent respecter les règles applicables en matière de protection des données.",
       ] },
       { title: '4. Vos droits', paragraphs: ['Conformément au RGPD, vous disposez des droits suivants concernant vos données personnelles :'], bullets: [
         { lead: "Droit d'accès :", text: 'obtenir une copie des données vous concernant.' },
@@ -67,7 +67,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     updated: 'آخر تحديث: 5 ديسمبر 2026',
     contactPrefix: 'لممارسة أي من هذه الحقوق، أرسل طلبك عبر البريد الإلكتروني إلى:',
     contactSuffix: 'نلتزم بالرد خلال شهر واحد من تاريخ استلام طلبك.',
-    consentPrefix: 'باستخدام موقع dalil-tounes.com، فإنك تقر بأنك اطلعت على سياسة الخصوصية هذه وتوافق على معالجة بياناتك الشخصية وفق الشروط الموضحة أعلاه. ويمكنك سحب هذه الموافقة في أي وقت بإرسال طلب إلى:',
+    consentPrefix: "مجرد تصفح الموقع لا يعد موافقة عامة على جميع عمليات المعالجة. عندما تكون موافقتك مطلوبة، تُطلب بشكل مستقل ويمكن سحبها في أي وقت بإرسال طلب إلى:",
     consentSuffix: '',
     sections: [
       { title: '1. جمع البيانات', paragraphs: ['نجمع بعض المعلومات عند استخدامك لمنصة dalil-tounes.com، ومنها:'], bullets: [
@@ -82,7 +82,7 @@ const COPY: Record<PublicLanguage, Copy> = {
       ] },
       { title: '3. حماية البيانات — RGPD', paragraphs: [
         'بصفتنا ناشراً مقره فرنسا (Anis Taieb HABA)، نلتزم باحترام اللائحة العامة لحماية البيانات (RGPD — اللائحة الأوروبية 2016/679). وتتم معالجة بياناتك الشخصية بشكل آمن ولا يتم بيعها أو تأجيرها أو التنازل عنها لأطراف ثالثة لأغراض تجارية.',
-        'استضافة البيانات: تُخزَّن بياناتك على خوادم Namecheap, Inc. (4600 East Washington Street, Suite 300, Phoenix, AZ 85034, الولايات المتحدة)، التي تطبق تدابير أمنية تقنية وتنظيمية وفق المعايير الدولية المعمول بها. ويخضع نقل البيانات خارج الاتحاد الأوروبي للضمانات المناسبة المنصوص عليها في RGPD.',
+        "الاستضافة: تختلف الجهات التقنية المزودة للخدمات حسب الوظائف. بالنسبة إلى جهات الاتصال والمواعيد المهنية، تستضيف Vercel الواجهة وتستضيف Supabase قاعدة البيانات. يجب أن تخضع عمليات نقل البيانات الدولية المحتملة لقواعد حماية البيانات المنطبقة.",
       ] },
       { title: '4. حقوقك', paragraphs: ['وفقاً لـ RGPD، تتمتع بالحقوق التالية فيما يتعلق ببياناتك الشخصية:'], bullets: [
         { lead: 'حق الوصول:', text: 'الحصول على نسخة من البيانات المتعلقة بك.' },
@@ -106,7 +106,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     updated: 'Last updated: December 5, 2026',
     contactPrefix: 'To exercise any of these rights, send your request by email to:',
     contactSuffix: 'We undertake to reply within one month of receiving your request.',
-    consentPrefix: 'By using dalil-tounes.com, you acknowledge that you have read this Privacy Policy and consent to the processing of your personal data under the conditions described above. You may withdraw this consent at any time by sending a request to:',
+    consentPrefix: "Simply visiting the site does not constitute blanket consent to all processing. Where consent is required, it is requested separately and can be withdrawn at any time by contacting:",
     consentSuffix: '',
     sections: [
       { title: '1. Data collection', paragraphs: ['We collect information when you use dalil-tounes.com, including:'], bullets: [
@@ -121,7 +121,7 @@ const COPY: Record<PublicLanguage, Copy> = {
       ] },
       { title: '3. Data protection — GDPR', paragraphs: [
         'As a publisher based in France (Anis Taieb HABA), we undertake to comply with the General Data Protection Regulation (GDPR — EU Regulation 2016/679). Your personal data is processed securely and is never sold, rented or transferred to third parties for commercial purposes.',
-        'Data hosting: Your data is stored on servers operated by Namecheap, Inc. (4600 East Washington Street, Suite 300, Phoenix, AZ 85034, United States), which applies technical and organizational security measures in line with applicable international standards. This transfer of data outside the European Union is governed by the appropriate safeguards provided for by the GDPR.',
+        "Hosting: technical providers vary by feature. For the professional Contacts and Appointments modules, Vercel hosts the interface and Supabase hosts the database. Any international data transfers must comply with applicable data protection rules.",
       ] },
       { title: '4. Your rights', paragraphs: ['Under the GDPR, you have the following rights regarding your personal data:'], bullets: [
         { lead: 'Right of access:', text: 'obtain a copy of the data concerning you.' },
@@ -145,7 +145,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     updated: 'Ultimo aggiornamento: 5 dicembre 2026',
     contactPrefix: 'Per esercitare uno di questi diritti, invia la tua richiesta via e-mail a:',
     contactSuffix: 'Ci impegniamo a rispondere entro un mese dalla ricezione della richiesta.',
-    consentPrefix: 'Utilizzando dalil-tounes.com, dichiari di aver letto la presente Informativa sulla Privacy e acconsenti al trattamento dei tuoi dati personali alle condizioni sopra descritte. Puoi revocare questo consenso in qualsiasi momento inviando una richiesta a:',
+    consentPrefix: "La semplice consultazione del sito non costituisce un consenso generale a tutti i trattamenti. Quando il consenso è necessario, viene richiesto separatamente e può essere revocato in qualsiasi momento scrivendo a:",
     consentSuffix: '',
     sections: [
       { title: '1. Raccolta dei dati', paragraphs: ['Raccogliamo informazioni quando utilizzi dalil-tounes.com, in particolare:'], bullets: [
@@ -160,7 +160,7 @@ const COPY: Record<PublicLanguage, Copy> = {
       ] },
       { title: '3. Protezione dei dati — GDPR', paragraphs: [
         'In qualità di editore con sede in Francia (Anis Taieb HABA), ci impegniamo a rispettare il Regolamento generale sulla protezione dei dati (GDPR — Regolamento UE 2016/679). I tuoi dati personali sono trattati in modo sicuro e non vengono mai venduti, affittati o ceduti a terzi per finalità commerciali.',
-        'Hosting dei dati: I tuoi dati sono archiviati sui server di Namecheap, Inc. (4600 East Washington Street, Suite 300, Phoenix, AZ 85034, Stati Uniti), che applica misure di sicurezza tecniche e organizzative conformi agli standard internazionali vigenti. Il trasferimento di dati fuori dall’Unione europea è disciplinato dalle garanzie appropriate previste dal GDPR.',
+        "Hosting: i fornitori tecnici variano a seconda delle funzionalità. Per i moduli professionali Contatti e Agenda, Vercel ospita l’interfaccia e Supabase la banca dati. Eventuali trasferimenti internazionali devono rispettare le norme applicabili sulla protezione dei dati.",
       ] },
       { title: '4. I tuoi diritti', paragraphs: ['Ai sensi del GDPR, disponi dei seguenti diritti sui tuoi dati personali:'], bullets: [
         { lead: 'Diritto di accesso:', text: 'ottenere una copia dei dati che ti riguardano.' },
@@ -184,7 +184,7 @@ const COPY: Record<PublicLanguage, Copy> = {
     updated: 'Последнее обновление: 5 декабря 2026 г.',
     contactPrefix: 'Чтобы воспользоваться любым из этих прав, отправьте запрос по электронной почте на адрес:',
     contactSuffix: 'Мы обязуемся ответить в течение одного месяца с момента получения вашего запроса.',
-    consentPrefix: 'Используя dalil-tounes.com, вы подтверждаете, что ознакомились с настоящей Политикой конфиденциальности и соглашаетесь на обработку персональных данных на описанных выше условиях. Вы можете отозвать согласие в любое время, направив запрос на адрес:',
+    consentPrefix: "Само посещение сайта не означает общего согласия на все виды обработки. Когда требуется согласие, оно запрашивается отдельно и может быть отозвано в любое время по адресу:",
     consentSuffix: '',
     sections: [
       { title: '1. Сбор данных', paragraphs: ['Мы собираем информацию при использовании dalil-tounes.com, в том числе:'], bullets: [
@@ -199,7 +199,7 @@ const COPY: Record<PublicLanguage, Copy> = {
       ] },
       { title: '3. Защита данных — GDPR', paragraphs: [
         'Как издатель, зарегистрированный во Франции (Anis Taieb HABA), мы обязуемся соблюдать Общий регламент по защите данных (GDPR — Регламент ЕС 2016/679). Ваши персональные данные обрабатываются безопасно и не продаются, не сдаются в аренду и не передаются третьим лицам в коммерческих целях.',
-        'Хостинг данных: Ваши данные хранятся на серверах Namecheap, Inc. (4600 East Washington Street, Suite 300, Phoenix, AZ 85034, США), где применяются технические и организационные меры безопасности, соответствующие действующим международным стандартам. Передача данных за пределы Европейского союза регулируется надлежащими гарантиями, предусмотренными GDPR.',
+        "Хостинг: технические поставщики зависят от функций. Для профессиональных модулей контактов и записи на приём интерфейс размещён на Vercel, база данных — на Supabase. Возможная международная передача данных должна соответствовать применимым правилам защиты данных.",
       ] },
       { title: '4. Ваши права', paragraphs: ['В соответствии с GDPR вы имеете следующие права в отношении своих персональных данных:'], bullets: [
         { lead: 'Право доступа:', text: 'получить копию данных, относящихся к вам.' },
