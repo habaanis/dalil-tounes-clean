@@ -87,8 +87,6 @@ function CompactPublicHours({ value }: { value: string }) {
 
 export default function GratuitCard({
   name,
-  logoUrl,
-  imageUrl,
   category,
   ville,
   gouvernorat,
@@ -111,7 +109,6 @@ export default function GratuitCard({
   const [showPhone, setShowPhone] = useState(false);
   const [showHours, setShowHours] = useState(false);
   const locationLabel = ville || gouvernorat || '';
-  const isOpen = isCurrentlyOpen(horaires_ok ?? null);
   const cardCopy = CARD_COPY[language] || CARD_COPY.fr;
   const missingCopy: Record<string, { phone: string; hours: string }> = {
     fr: { phone: 'Téléphone : non renseigné', hours: 'Horaires : non renseignés' },
