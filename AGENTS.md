@@ -43,3 +43,7 @@ Ce fichier sert de guide permanent pour toute future intervention sur le projet 
 - Conserver impérativement les contrôles de sécurité, de confidentialité, de paiement, de base de données et de non-régression requis. Ne jamais contourner un contrôle requis ni le plafond de facturation.
 - Surveiller la consommation chaque semaine ; seuils 50 %, 75 %, 90 % ; à 100 %, signaler le blocage et ne pas augmenter le budget sans accord explicite. Plafond Actions initial de 5 USD atteint le 5 décembre 2026 ; augmentation temporaire à 15 USD pour décembre autorisée par le propriétaire, blocage automatique à conserver. Ne pas augmenter davantage sans accord ; réévaluer le budget au renouvellement.
 - Appliquer ces règles aux chantiers Dalil Tounes, Lienora France et Lienora World, quel que soit le chat ou l'agent ; vérifier les workflows existants avant d'en créer de nouveaux.
+
+## Suivi Mes communications — règle validée le 5 décembre 2026
+
+- Après « Ce que je dois faire » et « Ce que tu dois faire », ajouter obligatoirement « Avancement des fonctionnalités » : conserver les 37 jalons initiaux, afficher leur statut et ne cocher un jalon définitivement que sur preuve de sa validation. Distinguer une maquette, du code développé, les tests isolés, les tests réels et une mise en production autorisée. Actualiser le journal du chantier sans perdre l'historique.

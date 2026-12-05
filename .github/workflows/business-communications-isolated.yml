@@ -1,0 +1,188 @@
+name: Business Communications isolated checks
+on:
+  pull_request:
+    paths:
+      - 'docs/business-communications/**'
+      - 'src/lib/businessCommunications*.mjs'
+      - 'src/lib/businessCommunications*.d.mts'
+      - 'src/components/business-communications/**'
+      - 'scripts/test-business-communications*.mjs'
+      - '.github/workflows/business-communications-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/test-business-communications.mjs
+          node scripts/test-business-communications-contacts.mjs
+          node scripts/test-business-communications-demo.mjs
+          node scripts/test-business-communications-sharing.mjs
+          node scripts/test-business-communications-workspace.mjs
+          node scripts/test-business-communications-persistence.mjs
+          node scripts/test-business-communications-persistent-workspace.mjs
+          node scripts/test-business-communications-individual.mjs
+          node scripts/test-business-communications-manual-handoff.mjs
+      - name: Browser test on loopback only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/communication-test/node_modules/playwright/index.mjs"
+          node scripts/test-business-communications-browser.mjs
+
+  account:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_BUSINESS_COMMUNICATIONS_PILOT: 'false'
+      VITE_BUSINESS_COMMUNICATIONS_PERSISTENCE: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Type-check the isolated professional component
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx --types vite/client src/components/business-communications/BusinessCommunicationsAccount.tsx
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Verify the existing contact-store integration with fictional accounts only
+        run: |
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          node scripts/test-business-communications-account-browser.mjs
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: communications_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d communications_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: communications_test
+      PGPASSWORD: local-fixture-only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the disposable database and run the candidate
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        shell: bash
+        run: |
+          set -o pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -c "select current_database(), version()"
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/00-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/10-schema-candidat.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/20-controles.sql 2>&1 | tee /tmp/communications-db-tests.log
+          test "$(grep -c 'NOTICE:  PASS ' /tmp/communications-db-tests.log)" = 50
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Real REST roundtrip and concurrency on the disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          COMMUNICATIONS_FIXTURE_BRAND: 'Dalil Tounes'
+          COMMUNICATIONS_REST_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/30-fixture-api.sql
+          export COMMUNICATIONS_FIXTURE_JWT_SECRET="$(openssl rand -hex 32)"
+          trap 'docker rm -f communications-postgrest-fixture >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name communications-postgrest-fixture --network host \
+            -e PGRST_DB_URI="postgres://communications_fixture_authenticator:rest-fixture-only@127.0.0.1:$PGPORT/communications_test" \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
+            -e PGRST_JWT_SECRET="$COMMUNICATIONS_FIXTURE_JWT_SECRET" \
+            postgrest/postgrest:v16.6
+          for i in $(seq 1 40); do
+            status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$COMMUNICATIONS_REST_URL/" || true)"
+            if [ "$status" = 200 ] || [ "$status" = 401 ] || [ "$status" = 403 ] || [ "$status" = 404 ]; then break; fi
+            sleep 1
+          done
+          test "$status" = 200 || test "$status" = 401 || test "$status" = 403 || test "$status" = 404
+          node scripts/test-business-communications-rest.mjs
+      - name: Recipient consent and withdrawal on disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          COMMUNICATIONS_FIXTURE_BRAND: 'Dalil Tounes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/10-cycle-consentement.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/20-fixture-droits.sql
+          npm install --prefix "$RUNNER_TEMP/communication-recipient-test" --no-save --package-lock=false playwright@1.58.0
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/communication-recipient-test/node_modules/playwright/index.mjs"
+          node scripts/test-business-communications-consent-lifecycle.mjs
+
+  auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: communications_auth_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d communications_auth_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: communications_auth_test
+      PGPASSWORD: local-fixture-only
+      COMMUNICATIONS_FIXTURE_BRAND: 'Dalil Tounes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Real Auth and REST on a separate disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: bash docs/business-communications/recette-stockage/run-auth-fixture.sh
