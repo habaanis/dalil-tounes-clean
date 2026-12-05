@@ -3,7 +3,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabaseClient';
 
 type ProcessingStatus = 'received' | 'in_progress' | 'confirmed' | 'completed' | 'rejected' | 'cancelled';
-type OrderAction = 'archive' | 'restore' | 'delete';
+type OrderAction = 'archive' | 'restore' | 'delete' | 'hide';
 type Order = {
   id: string;
   kind: 'quote' | 'order';
@@ -22,6 +22,7 @@ type Order = {
   can_archive: boolean;
   can_restore: boolean;
   can_delete: boolean;
+  can_hide?: boolean;
 };
 type OrdersPage = { orders: Order[]; total: number; hasMore: boolean };
 const arabic: Record<string,string> = {
@@ -72,6 +73,9 @@ const arabic: Record<string,string> = {
   "Archiver": "أرشفة",
   "Restaurer": "استعادة",
   "Supprimer": "حذف",
+  "Retirer des archives": "إزالة من الأرشيف",
+  "Retirer cette demande des archives ? Son historique et ses informations de paiement resteront conservés.": "هل تريد إزالة هذا الطلب من الأرشيف؟ سيتم الاحتفاظ بسجله ومعلومات الدفع.",
+  "Demande retirée des archives ; historique conservé.": "تمت إزالة الطلب من الأرشيف مع الاحتفاظ بسجله.",
   "Historique protégé : suppression indisponible.": "السجل محمي: الحذف غير متاح.",
   "Le statut confirme le traitement de la commande, pas la réception du paiement.": "تؤكد الحالة معالجة الطلب وليس استلام الدفع.",
   "Mes commandes et devis": "طلباتي وعروض الأسعار",
@@ -200,18 +204,21 @@ export default function BoutiqueCustomerOrders({ entrepriseIds }: { entrepriseId
         : tr('Supprimer définitivement cette demande refusée ou annulée ?\n\nElle disparaîtra de vos listes. Le client conservera sa référence et son statut final. ')) +
       tr('Confirmez qu’il s’agit d’un test, d’un doublon ou d’une demande sans transaction ni paiement à conserver. Ses coordonnées seront effacées. Cette action ne rembourse aucun paiement.')
     )) return;
+    if (action === 'hide' && (!order.can_hide || !window.confirm(tr('Retirer cette demande des archives ? Son historique et ses informations de paiement resteront conservés.')))) return;
     setBusy(order.id); setError(''); setNotice('');
     try {
       const data = await call({ action, profileId: activeCompany, id: order.id,
-        expectedUpdatedAt: order.updated_at, confirmDelete: action === 'delete' });
+        expectedUpdatedAt: order.updated_at, confirmDelete: action === 'delete' || action === 'hide' });
       if (data.profileId !== activeCompany || data.order?.id !== order.id || data.order?.action !== action ||
         (action === 'archive' && !data.order.archived_at) ||
         (action === 'restore' && data.order.archived_at !== null) ||
+        (action === 'hide' && (!data.order.merchant_removed_at || data.order.status !== order.status)) ||
         (action === 'delete' && (!data.order.deleted_at || data.order.status !== (deletesActive ? 'cancelled' : order.status)))) {
         throw new Error('Confirmation de modification absente. Actualisez la liste.');
       }
       setNotice(action === 'archive' ? 'Commande archivée. Son historique est conservé.' :
         action === 'restore' ? 'Commande restaurée dans la liste principale.' :
+        action === 'hide' ? 'Demande retirée des archives ; historique conservé.' :
         deletesActive ? 'Demande annulée et supprimée de vos listes.' : 'Demande supprimée de vos listes.');
       setRefresh(n => n + 1);
     } catch (err) { setError(err instanceof Error ? err.message : 'Modification indisponible.'); }
@@ -222,7 +229,7 @@ export default function BoutiqueCustomerOrders({ entrepriseIds }: { entrepriseId
     const closed = ['completed', 'rejected', 'cancelled'].includes(order.status);
     const canConfirm = ['received', 'in_progress'].includes(order.status);
     const canFinish = order.status === 'confirmed';
-    const hasActions = order.can_archive || order.can_restore || order.can_delete;
+    const hasActions = order.can_archive || order.can_restore || order.can_delete || order.can_hide;
     return <article key={order.id} className="min-w-0 rounded-xl border border-[#dfcfaf] bg-white p-3 text-sm shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -252,6 +259,7 @@ export default function BoutiqueCustomerOrders({ entrepriseIds }: { entrepriseId
           {order.can_archive && <option value="archive">{tr("Archiver")}</option>}
           {order.can_restore && <option value="restore">{tr("Restaurer")}</option>}
           {order.can_delete && <option value="delete">{tr("Supprimer")}</option>}
+          {order.can_hide && <option value="hide">{tr("Retirer des archives")}</option>}
         </select>}
         {closed && !order.can_delete && <span className="max-w-xs text-xs text-[#725b3e]">{tr("Historique protégé : suppression indisponible.")}</span>}
       </div>}
