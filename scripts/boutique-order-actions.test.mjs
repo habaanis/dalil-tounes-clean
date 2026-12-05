@@ -17,6 +17,8 @@ const bundle = await build({
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic',
   external: ['react', 'react/jsx-runtime'],
   plugins: [{ name: 'order-api-fixture', setup(builder) {
+    builder.onResolve({ filter: /LanguageContext$/ }, () => ({ path: 'language', namespace: 'order-language-fixture' }));
+    builder.onLoad({ filter: /.*/, namespace: 'order-language-fixture' }, () => ({ loader: 'js', contents: "export const useLanguage=()=>({language:'fr'});" }));
     builder.onResolve({ filter: /supabaseClient$/ }, () => ({ path: 'supabase', namespace: 'order-api-fixture' }));
     builder.onLoad({ filter: /.*/, namespace: 'order-api-fixture' }, () => ({ loader: 'js', contents: `
       export const supabaseUrl = 'https://orders.example.invalid';
