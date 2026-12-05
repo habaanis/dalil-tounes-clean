@@ -1,3 +1,4 @@
+import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessConnectPublicShare from '../components/business-connect/BusinessConnectPublicShare';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -572,6 +573,7 @@ export default function BusinessQr() {
         palette={paletteTheme.id}
         interactive
       />
+      <PlatformLegalLinks language={language} color={paletteTheme.muted} />
     </main>
   );
 }

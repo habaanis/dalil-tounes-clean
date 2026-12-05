@@ -1,0 +1,43 @@
+name: App legal links isolated checks
+on:
+  pull_request:
+    paths:
+      - 'src/components/PlatformLegalLinks.tsx'
+      - 'src/components/layout/FranceLegalLinks.tsx'
+      - 'src/components/PlatformAppShell.tsx'
+      - 'src/components/BusinessShowcaseLienoraDetail.tsx'
+      - 'src/pages/BusinessQr.tsx'
+      - 'src/pages/CompanyDashboard.tsx'
+      - 'src/pages/LienoraMobileJourney.tsx'
+      - 'src/components/layout/SiteLayout.tsx'
+      - 'src/pages/BusinessQrPage.tsx'
+      - 'src/pages/PublicBusinessProfilePage.tsx'
+      - 'src/pages/AuxSaveursAppModelPage.tsx'
+      - 'src/pages/ClientSpacePage.tsx'
+      - 'scripts/test-app-legal-links-browser.mjs'
+      - '.github/workflows/app-legal-links.yml'
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check legal links component types
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx src/components/PlatformLegalLinks.tsx
+      - run: npm install --no-save --package-lock=false playwright@1.58.0
+      - name: Verify localized links in isolated browser
+        run: |
+          export BS_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$BS_CHROME"
+          node scripts/test-app-legal-links-browser.mjs
+      - name: Build without deployment
+        run: npm run build
