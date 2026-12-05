@@ -35,3 +35,4 @@
 .bcc-workspace-item{border-top:1px solid var(--bcc-border);padding-block:9px;display:grid;gap:6px;overflow-wrap:anywhere}
 .bcc-draft-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .bcc-manual-panel{display:grid;gap:8px;padding:8px;border:1px solid var(--bcc-border);border-radius:8px}.bcc-manual-panel label{display:flex;align-items:flex-start;gap:8px}.bcc-manual-panel input[type=checkbox]{width:20px;height:20px;min-height:20px;flex-shrink:0;accent-color:var(--bcc-accent)}
+.bcc-campaign-panel{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--bcc-border)}.bcc-campaign-row{display:grid;gap:6px;padding:10px;border:1px solid var(--bcc-border);border-radius:8px;min-width:0}.bcc-campaign-qr{width:min(208px,100%);margin:0 auto;background:white}.bcc-campaign-qr svg{display:block;width:100%;height:auto}.bcc-campaign-row input{min-width:0;width:100%}
