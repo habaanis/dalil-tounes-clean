@@ -9,6 +9,9 @@ on:
       - 'scripts/test-merchant-order-management*.mjs'
       - 'scripts/boutique-order-actions.test.mjs'
       - '.github/workflows/merchant-archive-removal.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

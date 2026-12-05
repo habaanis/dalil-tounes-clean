@@ -9,6 +9,9 @@ on:
       - 'src/components/business-connect/**'
       - 'src/pages/BusinessConnectPreview.tsx'
       - '.github/workflows/business-connect-security.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
