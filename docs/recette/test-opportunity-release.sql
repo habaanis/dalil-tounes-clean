@@ -22,6 +22,7 @@ create table dalil_opportunity_transport_trial.deliveries(state text);
 insert into dalil_opportunity_transport_trial.settings values(false);
 insert into dalil_opportunity_transport_trial.deliveries values('sent');
 \ir opportunites-commerciales-release-closed.sql
+\ir opportunites-commerciales-release-consent.sql
 do $test$
 begin
  if exists(select 1 from dalil_opportunities_pilot.settings where enabled) or exists(select 1 from dalil_opportunities_pilot.push_settings where enabled)
@@ -72,5 +73,9 @@ begin
  if dalil_opportunities_pilot.credit_balance(p,s)<>5 or exists(select 1 from public.dalil_business_connect_contacts) then raise exception 'refund_failed';end if;
  perform public.dalil_opportunities_release_dispatch('push_unsubscribe',jsonb_build_array(p,s,ep));
  if exists(select 1 from dalil_opportunities_pilot.push_devices where endpoint is not null) then raise exception 'revocation_failed';end if;
+ perform public.dalil_opportunities_release_dispatch('push_subscribe',jsonb_build_array(p,s,ep,repeat('A',87),repeat('B',22),'fr',true));
+ perform public.dalil_opportunities_release_dispatch('set_enrollment',jsonb_build_array(a,s,false,false));
+ perform public.dalil_opportunities_release_dispatch('set_enrollment',jsonb_build_array(a,s,true,true));
+ if exists(select 1 from dalil_opportunities_pilot.push_devices where endpoint is not null) then raise exception 'suspension_restored_consent';end if;
 end $test$;
 rollback;
