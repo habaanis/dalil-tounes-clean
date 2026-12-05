@@ -81,12 +81,13 @@ jobs:
       PGUSER: postgres
       PGDATABASE: communications_test
       PGPASSWORD: local-fixture-only
-      PGPORT: ${{ job.services.postgres.ports[5432] }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Verify the disposable database and run the candidate
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         shell: bash
         run: |
           set -o pipefail
