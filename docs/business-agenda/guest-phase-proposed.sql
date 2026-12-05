@@ -351,7 +351,7 @@ BEGIN
  ELSIF NOT EXISTS(SELECT 1 FROM business_agenda_private.agenda_reservations r JOIN business_agenda_private.appointments a ON a.reservation_id=r.id WHERE r.id=v_id AND r.business_id=v_scope AND r.source='business_agenda_live' AND a.scope_id=v_scope AND a.token_hash=v_hash AND a.token_expires_at>clock_timestamp()) THEN RAISE EXCEPTION 'Unavailable' USING ERRCODE='42501'; END IF;
  IF v_op='slots' THEN RAISE EXCEPTION 'Already booked' USING ERRCODE='23505'; END IF;
  IF v_op='create' THEN
-  IF jsonb_typeof(p_input->'urgent') IS DISTINCT FROM 'boolean' OR p_input->'acknowledged' IS DISTINCT FROM 'true'::jsonb OR NOT business_agenda_private.live_open(v_scope) OR NOT business_agenda_private.is_owner(v_scope,v_inv.issued_by) THEN RAISE EXCEPTION 'Unavailable' USING ERRCODE='42501'; END IF;
+  IF jsonb_typeof(p_input->'urgent') IS DISTINCT FROM 'boolean' OR p_input->'acknowledged' IS DISTINCT FROM 'true'::jsonb OR p_input->>'phone'='00000000' OR NOT business_agenda_private.live_open(v_scope) OR NOT business_agenda_private.is_owner(v_scope,v_inv.issued_by) THEN RAISE EXCEPTION 'Unavailable' USING ERRCODE='42501'; END IF;
   v_start:=(p_input->>'startAt')::timestamptz;
   IF v_start IS NULL OR NOT EXISTS(SELECT 1 FROM business_agenda_private.hosted_control WHERE singleton AND active_until>=v_start+interval '2 hours 1 day') THEN RAISE EXCEPTION 'Date unavailable' USING ERRCODE='22023'; END IF;
   PERFORM business_agenda_private.create_request_for_source(v_id,v_scope,v_start,(p_input->>'urgent')::boolean,p_input->>'name',p_input->>'phone',p_input->>'subject',v_hash,'business_agenda_live');
