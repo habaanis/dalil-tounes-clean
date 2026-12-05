@@ -15,7 +15,6 @@ import SearchBar from '../components/SearchBar';
 import { Link } from 'react-router-dom';
 import { isPlatformAppMode } from '../lib/platformAppMode';
 import EducationAppMenu, { type EducationAppPanel } from '../components/EducationAppMenu';
-import { DALIL_MASCOT_IMAGE } from '../lib/dalilMascotImage';
 
 interface JobOffer {
   id: string;

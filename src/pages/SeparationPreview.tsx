@@ -7,7 +7,7 @@ import { SEOHead } from '../components/SEOHead';
 import StructuredData from '../components/StructuredData';
 import { getHomeSeoMeta } from '../lib/seoMetaTemplates';
 import { generateOrganizationSchema, generateWebSiteSchema } from '../lib/structuredDataSchemas';
-import { ArrowRight, Users, Compass, Building2, Briefcase, MapPin, Search, Sparkles, Play, X } from 'lucide-react';
+import { ArrowRight, Users, Compass, Building2, Briefcase, Search, Sparkles, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CvBusinessJourney from '../components/CvBusinessJourney';
@@ -482,7 +482,7 @@ function SeparationExperience({ fixedView, embedded = false, selectedModel, onMo
               <div className="mx-auto mt-4 max-w-3xl rounded-2xl border border-[#D4AF37]/40 bg-white p-3 shadow-sm"><SearchBar scope="global" autoSearch resultMode="redirectToResults" /></div>
               <div className="mx-auto mt-4 max-w-3xl rounded-2xl border border-[#D4AF37]/55 bg-[#FFF8E6] px-4 py-3 text-[#4A1D43] shadow-sm">
                 <p className="text-base font-medium leading-relaxed md:text-base">{countsAvailable ? t.networkProof(localizedCount) : <span className="text-sm font-semibold opacity-70" role="status">{t.loadingCount}</span>}</p>
-                <p className="mt-1 text-sm font-medium text-[#9A7416] md:text-base">{countsAvailable ? t.certifiedProof(localizedCertifiedCount) : <span className="text-sm font-medium opacity-70" role="status">{t.certifiedLoading}</span>}</p>
+                <p className="mt-1 text-sm font-medium text-[#9A7416] md:text-base">{countsAvailable ? t.certifiedProof(localizedLegacyCertifiedCount) : <span className="text-sm font-medium opacity-70" role="status">{t.certifiedLoading}</span>}</p>
               </div>
               <nav className="premium-universes !grid !grid-cols-2 lg:!grid-cols-4" aria-label={structure.platform}>
                 {structure.universes.map((universe, index) => {

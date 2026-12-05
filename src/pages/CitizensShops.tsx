@@ -7,7 +7,6 @@ import { useLanguage } from '../context/LanguageContext';
 import SearchBar from '../components/SearchBar';
 import { SEOHead } from '../components/SEOHead';
 import { isPlatformAppMode } from '../lib/platformAppMode';
-import { DALIL_MASCOT_IMAGE } from '../lib/dalilMascotImage';
 import { getShopFilterLabel, type ShopFilterId } from '../lib/shopFilters';
 
 type PublicLanguage = 'fr' | 'ar' | 'en' | 'it' | 'ru';
