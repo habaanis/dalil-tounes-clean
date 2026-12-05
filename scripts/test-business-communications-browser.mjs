@@ -43,7 +43,7 @@ try{
  await tab('history').click();await choose('historyContact','p2');await txt('historyRows',/Relance manuelle prévue/);assert.doesNotMatch(await $('historyRows').innerText(),/Désabonnement/);pass('history filters by contact');
  await choose('brand','dalil');await $('new').click();await choose('audience','p1');await choose('channel','whatsapp');await txt('eligibility',/1 éligibles/);pass('brand switch isolates opt-outs');
  await tab('history').click();await txt('historyRows',/Aucune préparation/);pass('brand isolates history');
- await choose('scenario','multi');await txt('tasks',/gamme A/);pass('multi-brand scenario');
+ await tab('today').click();await choose('scenario','multi');await txt('tasks',/gamme A/);pass('multi-brand scenario');
  await $('new').click();await $('message').fill('Texte personnalisé');await choose('language','en');assert.equal(await $('message').inputValue(),'Texte personnalisé');assert.equal(await page.locator('html').getAttribute('lang'),'en');assert.match(await page.locator('h1').innerText(),/My communications/);pass('EN preserves edited text and current tab');
  await choose('language','ar');assert.equal(await page.locator('html').getAttribute('dir'),'rtl');assert.match(await page.locator('h1').innerText(),/مراسلاتي/);await noOverflow();pass('Arabic RTL mobile');
  await page.setViewportSize({width:320,height:680});await noOverflow();pass('narrow RTL mobile');
