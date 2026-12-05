@@ -9,3 +9,7 @@ Lot 1 : concurrence par workflow et ref de PR pour app-legal-links, business-age
 Validation avant fusion : vérifier règles et checks requis ; actionlint/YAML ; comparer les fichiers ; tester une PR avec deux commits rapprochés, vérifier que le dernier passe et que les autres workflows ne sont pas annulés ; vérifier les automatisations planifiées. Confirmer le plafond de facturation avant de déclencher les tests. Mesurer minutes nettes par workflow sur 7 jours comparables. Cible indicative -50 %, non garantie.
 
 Règles proposées : regrouper les modifications cohérentes, vérifier localement typecheck/lint/build et parcours concernés avant push, ne relancer que les jobs échoués si pertinent ; ne pas neutraliser les contrôles requis. Seuils budget 50/75/90 %, suivi hebdomadaire. Lot 2 : mutualisation compilations et filtres de chemins après preuve de couverture.
+
+## Diagnostic du 5 décembre — test Business Connect
+
+Les deux dépôts ont reproduit le même échec navigateur : locator exact Notes privées, scripts/test-business-connect-browser.mjs:210. Les contrôles RLS et de confidentialité ne sont pas modifiés. Reproduction locale Chromium/Playwright sur formulaire minimal prérempli : 0 correspondance avec label implicite, 1 avec aria-label explicite ; valeur URL inchangée. Correction ciblée dans BusinessConnectPreview.tsx (aria-label={t.note}). Le test complet reste requis sur le nouveau commit. Le propriétaire a confirmé l'augmentation temporaire à 15 USD pour décembre ; garder le blocage et ne pas augmenter davantage.
