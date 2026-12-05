@@ -26,7 +26,7 @@ async function registration(){
  if(!r?.active)throw Error('registration');
  return r;
 }
-export default function BusinessAgendaPushAlerts({ownerId,scopeId,getClient,language}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language:Locale}){
+export default function BusinessAgendaPushAlerts({ownerId,scopeId,getClient,language,live=false}:{ownerId:string;scopeId:string;getClient:AgendaPilotClient;language:Locale;live?:boolean}){
  const t=copy[language];
  const supported=typeof window!=='undefined'&&window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const [config,setConfig]=useState<PushConfig|null>(null);
@@ -91,7 +91,7 @@ export default function BusinessAgendaPushAlerts({ownerId,scopeId,getClient,lang
  };
  return <section aria-label={t.heading} className="rounded-xl border border-[#dfcfaf] bg-[#fffcf8] p-3">
   <h3 className="text-sm font-semibold text-[#563a2b]">{t.heading}</h3>
-  <p className="mt-1 text-xs text-[#655b51]">{t.hint}</p>
+  <p className="mt-1 text-xs text-[#655b51]">{live?({fr:'Alertes facultatives, indépendantes des commandes, sans coordonnées du client.',en:'Optional alerts, independent of orders, without customer details.',ar:'إشعارات اختيارية مستقلة عن الطلبات دون بيانات العميل.'}[language]):t.hint}</p>
   {!supported?<p className="mt-2 text-xs">{t.unsupported}</p>:<>
    {subscribed!==null&&(subscribed||config?.enabled)&&<button type="button" className={'mt-2 '+button} disabled={busy} onClick={()=>void toggle()}>{busy?t.loading:subscribed?t.disable:t.enable}</button>}
    {subscribed!==null&&<p role="status" className="mt-2 text-xs">{subscribed?t.active:config?.enabled?t.inactive:t.unavailable}</p>}
