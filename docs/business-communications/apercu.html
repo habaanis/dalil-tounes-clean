@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
@@ -10,7 +10,7 @@
 </style>
 </head>
 <body data-brand="lienora">
-<header class="top"><div class="topin"><div><div class="brand" id="brandTitle">LIENORA FRANCE</div><small>Compte professionnel · Démonstration</small></div><div><label for="brand" style="font-size:11px">Identité de l'aperçu</label><select id="brand"><option value="lienora">Lienora France</option><option value="dalil">Dalil Tounes</option></select></div></div></header>
+<header class="top"><div class="topin"><div><div class="brand" id="brandTitle">LIENORA FRANCE</div><small>Compte professionnel · Démonstration</small></div><div><label for="brand" style="font-size:11px">Identité de l'aperçu</label><select id="brand"><option value="lienora">Lienora France</option><option value="dalil">Dalil Tounes</option></select><label for="language" style="font-size:11px">Langue</label><select id="language"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></div></div></header>
 <main class="wrap">
 <div class="demo"><strong>APERÇU ISOLÉ.</strong> Contacts fictifs, simulation locale uniquement. Aucun accès à votre compte, aucun envoi, aucune donnée sauvegardée après fermeture. Ne saisissez pas de coordonnées réelles.</div>
 <div class="intro"><div><h1>Mes communications</h1><p class="muted">Prospecter · Fidéliser · Relancer</p></div><button id="new" class="primary">+ Nouvelle communication</button></div>
@@ -24,15 +24,15 @@
 <section id="compose" hidden>
 <div class="panel stack"><div class="row"><h2>Nouvelle communication</h2><span class="badge">Simulation</span></div>
 <div class="formgrid"><div><label for="purpose">Motif</label><select id="purpose"><option value="marketing">Prospection / nouveautés</option><option value="request">Suivi d'une demande existante</option></select></div><div><label for="audience">Destinataires</label><select id="audience"><option value="all">Tous les contacts du scénario</option><option value="clients">Mes clients</option><option value="prospects">Mes prospects</option><option value="partners">Mes partenaires</option><optgroup id="individuals" label="Contacts individuels"></optgroup></select></div>
-<div><label for="channel">Canal</label><select id="channel"><option value="whatsapp">WhatsApp</option><option value="email">E-mail</option><option value="push">Notifications push</option><option value="sms">SMS (non activé)</option></select></div><div><label for="template">Modèle</label><select id="template"><option value="custom">Personnalisé</option><option value="intro">Présentation</option><option value="catalogue">Nouveau catalogue</option><option value="quote">Relance de devis</option><option value="appointment">Proposition de rendez-vous</option></select></div>
+<div id="requestField" hidden><label for="requestRef">Demande concernée</label><select id="requestRef"><option value="">Choisir la demande</option></select></div><div><label for="channel">Canal</label><select id="channel"><option value="whatsapp">WhatsApp</option><option value="email">E-mail</option><option value="push">Notifications push</option><option value="sms">SMS (non activé)</option></select></div><div><label for="template">Modèle</label><select id="template"><option value="custom">Personnalisé</option><option value="intro">Présentation</option><option value="catalogue">Nouveau catalogue</option><option value="quote">Relance de devis</option><option value="appointment">Proposition de rendez-vous</option></select></div>
 <div class="full"><label for="title">Titre</label><input id="title" maxlength="100" value="Découvrez nos nouveautés"></div><div class="full"><label for="message">Message</label><textarea id="message" maxlength="1000">Bonjour, nous vous invitons à découvrir notre offre. Je reste à votre disposition.</textarea></div>
 <div><label for="content">Contenu à partager</label><select id="content"><option value="none">Aucun</option><option value="catalogue">Catalogue existant</option><option value="product">Produit existant</option><option value="service">Prestation existante</option><option value="agenda">Invitation à un rendez-vous</option><option value="showcase">Mini-appli</option></select></div><div><label for="when">Moment</label><select id="when"><option value="now">Préparer maintenant</option><option value="later">Prévoir une relance manuelle</option></select></div><div id="dateField" hidden><label for="plannedDate">Date de relance</label><input id="plannedDate" type="date" min="2026-12-05" value="2026-12-10"></div></div>
-<div class="notice" id="eligibility" aria-live="polite"></div><div id="recipientDetails"></div><small id="channelHint"></small>
+<div class="notice" id="eligibility" aria-live="polite"></div><div id="recipientDetails"></div><button id="revoke" hidden>Simuler un désabonnement</button><small id="channelHint"></small>
 </div>
-<div class="panel stack"><h2>Prévisualisation du destinataire</h2><p class="muted">Exemple d'affichage : aucun vrai lien ni compte requis dans cette simulation.</p><div class="preview"><div id="previewTitle" style="font-weight:700"></div><div id="previewMessage"></div><div id="previewContent" class="mini" style="margin-top:8px" hidden></div></div><p class="muted" id="unsubscribe">Les communications commerciales doivent proposer un moyen de ne plus les recevoir.</p><div class="actions"><button id="draft">Enregistrer le brouillon fictif</button><button id="prepare" class="primary">Préparer la communication</button></div><div id="status" role="status" aria-live="polite"></div></div>
+<div class="panel stack"><h2>Prévisualisation du destinataire</h2><p class="muted">Exemple d'affichage : aucun vrai lien ni compte requis dans cette simulation.</p><div class="preview"><div id="previewTitle" style="font-weight:700"></div><div id="previewMessage"></div><div id="previewContent" class="mini" style="margin-top:8px" hidden></div></div><p class="muted" id="unsubscribe">Les communications commerciales doivent proposer un moyen de ne plus les recevoir.</p><div class="actions"><button id="draft">Enregistrer le brouillon fictif</button><button id="prepare" class="primary">Préparer la communication</button></div><div id="status" role="status" aria-live="polite"></div><div id="manualPanel" hidden><label for="manualText">Texte individuel à transmettre (simulation)</label><textarea id="manualText" readonly></textarea><p class="muted">Aucune application externe ne sera ouverte.</p></div></div>
 </section>
 <section id="history" hidden><div class="panel"><div class="row"><h2>Historique</h2><span class="badge">Aucun envoi réel</span></div><p class="muted" style="margin:8px 0">Seules les préparations, brouillons et relances manuelles de cette session apparaissent ici. Aucun statut « envoyé » ou « livré » n'est inventé.</p><div id="historyRows"></div></div></section>
-<footer class="muted">Maquette V1 · Données en mémoire uniquement · FR · Couleurs indicatives, intégration et traductions à venir.</footer>
+<footer class="muted">Maquette V2 · Données en mémoire uniquement · FR / EN / AR · Aucun accès réel.</footer>
 </main>
 <script>
 'use strict';
@@ -42,25 +42,209 @@ const fixtures={
  cater:{label:'Traiteur',contacts:[{id:'p1',name:'Client Réception (fictif)',kind:'clients',allows:['email','whatsapp','push'],request:true,task:'Relancer le devis buffet',why:'Date de relance aujourd’hui',type:'quote',template:'quote'},{id:'p2',name:'Salle Exemple',kind:'partners',allows:['email'],request:true,task:'Confirmer le rendez-vous',why:'Dégustation demain',type:'agenda',template:'appointment'},{id:'p3',name:'Prospect Fictif',kind:'prospects',allows:[],request:false,task:'Vérifier les préférences',why:'Aucune autorisation commerciale',type:'check',template:'intro'},{id:'p4',name:'Client Fidèle (fictif)',kind:'clients',allows:['whatsapp'],request:false,task:'Partager le menu des fêtes',why:'Relance prévue aujourd’hui',type:'follow',template:'catalogue'}]},
  multi:{label:'Agent multimarque',contacts:[{id:'p1',name:'Revendeur Exemple',kind:'prospects',allows:['email','whatsapp'],request:true,task:'Relancer le devis gamme A',why:'Date de relance aujourd’hui',type:'quote',template:'quote'},{id:'p2',name:'Fournisseur Démo',kind:'partners',allows:['email'],request:true,task:'Confirmer le rendez-vous',why:'Présentation gamme B demain',type:'agenda',template:'appointment'},{id:'p3',name:'Prospect Exemple',kind:'prospects',allows:[],request:false,task:'Vérifier les préférences',why:'Aucune autorisation commerciale',type:'check',template:'intro'},{id:'p4',name:'Distributeur Fictif',kind:'clients',allows:['whatsapp','push'],request:false,task:'Partager le catalogue gamme C',why:'Nouveautés attendues',type:'follow',template:'catalogue'}]}
 };
-const names={whatsapp:'WhatsApp',email:'E-mail',push:'Push',sms:'SMS'};const kindNames={clients:'Client',prospects:'Prospect',partners:'Partenaire'};
+/* BEGIN SHARED ENGINE — generated from src/lib */
+// Shared pure rules for the isolated communications prototype. No I/O, no dispatch, no authentication.
+// A future trusted server adapter must supply scope, permission evidence and requests; recheck before every actual send.
+function recipientPlan({scope, contacts, selectedIds, channel, purpose, maxRecipients=50, requestId=null, enabledChannels=["email","whatsapp"]}) {
+  if(typeof scope!=="string"||!scope.trim()||!Array.isArray(contacts)||!Array.isArray(selectedIds)||!Array.isArray(enabledChannels))throw Error("invalid-input");
+  if(!["email","whatsapp","push","sms"].includes(channel)||!["marketing","request"].includes(purpose))throw Error("invalid-channel-purpose");
+  if(!Number.isInteger(maxRecipients)||maxRecipients<1||maxRecipients>100)throw Error("invalid-limit");
+  const ids=[...new Set(selectedIds)];
+  if(ids.some(id=>typeof id!=="string"||!id.trim())||ids.length>maxRecipients)throw Error("invalid-selection");
+  const within=contacts.filter(c=>c&&c.scope===scope&&typeof c.id==="string"&&c.id);
+  const target=c=>{
+    if(channel==="email"){
+      const v=typeof c.email==="string"?c.email.trim().toLowerCase():"";
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v.length<=254?v:"";
+    }
+    if(channel==="whatsapp"||channel==="sms"){
+      const v=typeof c.phone==="string"?c.phone.trim().replace(/[ ()-]/g,""):"";
+      return /^\+[1-9]\d{6,14}$/.test(v)?v:"";
+    }
+    return c.pushVerified===true&&typeof c.pushSubscriptionId==="string"&&c.pushSubscriptionId?c.pushSubscriptionId:"";
+  };
+  const preference=c=>c.preferences?.[channel];
+  const deniedTargets=new Set(within.filter(c=>preference(c)?.status==="refused"||preference(c)?.status==="revoked").map(target).filter(Boolean));
+  const result={eligible:[],excluded:[]}, seen=new Set();
+  for(const id of ids){
+    const same=within.filter(c=>c.id===id);
+    const c=same[0];
+    let reason="";
+    if(same.length!==1)reason="unknown-or-ambiguous-contact";
+    else if(channel==="sms"||!enabledChannels.includes(channel))reason="channel-disabled";
+    else if(purpose==="request"&&(ids.length!==1||channel==="push"))reason="request-individual-only";
+    else if(!target(c))reason="unverified-destination";
+    else if(deniedTargets.has(target(c)))reason="refused";
+    else if(purpose==="marketing"){
+      const p=preference(c);
+      if(p?.status!=="allowed"||typeof p.evidenceId!=="string"||!p.evidenceId.trim()||typeof p.recordedAt!=="string"||!Number.isFinite(Date.parse(p.recordedAt))||p.purpose!=="marketing")reason="marketing-permission-required";
+    } else {
+      const match=Array.isArray(c.requests)&&c.requests.some(r=>r&&r.id===requestId&&r.scope===scope&&r.contactId===id&&r.open===true&&Array.isArray(r.channels)&&r.channels.includes(channel));
+      if(typeof requestId!=="string"||!requestId.trim()||!match)reason="verified-request-required";
+    }
+    if(!reason&&seen.has(target(c)))reason="duplicate-destination";
+    if(reason)result.excluded.push({id,reason});
+    else{seen.add(target(c));result.eligible.push(id);}
+  }
+  return result;
+}
+
+function dailyActions({scope,contacts,today}){
+  const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  if(typeof scope!=="string"||!scope.trim()||!Array.isArray(contacts)||!validDate(today))throw Error("invalid-day");
+  const counts=new Map();
+  for(const c of contacts)if(c&&c.scope===scope&&typeof c.id==="string"&&c.id)counts.set(c.id,(counts.get(c.id)||0)+1);
+  return contacts.filter(c=>c&&c.scope===scope&&counts.get(c.id)===1&&c.archived!==true&&validDate(c.followUp)&&c.followUp<=today)
+    .map(c=>({id:c.id,due:c.followUp,priority:c.followUp<today?"overdue":"today",source:"business-connect"}))
+    .sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
+}
+
+function localMarketDay(market,instant){
+  const zones={TN:"Africa/Tunis",FR:"Europe/Paris",AE:"Asia/Dubai"};
+  if(!Object.prototype.hasOwnProperty.call(zones,market)||typeof instant!=="string"||!/(Z|[+-]\d{2}:\d{2})$/.test(instant)||!Number.isFinite(Date.parse(instant)))throw Error("invalid-time");
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:zones[market],year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(instant));
+  const get=type=>p.find(x=>x.type===type)?.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+function preparationRecord({title,body,plan,draft=false,manualReminderDate=null}){
+  if(typeof title!=="string"||!title.trim()||title.length>100||typeof body!=="string"||!body.trim()||body.length>2000)throw Error("invalid-message");
+  if(typeof draft!=="boolean"||!plan||!Array.isArray(plan.eligible)||!Array.isArray(plan.excluded)||plan.eligible.some(x=>typeof x!=="string"||!x.trim()))throw Error("invalid-plan");
+  if(!draft&&!plan.eligible.length)throw Error("no-eligible-recipient");
+  if(manualReminderDate!==null&&(!/^\d{4}-\d{2}-\d{2}$/.test(manualReminderDate)||!Number.isFinite(Date.parse(manualReminderDate))||new Date(manualReminderDate).toISOString().slice(0,10)!==manualReminderDate))throw Error("invalid-reminder");
+  return {state:draft?"draft":manualReminderDate?"manual-reminder":"prepared",title:title.trim(),body:body.trim(),contactIds:[...new Set(plan.eligible)],excludedCount:plan.excluded.length,manualReminderDate,sent:false,deliveryVerified:false};
+}
+
+// Strictly fictional data adapter for the standalone preview, not production.
+
+function demoScope(market,scenario){
+  if(!["dalil","lienora"].includes(market)||!["auto","cater","multi"].includes(scenario))throw Error("invalid-demo-scope");
+  return "simulation:"+market+":"+scenario;
+}
+
+function demoRequestId(contact){
+  return contact?.request===true&&["quote","agenda"].includes(contact.type)?"demo-request:"+contact.id+":"+contact.type:"";
+}
+
+function demoContactRows({market,scenario,contacts,revocations={}}){
+  const scope=demoScope(market,scenario);
+  if(!Array.isArray(contacts))throw Error("invalid-demo-contacts");
+  return contacts.map((c,i)=>{
+    const allowed=Array.isArray(c.allows)?c.allows.filter(x=>["email","whatsapp","push"].includes(x)):[];
+    const preferences=Object.fromEntries(["email","whatsapp","push"].map(channel=>[channel,
+      revocations[scope+":"+c.id+":"+channel]===true?{status:"revoked"}:
+      allowed.includes(channel)?{status:"allowed",purpose:"marketing",evidenceId:"simulation:"+c.id+":"+channel,recordedAt:"2026-12-01T10:00:00Z"}:{status:"unknown"}]));
+    const rid=demoRequestId(c);
+    return {id:c.id,scope,email:"contact-"+i+"@example.test",phone:"+120255501"+String(i).padStart(2,"0"),
+      pushVerified:allowed.includes("push"),pushSubscriptionId:"simulation:"+scope+":"+c.id,preferences,
+      requests:rid?[{id:rid,scope,contactId:c.id,open:true,channels:allowed.filter(x=>x!=="push")}]:[],
+      followUp:c.type==="quote"?"2026-12-04":c.type==="follow"?"2026-12-05":""};
+  });
+}
+
+function demoRecipientPlan({market,scenario,contacts,selectedIds,channel,purpose,requestId="",revocations={}}){
+  const scope=demoScope(market,scenario);
+  return recipientPlan({scope,contacts:demoContactRows({market,scenario,contacts,revocations}),selectedIds,channel,purpose,requestId,enabledChannels:["email","whatsapp","push"]});
+}
+
+function demoFollowUps({market,scenario,contacts}){
+  const scope=demoScope(market,scenario);
+  return dailyActions({scope,contacts:demoContactRows({market,scenario,contacts}),today:"2026-12-05"});
+}
+
+function demoManualPreview({channel,record,attachmentLabel=""}){
+  if(!["email","whatsapp"].includes(channel)||record?.state!=="prepared"||record.sent!==false||record.deliveryVerified!==false||!Array.isArray(record.contactIds)||record.contactIds.length!==1)return null;
+  if(typeof attachmentLabel!=="string"||attachmentLabel.length>200)throw Error("invalid-demo-attachment");
+  return {channel,contactId:record.contactIds[0],subject:record.title,text:[record.title,record.body,attachmentLabel].filter(Boolean).join("\n\n"),simulation:true,opensExternalApp:false,sent:false};
+}
+/* END SHARED ENGINE */
+const dictionary={"Compte professionnel · Démonstration":{"en":"Professional account · Demo","ar":"الحساب المهني · عرض تجريبي"},"Identité de l'aperçu":{"en":"Preview brand","ar":"علامة العرض التجريبي"},"Langue":{"en":"Language","ar":"اللغة"},"APERÇU ISOLÉ.":{"en":"ISOLATED PREVIEW.","ar":"عرض تجريبي معزول."},"Contacts fictifs, simulation locale uniquement. Aucun accès à votre compte, aucun envoi, aucune donnée sauvegardée après fermeture. Ne saisissez pas de coordonnées réelles.":{"en":"Fictional contacts, local simulation only. No account access, no sending, no data saved after closing. Do not enter real contact details.","ar":"جهات اتصال وهمية، محاكاة محلية فقط. لا وصول إلى حسابك ولا إرسال ولا حفظ بعد الإغلاق. لا تدخل بيانات اتصال حقيقية."},"Mes communications":{"en":"My communications","ar":"مراسلاتي"},"Prospecter · Fidéliser · Relancer":{"en":"Find prospects · Build loyalty · Follow up","ar":"استقطاب العملاء · تعزيز الولاء · المتابعة"},"+ Nouvelle communication":{"en":"+ New communication","ar":"+ مراسلة جديدة"},"Ma journée":{"en":"My day","ar":"يومي"},"Communication":{"en":"Communication","ar":"مراسلة"},"Historique":{"en":"History","ar":"السجل"},"Rubriques":{"en":"Sections","ar":"الأقسام"},"Mon assistant commercial":{"en":"My sales assistant","ar":"مساعدي التجاري"},"Votre programme du jour · 5 décembre 2026 (fictif)":{"en":"Your daily plan · 5 December 2026 (fictional)","ar":"برنامج اليوم · 5 ديسمبر 2026 (وهمي)"},"Métier de démonstration":{"en":"Demo profession","ar":"المهنة في العرض التجريبي"},"Commercial automobile":{"en":"Car salesperson","ar":"مندوب مبيعات سيارات"},"Traiteur":{"en":"Caterer","ar":"متعهد حفلات"},"Agent multimarque":{"en":"Multi-brand sales agent","ar":"وكيل مبيعات متعدد العلامات"},"À relancer":{"en":"Follow-ups","ar":"متابعات"},"Rendez-vous":{"en":"Appointments","ar":"المواعيد"},"Devis en attente":{"en":"Pending quotes","ar":"عروض الأسعار المعلقة"},"Mes priorités":{"en":"My priorities","ar":"أولوياتي"},"Suggestions fondées sur les dates de relance, les devis et les rendez-vous de l'exemple. À vous de choisir.":{"en":"Suggestions based on the sample follow-up dates, quotes and appointments. You decide.","ar":"اقتراحات حسب تواريخ المتابعة وعروض الأسعار والمواعيد في المثال. القرار لك."},"Mes contacts":{"en":"My contacts","ar":"جهات اتصالي"},"Carnet existant · simulé":{"en":"Existing address book · simulated","ar":"دفتر الاتصال الحالي · محاكاة"},"Dans la version réelle : les contacts viendront exclusivement de Business Connect. Une fiche enregistrée n'autorise pas automatiquement la publicité.":{"en":"In the real version, contacts will come exclusively from Business Connect. Saving a contact does not grant marketing permission.","ar":"في النسخة الفعلية ستأتي جهات الاتصال من Business Connect فقط. حفظ جهة اتصال لا يعني الموافقة على الإعلانات."},"Nouvelle communication":{"en":"New communication","ar":"مراسلة جديدة"},"Simulation":{"en":"Simulation","ar":"محاكاة"},"Motif":{"en":"Purpose","ar":"الغرض"},"Prospection / nouveautés":{"en":"Prospecting / updates","ar":"التسويق / المستجدات"},"Suivi d'une demande existante":{"en":"Follow up an existing request","ar":"متابعة طلب قائم"},"Destinataires":{"en":"Recipients","ar":"المستلمون"},"Tous les contacts du scénario":{"en":"All demo contacts","ar":"كل جهات الاتصال التجريبية"},"Mes clients":{"en":"My customers","ar":"عملائي"},"Mes prospects":{"en":"My prospects","ar":"عملائي المحتملون"},"Mes partenaires":{"en":"My partners","ar":"شركائي"},"Contacts individuels":{"en":"Individual contacts","ar":"جهات اتصال فردية"},"Canal":{"en":"Channel","ar":"القناة"},"E-mail":{"en":"Email","ar":"البريد الإلكتروني"},"Notifications push":{"en":"Push notifications","ar":"الإشعارات الفورية"},"SMS (non activé)":{"en":"SMS (disabled)","ar":"رسائل قصيرة (غير مفعلة)"},"Modèle":{"en":"Template","ar":"النموذج"},"Personnalisé":{"en":"Custom","ar":"مخصص"},"Présentation":{"en":"Introduction","ar":"التعريف بالنشاط"},"Nouveau catalogue":{"en":"New catalogue","ar":"كتالوج جديد"},"Relance de devis":{"en":"Quote follow-up","ar":"متابعة عرض سعر"},"Proposition de rendez-vous":{"en":"Appointment invitation","ar":"اقتراح موعد"},"Titre":{"en":"Subject","ar":"العنوان"},"Message":{"en":"Message","ar":"الرسالة"},"Contenu à partager":{"en":"Content to share","ar":"المحتوى المراد مشاركته"},"Aucun":{"en":"None","ar":"لا شيء"},"Catalogue existant":{"en":"Existing catalogue","ar":"الكتالوج الحالي"},"Produit existant":{"en":"Existing product","ar":"منتج موجود"},"Prestation existante":{"en":"Existing service","ar":"خدمة موجودة"},"Invitation à un rendez-vous":{"en":"Appointment invitation","ar":"دعوة إلى موعد"},"Mini-appli":{"en":"Mini-app","ar":"تطبيق مصغر"},"Moment":{"en":"Timing","ar":"التوقيت"},"Préparer maintenant":{"en":"Prepare now","ar":"التحضير الآن"},"Prévoir une relance manuelle":{"en":"Plan a manual follow-up","ar":"تخطيط متابعة يدوية"},"Date de relance":{"en":"Follow-up date","ar":"تاريخ المتابعة"},"Demande concernée":{"en":"Related request","ar":"الطلب المعني"},"Choisir la demande":{"en":"Choose the request","ar":"اختر الطلب"},"Demande de devis fictive":{"en":"Fictional quote request","ar":"طلب عرض سعر وهمي"},"Demande de rendez-vous fictive":{"en":"Fictional appointment request","ar":"طلب موعد وهمي"},"Simuler un désabonnement":{"en":"Simulate an opt-out","ar":"محاكاة إلغاء الاشتراك"},"Prévisualisation du destinataire":{"en":"Recipient preview","ar":"معاينة المستلم"},"Exemple d'affichage : aucun vrai lien ni compte requis dans cette simulation.":{"en":"Example display: no real link or account required in this simulation.","ar":"مثال للعرض: لا رابط حقيقي ولا حساب مطلوب في هذه المحاكاة."},"Les communications commerciales doivent proposer un moyen de ne plus les recevoir.":{"en":"Marketing messages must provide an opt-out.","ar":"يجب أن تتيح الرسائل التسويقية وسيلة لإلغاء الاشتراك."},"Enregistrer le brouillon fictif":{"en":"Save fictional draft","ar":"حفظ مسودة وهمية"},"Préparer la communication":{"en":"Prepare communication","ar":"تحضير المراسلة"},"Texte individuel à transmettre (simulation)":{"en":"Individual message to share (simulation)","ar":"نص فردي للمشاركة (محاكاة)"},"Aucune application externe ne sera ouverte.":{"en":"No external application will open.","ar":"لن يتم فتح أي تطبيق خارجي."},"Aucun envoi réel":{"en":"No real sending","ar":"لا إرسال حقيقي"},"Seules les préparations, brouillons et relances manuelles de cette session apparaissent ici. Aucun statut « envoyé » ou « livré » n'est inventé.":{"en":"Only this session's preparations, drafts and manual reminders appear here. No fabricated sent or delivered status.","ar":"يظهر فقط ما تم تحضيره والمسودات والمتابعات اليدوية في هذه الجلسة. لا حالات إرسال أو تسليم مختلقة."},"Maquette V2 · Données en mémoire uniquement · FR / EN / AR · Aucun accès réel.":{"en":"Prototype V2 · In-memory data only · FR / EN / AR · No real access.","ar":"نموذج V2 · بيانات في الذاكرة فقط · FR / EN / AR · دون وصول فعلي."},"Client":{"en":"Customer","ar":"عميل"},"Prospect":{"en":"Prospect","ar":"عميل محتمل"},"Partenaire":{"en":"Partner","ar":"شريك"},"Présentation commerciale":{"en":"Business introduction","ar":"التعريف التجاري"},"Bonjour, je souhaitais vous présenter notre activité. Je reste à votre disposition pour tout renseignement.":{"en":"Hello, I would like to introduce our business. Please let me know if you have any questions.","ar":"مرحباً، أود التعريف بنشاطنا. يسعدني الإجابة عن أي استفسار."},"Notre nouveau catalogue":{"en":"Our new catalogue","ar":"كتالوجنا الجديد"},"Bonjour, découvrez nos nouveautés. Je reste à votre disposition si vous souhaitez en savoir plus.":{"en":"Hello, discover our latest offers. Please contact me for more information.","ar":"مرحباً، اكتشفوا مستجداتنا. يسعدني تقديم المزيد من المعلومات."},"Votre demande de devis":{"en":"Your quote request","ar":"طلب عرض السعر الخاص بكم"},"Bonjour, je reviens vers vous au sujet de votre demande de devis. Avez-vous besoin de précisions ?":{"en":"Hello, I am following up on your quote request. Do you need any further information?","ar":"مرحباً، أتابع معكم طلب عرض السعر. هل تحتاجون إلى معلومات إضافية؟"},"Bonjour, je vous propose de faire le point sur votre demande lors d’un rendez-vous.":{"en":"Hello, I suggest an appointment to discuss your request.","ar":"مرحباً، أقترح موعداً لمناقشة طلبكم."},"Consulter le catalogue":{"en":"View the catalogue","ar":"تصفح الكتالوج"},"Découvrir le produit":{"en":"View the product","ar":"اكتشف المنتج"},"Découvrir la prestation":{"en":"View the service","ar":"اكتشف الخدمة"},"Accéder à une invitation sécurisée":{"en":"View a secure invitation","ar":"الوصول إلى دعوة آمنة"},"Découvrir la mini-appli":{"en":"View the mini-app","ar":"اكتشف التطبيق المصغر"},"Découvrez nos nouveautés":{"en":"Discover our latest offers","ar":"اكتشفوا مستجداتنا"},"Bonjour, nous vous invitons à découvrir notre offre. Je reste à votre disposition.":{"en":"Hello, we invite you to discover our offers. Please contact me if you have questions.","ar":"مرحباً، ندعوكم لاكتشاف عروضنا. يسعدني الإجابة عن أسئلتكم."},"Aucune action restante dans cette démonstration.":{"en":"No actions remaining in this demo.","ar":"لا توجد إجراءات متبقية في هذا العرض."},"En retard":{"en":"Overdue","ar":"متأخر"},"Aujourd’hui":{"en":"Today","ar":"اليوم"},"Préparer":{"en":"Prepare","ar":"تحضير"},"Reporter":{"en":"Postpone","ar":"تأجيل"},"Terminé":{"en":"Done","ar":"تم"},"Relance manuelle reportée":{"en":"Manual follow-up postponed","ar":"تم تأجيل المتابعة اليدوية"},"demain (simulation)":{"en":"tomorrow (simulation)","ar":"غداً (محاكاة)"},"Action marquée terminée":{"en":"Action marked done","ar":"تم تحديد الإجراء كمكتمل"},"Canaux commerciaux autorisés (fictifs)":{"en":"Permitted marketing channels (fictional)","ar":"قنوات التسويق المسموح بها (وهمية)"},"Aucune autorisation commerciale":{"en":"No marketing permission","ar":"لا موافقة تسويقية"},"Autorisation fictive vérifiée":{"en":"Fictional permission verified","ar":"تم التحقق من الموافقة الوهمية"},"Destinataire inconnu ou ambigu":{"en":"Unknown or ambiguous recipient","ar":"مستلم غير معروف أو ملتبس"},"Canal désactivé":{"en":"Channel disabled","ar":"قناة غير مفعلة"},"Le suivi d'une demande est individuel":{"en":"Request follow-up is individual","ar":"متابعة الطلب فردية"},"Coordonnée non vérifiée":{"en":"Unverified destination","ar":"بيانات اتصال غير مؤكدة"},"Refus ou désabonnement":{"en":"Refusal or opt-out","ar":"رفض أو إلغاء اشتراك"},"Autorisation commerciale nécessaire":{"en":"Marketing permission required","ar":"الموافقة التسويقية مطلوبة"},"Demande correspondante nécessaire":{"en":"Matching request required","ar":"يلزم طلب مطابق"},"Coordonnée déjà sélectionnée":{"en":"Duplicate destination","ar":"بيانات الاتصال محددة مسبقاً"},"éligibles":{"en":"eligible","ar":"مؤهلون"},"exclus":{"en":"excluded","ar":"مستبعدون"},"Simulation uniquement.":{"en":"Simulation only.","ar":"محاكاة فقط."},"WhatsApp individuel : texte préparé, aucune ouverture ni aucun envoi réel.":{"en":"Individual WhatsApp: text prepared, no app opened and no real sending.","ar":"واتساب فردي: تحضير النص دون فتح التطبيق أو إرسال حقيقي."},"E-mail individuel : texte préparé, aucun envoi réel.":{"en":"Individual email: text prepared, no real sending.","ar":"بريد إلكتروني فردي: تحضير النص دون إرسال حقيقي."},"Abonnés volontaires uniquement ; aucun déclenchement dans cet aperçu.":{"en":"Voluntary subscribers only; no dispatch in this preview.","ar":"للمشتركين طوعياً فقط؛ لا إرسال في هذا العرض."},"Service payant désactivé.":{"en":"Paid service disabled.","ar":"الخدمة المدفوعة غير مفعلة."},"Brouillon fictif":{"en":"Fictional draft","ar":"مسودة وهمية"},"Relance manuelle prévue (simulation)":{"en":"Manual follow-up planned (simulation)","ar":"متابعة يدوية مخططة (محاكاة)"},"Communication préparée (simulation)":{"en":"Communication prepared (simulation)","ar":"مراسلة محضرة (محاكاة)"},"Aucun message envoyé.":{"en":"No message sent.","ar":"لم يتم إرسال أي رسالة."},"Renseignez le titre, le message et une date valide si nécessaire.":{"en":"Enter the subject, message and a valid date if required.","ar":"أدخل العنوان والرسالة وتاريخاً صالحاً عند الحاجة."},"Aucune préparation dans ce scénario.":{"en":"No preparations in this scenario.","ar":"لا توجد مراسلات محضرة في هذا المثال."},"Désabonnement simulé enregistré.":{"en":"Simulated opt-out recorded.","ar":"تم تسجيل إلغاء اشتراك وهمي."},"Relancer le devis véhicule":{"en":"Follow up the vehicle quote","ar":"متابعة عرض سعر السيارة"},"Date de relance aujourd’hui":{"en":"Follow-up date today","ar":"تاريخ المتابعة اليوم"},"Confirmer le rendez-vous":{"en":"Confirm the appointment","ar":"تأكيد الموعد"},"Essai prévu demain":{"en":"Test drive scheduled tomorrow","ar":"تجربة قيادة غداً"},"Vérifier les préférences":{"en":"Check preferences","ar":"التحقق من التفضيلات"},"Partager les nouveautés":{"en":"Share the latest offers","ar":"مشاركة المستجدات"},"Relance volontaire prévue aujourd’hui":{"en":"Voluntary follow-up due today","ar":"متابعة طوعية اليوم"},"Relancer le devis buffet":{"en":"Follow up the buffet quote","ar":"متابعة عرض سعر البوفيه"},"Dégustation demain":{"en":"Tasting tomorrow","ar":"تذوق غداً"},"Partager le menu des fêtes":{"en":"Share the holiday menu","ar":"مشاركة قائمة الأعياد"},"Relance prévue aujourd’hui":{"en":"Follow-up due today","ar":"متابعة اليوم"},"Relancer le devis gamme A":{"en":"Follow up the range A quote","ar":"متابعة عرض سعر المجموعة أ"},"Présentation gamme B demain":{"en":"Range B presentation tomorrow","ar":"عرض المجموعة ب غداً"},"Partager le catalogue gamme C":{"en":"Share the range C catalogue","ar":"مشاركة كتالوج المجموعة ج"},"Nouveautés attendues":{"en":"New products expected","ar":"مستجدات منتظرة"},"Lien fictif, non actif":{"en":"Fictional link, inactive","ar":"رابط وهمي غير نشط"}};
+
+let lang='fr',market='lienora',scenario='auto',states={},history=[],revocations={};
+const t=s=>dictionary[s]?.[lang]||s;
+const staticTexts=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){const n=walker.currentNode;if(n.parentElement?.closest('script,style'))continue;const original=n.textContent.trim();if(dictionary[original])staticTexts.push([n,original]);}
+const staticAttrs=[...document.querySelectorAll('[aria-label],optgroup[label]')].flatMap(n=>['aria-label','label'].filter(a=>n.hasAttribute(a)&&dictionary[n.getAttribute(a)]).map(a=>[n,a,n.getAttribute(a)]));
+function translateStatic(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';for(const [n,s] of staticTexts)n.textContent=t(s);for(const [n,a,s] of staticAttrs)n.setAttribute(a,t(s));}
+const names={whatsapp:'WhatsApp',email:'E-mail',push:'Push',sms:'SMS'};
+const kindNames={clients:'Client',prospects:'Prospect',partners:'Partenaire'};
 const templates={intro:['Présentation commerciale','Bonjour, je souhaitais vous présenter notre activité. Je reste à votre disposition pour tout renseignement.','showcase','marketing'],catalogue:['Notre nouveau catalogue','Bonjour, découvrez nos nouveautés. Je reste à votre disposition si vous souhaitez en savoir plus.','catalogue','marketing'],quote:['Votre demande de devis','Bonjour, je reviens vers vous au sujet de votre demande de devis. Avez-vous besoin de précisions ?','none','request'],appointment:['Proposition de rendez-vous','Bonjour, je vous propose de faire le point sur votre demande lors d’un rendez-vous.','agenda','request']};
 const contentLabels={none:'',catalogue:'Consulter le catalogue',product:'Découvrir le produit',service:'Découvrir la prestation',agenda:'Accéder à une invitation sécurisée',showcase:'Découvrir la mini-appli'};
-let market='lienora',scenario='auto';let states={},history=[];
-const current=()=>fixtures[scenario].contacts;const key=c=>market+':'+scenario+':'+c.id;const isActive=c=>!states[key(c)];
-function el(tag,txt,cls){const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node}
+const reasons={'unknown-or-ambiguous-contact':'Destinataire inconnu ou ambigu','channel-disabled':'Canal désactivé','request-individual-only':"Le suivi d'une demande est individuel",'unverified-destination':'Coordonnée non vérifiée',refused:'Refus ou désabonnement','marketing-permission-required':'Autorisation commerciale nécessaire','verified-request-required':'Demande correspondante nécessaire','duplicate-destination':'Coordonnée déjà sélectionnée'};
+const current=()=>fixtures[scenario].contacts;
+const scope=()=>demoScope(market,scenario);
+const key=c=>scope()+':'+c.id;
+const isActive=c=>!states[key(c)];
+const revoked=(c,channel)=>revocations[key(c)+':'+channel]===true;
+const allowed=c=>c.allows.filter(channel=>!revoked(c,channel));
+function el(tag,txt,cls){const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node;}
+function clearManual(){$('manualPanel').hidden=true;$('manualText').value='';}
 function show(tab){for(const id of ['today','compose','history'])$(id).hidden=id!==tab;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));if(tab==='history')renderHistory();if(tab==='compose')refresh();}
-function resetComposer(){ $('audience').value='all';$('purpose').value='marketing';$('channel').value=market==='dalil'?'whatsapp':'email';$('template').value='custom';$('title').value='Découvrez nos nouveautés';$('message').value='Bonjour, nous vous invitons à découvrir notre offre. Je reste à votre disposition.';$('content').value='none';$('when').value='now';$('status').textContent='';refresh();}
-function applyTemplate(t){if(!templates[t])return;const [title,message,content,purpose]=templates[t];$('title').value=title;$('message').value=message;$('content').value=content;$('purpose').value=purpose;refresh();}
-function renderHome(){const contacts=current();const tasks=contacts.filter(isActive);$('countFollow').textContent=tasks.filter(c=>c.type==='follow'||c.type==='quote').length;$('countAgenda').textContent=tasks.filter(c=>c.type==='agenda').length;$('countQuotes').textContent=tasks.filter(c=>c.type==='quote').length;const list=$('tasks');list.replaceChildren();if(!tasks.length)list.append(el('p','Aucune action restante dans cette démonstration.','muted'));
- for(const c of tasks){const row=el('div',undefined,'task row');const desc=el('div');desc.append(el('h3',c.task),el('p',c.name+' · '+c.why,'muted'));const actions=el('div',undefined,'actions');if(c.type!=='check'){const b=el('button','Préparer');b.addEventListener('click',()=>{$('audience').value=c.id;$('channel').value=(market==='dalil'?['whatsapp','email','push']:['email','whatsapp','push']).find(x=>c.allows.includes(x))||'email';$('template').value=c.template;applyTemplate(c.template);$('status').textContent='';show('compose');});actions.append(b)}const postpone=el('button','Reporter');postpone.addEventListener('click',()=>{states[key(c)]='postponed';record('Relance manuelle reportée',c.task,c.name+' · demain (simulation)');renderHome()});const done=el('button','Terminé');done.addEventListener('click',()=>{states[key(c)]='done';record('Action marquée terminée',c.task,c.name);renderHome()});actions.append(postpone,done);row.append(desc,actions);list.append(row)}
- const holder=$('contacts');holder.replaceChildren();for(const c of contacts){const row=el('div',undefined,'contact');const a=el('div',undefined,'row');a.append(el('strong',c.name),el('span',kindNames[c.kind],'muted'));row.append(a,el('small',c.allows.length?'Canaux commerciaux autorisés (fictifs) : '+c.allows.map(x=>names[x]).join(', '):'Aucune autorisation commerciale'));holder.append(row)}
- const group=$('individuals');group.replaceChildren();for(const c of contacts){const option=el('option',c.name);option.value=c.id;group.append(option)} }
-function selectedContacts(){const a=$('audience').value;return current().filter(c=>a==='all'||a===c.kind||a===c.id)}
-function evaluate(c,channel,purpose){if(channel==='sms')return {ok:false,reason:'Service SMS non activé'};if(purpose==='marketing')return c.allows.includes(channel)?{ok:true,reason:'Autorisation commerciale fictive'}:{ok:false,reason:'Pas d’autorisation pour ce canal'};if(channel==='push')return {ok:false,reason:'Canal commercial distinct du suivi privé'};if(!c.request)return {ok:false,reason:'Aucune demande existante correspondante'};if(!c.allows.includes(channel))return {ok:false,reason:'Canal de contact non vérifié dans cet exemple'};return {ok:true,reason:'Suivi de la demande existante (fictif)'}}
-function refresh(){const channel=$('channel').value,purpose=$('purpose').value,selected=selectedContacts();const results=selected.map(c=>({c,...evaluate(c,channel,purpose)}));const ok=results.filter(x=>x.ok);$('eligibility').textContent=ok.length+' destinataire(s) éligible(s) · '+(results.length-ok.length)+' exclu(s). Contrôle illustratif uniquement.';const details=$('recipientDetails');details.replaceChildren();for(const r of results){const row=el('div',undefined,'contact row');row.append(el('span',r.c.name),el('span',r.reason,r.ok?'muted':'bad'));details.append(row)}$('previewTitle').textContent=$('title').value;$('previewMessage').textContent=$('message').value;const content=$('content').value;$('previewContent').hidden=content==='none';$('previewContent').textContent=contentLabels[content];$('unsubscribe').hidden=purpose!=='marketing';$('dateField').hidden=$('when').value!=='later';$('channelHint').textContent=({whatsapp:'Version future : ouverture individuelle de WhatsApp, confirmation manuelle. Aucun envoi groupé automatique ici.',email:'Version future : envoi manuel individuel via la messagerie choisie.',push:'Abonnés volontaires uniquement ; aucun déclenchement dans cet aperçu.',sms:'Service payant désactivé.'})[channel];$('prepare').textContent=$('when').value==='later'?'Prévoir une relance manuelle':'Préparer la communication';$('prepare').disabled=!ok.length||!$('title').value.trim()||!$('message').value.trim()||($('when').value==='later'&&(!$('plannedDate').value||$('plannedDate').value<'2026-12-05'));return ok}
-function record(state,title,detail){history.unshift({market,scenario,state,title,detail})}
-function save(draft){const ok=refresh();if(!draft&&$('prepare').disabled)return;if(!$('title').value.trim()||!$('message').value.trim()){$('status').textContent='Renseignez le titre et le message.';return}const state=draft?'Brouillon fictif':$('when').value==='later'?'Relance manuelle prévue (simulation)':'Communication préparée (simulation)';const date=$('when').value==='later'?' · '+$('plannedDate').value:'';record(state,$('title').value,names[$('channel').value]+' · '+ok.length+' destinataire(s) éligible(s)'+date);$('status').textContent=state+'. Aucun message envoyé.';}
-function renderHistory(){const list=$('historyRows');list.replaceChildren();const records=history.filter(h=>h.market===market&&h.scenario===scenario);if(!records.length){list.append(el('p','Aucune préparation dans ce scénario.','muted'));return}for(const h of records){const row=el('div',undefined,'historyrow');row.append(el('span',h.state,'badge'),el('h3',h.title),el('p',h.detail,'muted'));list.append(row)}}
-$('brand').addEventListener('change',()=>{market=$('brand').value;document.body.dataset.brand=market;$('brandTitle').textContent=market==='dalil'?'DALIL TOUNES':'LIENORA FRANCE';renderHome();resetComposer();show('today')});$('scenario').addEventListener('change',()=>{scenario=$('scenario').value;renderHome();resetComposer();show('today')});document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));$('new').addEventListener('click',()=>{resetComposer();show('compose')});for(const id of ['purpose','audience','channel','title','message','content','when','plannedDate'])$(id).addEventListener('input',refresh);$('template').addEventListener('change',()=>applyTemplate($('template').value));$('draft').addEventListener('click',()=>save(true));$('prepare').addEventListener('click',()=>save(false));renderHome();resetComposer();
+function resetComposer(){ $('audience').value='all';$('purpose').value='marketing';$('channel').value=market==='dalil'?'whatsapp':'email';$('template').value='custom';$('title').value=t('Découvrez nos nouveautés');$('message').value=t('Bonjour, nous vous invitons à découvrir notre offre. Je reste à votre disposition.');$('content').value='none';$('when').value='now';$('requestRef').value='';$('status').textContent='';clearManual();refresh();}
+function applyTemplate(id){if(!templates[id])return;const [title,message,content,purpose]=templates[id];$('title').value=t(title);$('message').value=t(message);$('content').value=content;$('purpose').value=purpose;$('requestRef').value='';clearManual();refresh();}
+function renderHome(){
+ const contacts=current(),active=contacts.filter(isActive),due=demoFollowUps({market,scenario,contacts:active});
+ const priorities=new Map(due.map(x=>[x.id,x]));
+ const tasks=[...due.map(x=>active.find(c=>c.id===x.id)),...active.filter(c=>!priorities.has(c.id))].filter(Boolean);
+ $('countFollow').textContent=due.length;$('countAgenda').textContent=tasks.filter(c=>c.type==='agenda').length;$('countQuotes').textContent=tasks.filter(c=>c.type==='quote').length;
+ const list=$('tasks');list.replaceChildren();if(!tasks.length)list.append(el('p',t('Aucune action restante dans cette démonstration.'),'muted'));
+ for(const c of tasks){
+   const row=el('div',undefined,'task row'),desc=el('div'),action=priorities.get(c.id);
+   desc.append(el('h3',t(c.task)),el('p',c.name+' · '+(action?t(action.priority==='overdue'?'En retard':'Aujourd’hui')+' · '+action.due:t(c.why)),'muted'));
+   const actions=el('div',undefined,'actions');
+   if(c.type!=='check'){const b=el('button',t('Préparer'));b.addEventListener('click',()=>{$('audience').value=c.id;$('channel').value=(market==='dalil'?['whatsapp','email','push']:['email','whatsapp','push']).find(x=>allowed(c).includes(x))||'email';$('template').value=c.template;applyTemplate(c.template);if(demoRequestId(c)&&$('purpose').value==='request')$('requestRef').value=demoRequestId(c);$('status').textContent='';show('compose');});actions.append(b);}
+   const postpone=el('button',t('Reporter'));postpone.addEventListener('click',()=>{states[key(c)]='postponed';record('Relance manuelle reportée',t(c.task),c.name+' · '+t('demain (simulation)'),[c.id]);renderHome()});
+   const done=el('button',t('Terminé'));done.addEventListener('click',()=>{states[key(c)]='done';record('Action marquée terminée',t(c.task),c.name,[c.id]);renderHome()});actions.append(postpone,done);row.append(desc,actions);list.append(row);
+ }
+ const holder=$('contacts');holder.replaceChildren();for(const c of contacts){const row=el('div',undefined,'contact'),a=el('div',undefined,'row');a.append(el('strong',c.name),el('span',t(kindNames[c.kind]),'muted'));const channels=allowed(c);row.append(a,el('small',channels.length?t('Canaux commerciaux autorisés (fictifs)')+' : '+channels.map(x=>t(names[x])).join(', '):t('Aucune autorisation commerciale')));holder.append(row);}
+ const previous=$('audience').value,group=$('individuals');group.replaceChildren();for(const c of contacts){const option=el('option',c.name);option.value=c.id;group.append(option);}if([...$('audience').options].some(o=>o.value===previous))$('audience').value=previous;
+}
+function selectedContacts(){const a=$('audience').value;return current().filter(c=>a==='all'||a===c.kind||a===c.id);}
+function requestChoices(selected,purpose){
+ const ref=$('requestRef'),previous=ref.value;ref.replaceChildren();const blank=el('option',t('Choisir la demande'));blank.value='';ref.append(blank);
+ $('requestField').hidden=purpose!=='request';
+ if(purpose==='request'&&selected.length===1){const c=selected[0],id=demoRequestId(c);if(id){const option=el('option',t(c.type==='quote'?'Demande de devis fictive':'Demande de rendez-vous fictive'));option.value=id;ref.append(option);if(previous===id)ref.value=id;}}
+}
+function refresh(){
+ const channel=$('channel').value,purpose=$('purpose').value,selected=selectedContacts();requestChoices(selected,purpose);
+ const plan=demoRecipientPlan({market,scenario,contacts:current(),selectedIds:selected.map(c=>c.id),channel,purpose,requestId:$('requestRef').value,revocations});
+ const eligible=new Set(plan.eligible),excluded=new Map(plan.excluded.map(r=>[r.id,r.reason]));
+ $('eligibility').textContent=plan.eligible.length+' '+t('éligibles')+' · '+plan.excluded.length+' '+t('exclus')+'. '+t('Simulation uniquement.');
+ const details=$('recipientDetails');details.replaceChildren();for(const c of selected){const ok=eligible.has(c.id),row=el('div',undefined,'contact row');row.append(el('span',c.name),el('span',t(ok?'Autorisation fictive vérifiée':reasons[excluded.get(c.id)]||'Destinataire inconnu ou ambigu'),ok?'muted':'bad'));details.append(row);}
+ $('previewTitle').textContent=$('title').value;$('previewMessage').textContent=$('message').value;const content=$('content').value;$('previewContent').hidden=content==='none';$('previewContent').textContent=content==='none'?'':t(contentLabels[content])+' · '+t('Lien fictif, non actif');
+ $('unsubscribe').hidden=purpose!=='marketing';$('dateField').hidden=$('when').value!=='later';
+ $('channelHint').textContent=t(({whatsapp:'WhatsApp individuel : texte préparé, aucune ouverture ni aucun envoi réel.',email:'E-mail individuel : texte préparé, aucun envoi réel.',push:'Abonnés volontaires uniquement ; aucun déclenchement dans cet aperçu.',sms:'Service payant désactivé.'})[channel]);
+ $('revoke').hidden=purpose!=='marketing'||selected.length!==1||!eligible.has(selected[0]?.id);
+ $('prepare').textContent=t($('when').value==='later'?'Prévoir une relance manuelle':'Préparer la communication');
+ const date=$('plannedDate').value,validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>='2026-12-05'&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
+ $('prepare').disabled=!plan.eligible.length||!$('title').value.trim()||!$('message').value.trim()||($('when').value==='later'&&!validDate);
+ return plan;
+}
+function record(state,title,detail,contactIds=[]){history.unshift({market,scenario,state,title,detail,contactIds});}
+function save(draft){
+ clearManual();const plan=refresh();if(!draft&&$('prepare').disabled)return;
+ try{
+ const rec=preparationRecord({title:$('title').value,body:$('message').value,plan,draft,manualReminderDate:!draft&&$('when').value==='later'?$('plannedDate').value:null});
+ const state=({draft:'Brouillon fictif','manual-reminder':'Relance manuelle prévue (simulation)',prepared:'Communication préparée (simulation)'})[rec.state];
+ const date=rec.manualReminderDate?' · '+rec.manualReminderDate:'';
+ record(state,rec.title,t(names[$('channel').value])+' · '+rec.contactIds.length+' '+t('éligibles')+date,rec.contactIds);
+ $('status').textContent=t(state)+'. '+t('Aucun message envoyé.');
+ const label=$('content').value==='none'?'':t(contentLabels[$('content').value])+' · '+t('Lien fictif, non actif');
+ const manual=demoManualPreview({channel:$('channel').value,record:rec,attachmentLabel:label});
+ if(manual){$('manualText').value=manual.text;$('manualPanel').hidden=false;}
+ }catch{$('status').textContent=t('Renseignez le titre, le message et une date valide si nécessaire.');}
+}
+function renderHistory(){const list=$('historyRows');list.replaceChildren();const records=history.filter(h=>h.market===market&&h.scenario===scenario);if(!records.length){list.append(el('p',t('Aucune préparation dans ce scénario.'),'muted'));return;}for(const h of records){const row=el('div',undefined,'historyrow');row.append(el('span',t(h.state),'badge'),el('h3',h.title),el('p',h.detail,'muted'));list.append(row);}}
+$('brand').addEventListener('change',()=>{market=$('brand').value;document.body.dataset.brand=market;$('brandTitle').textContent=market==='dalil'?'DALIL TOUNES':'LIENORA FRANCE';renderHome();resetComposer();show('today');});
+$('scenario').addEventListener('change',()=>{scenario=$('scenario').value;renderHome();resetComposer();show('today');});
+$('language').addEventListener('change',()=>{lang=$('language').value;translateStatic();renderHome();resetComposer();show('today');});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+$('new').addEventListener('click',()=>{resetComposer();show('compose');});
+for(const id of ['purpose','audience','channel','title','message','content','when','plannedDate','requestRef'])$(id).addEventListener('input',()=>{clearManual();$('status').textContent='';refresh();});
+$('template').addEventListener('change',()=>applyTemplate($('template').value));
+$('revoke').addEventListener('click',()=>{const selected=selectedContacts(),channel=$('channel').value;if(selected.length!==1||$('purpose').value!=='marketing'||!refresh().eligible.includes(selected[0].id))return;const c=selected[0];revocations[key(c)+':'+channel]=true;clearManual();record('Désabonnement simulé enregistré',c.name,t(names[channel]),[c.id]);renderHome();refresh();$('status').textContent=t('Désabonnement simulé enregistré.');});
+$('draft').addEventListener('click',()=>save(true));$('prepare').addEventListener('click',()=>save(false));
+translateStatic();renderHome();resetComposer();
 </script>
 </body></html>
