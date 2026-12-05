@@ -61,6 +61,9 @@ export default function CandidateList() {
   const [selectedCity, setSelectedCity] = useState('');
   const [experienceFilter, setExperienceFilter] = useState<ExperienceFilter>('all');
   const [educationFilter, setEducationFilter] = useState('');
+  const [contractFilter, setContractFilter] = useState('');
+  const [availabilityFilter, setAvailabilityFilter] = useState('');
+  const filterLabels = ({fr:['Type de contrat','Tous les contrats','Disponibilité','Toutes les disponibilités','Réinitialiser'],ar:['نوع العقد','كل العقود','التوفر','كل أوقات التوفر','إعادة ضبط'],en:['Contract type','All contracts','Availability','Any availability','Reset'],it:['Tipo di contratto','Tutti i contratti','Disponibilità','Qualsiasi disponibilità','Reimposta'],ru:['Тип договора','Все договоры','Доступность','Любая доступность','Сбросить']}[language] || ['Type de contrat','Tous les contrats','Disponibilité','Toutes les disponibilités','Réinitialiser']);
   const [page, setPage] = useState(1);
   const studyLabel = ({fr:'Niveau d’études',ar:'المستوى الدراسي',en:'Education level',it:'Livello di studi',ru:'Образование'}[language] || 'Niveau d’études');
   const anyStudy = ({fr:'Tous les niveaux',ar:'كل المستويات',en:'All levels',it:'Tutti i livelli',ru:'Все уровни'}[language] || 'Tous les niveaux');
@@ -109,6 +112,9 @@ export default function CandidateList() {
     candidates.map((candidate) => candidate.city?.trim()).filter((city): city is string => Boolean(city)),
   )).sort((a, b) => a.localeCompare(b, language)), [candidates, language]);
 
+  const contractOptions = useMemo(() => Array.from(new Set(candidates.flatMap(c => c.desired_contracts || []).filter(Boolean))).sort((a,b) => talentChoiceLabel(a,language,'contracts').localeCompare(talentChoiceLabel(b,language,'contracts'),language)), [candidates, language]);
+  const availabilityOptions = useMemo(() => Array.from(new Set(candidates.map(c => c.availability).filter((v): v is string => Boolean(v)))).sort((a,b) => talentChoiceLabel(a,language,'availability').localeCompare(talentChoiceLabel(b,language,'availability'),language)), [candidates, language]);
+
   const filteredCandidates = useMemo(() => {
     const query = normalize(searchTerm);
     return candidates
@@ -128,6 +134,8 @@ export default function CandidateList() {
         return (!selectedCity || candidate.city === selectedCity)
           && matchesExperience
           && (!educationFilter || candidate.education_level === educationFilter)
+          && (!contractFilter || candidate.desired_contracts?.includes(contractFilter))
+          && (!availabilityFilter || candidate.availability === availabilityFilter)
           && (!query || haystack.includes(query));
       })
       .sort((first, second) => {
@@ -137,9 +145,9 @@ export default function CandidateList() {
         if (experienceDifference) return experienceDifference;
         return new Date(second.updated_at).getTime() - new Date(first.updated_at).getTime();
       });
-  }, [candidates, experienceFilter, searchTerm, selectedCity, educationFilter]);
+  }, [candidates, experienceFilter, searchTerm, selectedCity, educationFilter, contractFilter, availabilityFilter]);
 
-  useEffect(() => setPage(1), [experienceFilter, searchTerm, selectedCity, educationFilter]);
+  useEffect(() => setPage(1), [experienceFilter, searchTerm, selectedCity, educationFilter, contractFilter, availabilityFilter]);
   const pageCount = Math.max(1, Math.ceil(filteredCandidates.length / 10));
   const currentPage = Math.min(page, pageCount);
   return (
@@ -172,7 +180,7 @@ export default function CandidateList() {
         </section>
 
         <section className="mb-5 rounded-xl border border-[#D4AF37] bg-white p-4 shadow-sm">
-          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="flex min-w-0 flex-col self-stretch">
               <span className="mb-2 block flex-1 text-sm font-medium leading-5 text-[#292725]">{copy.searchLabel}</span>
               <span className="relative block mt-auto">
@@ -203,7 +211,10 @@ export default function CandidateList() {
               </select>
             </label>
             <label className="flex min-w-0 flex-col self-stretch"><span className="mb-2 block flex-1 text-sm font-medium leading-5">{studyLabel}</span><select className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm" value={educationFilter} onChange={event=>setEducationFilter(event.target.value)}><option value="">{anyStudy}</option>{educationOptions.map(o=><option key={o} value={o}>{educationLabel(o,language)}</option>)}</select></label>
+            <label className="flex min-w-0 flex-col self-stretch"><span className="mb-2 block flex-1 text-sm font-medium leading-5">{filterLabels[0]}</span><select className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm" value={contractFilter} onChange={e=>setContractFilter(e.target.value)}><option value="">{filterLabels[1]}</option>{contractOptions.map(v=><option key={v} value={v}>{talentChoiceLabel(v,language,'contracts')}</option>)}</select></label>
+            <label className="flex min-w-0 flex-col self-stretch"><span className="mb-2 block flex-1 text-sm font-medium leading-5">{filterLabels[2]}</span><select className="mt-auto h-11 min-w-0 w-full rounded-lg border border-[#D4AF37] bg-white px-3 py-0 text-sm" value={availabilityFilter} onChange={e=>setAvailabilityFilter(e.target.value)}><option value="">{filterLabels[3]}</option>{availabilityOptions.map(v=><option key={v} value={v}>{talentChoiceLabel(v,language,'availability')}</option>)}</select></label>
           </div>
+          <div className="mt-3 flex justify-end"><button type="button" className="text-sm underline underline-offset-4" onClick={()=>{setSearchTerm('');setSelectedCity('');setExperienceFilter('all');setEducationFilter('');setContractFilter('');setAvailabilityFilter('');setPage(1);}}>{filterLabels[4]}</button></div>
         </section>
 
         {loading && <p className="py-16 text-center text-gray-600">{copy.loading}</p>}
@@ -240,6 +251,7 @@ export default function CandidateList() {
 
                   {candidate.education_level && <p className="mb-2 text-sm">{educationLabel(candidate.education_level,language)}</p>}
                   {candidate.availability && <p className="mb-2 text-sm">{copy.available}: {talentChoiceLabel(candidate.availability,language,'availability')}</p>}
+                  {!!candidate.desired_contracts?.length && <p className="mb-2 break-words text-sm">{({fr:'Contrats recherchés',ar:'العقود المطلوبة',en:'Preferred contracts',it:'Contratti desiderati',ru:'Желаемые договоры'}[language] || 'Contrats recherchés')}: {candidate.desired_contracts.map(v=>talentChoiceLabel(v,language,'contracts')).join(', ')}</p>}
                   {candidate.skills?.length ? (
                     <div className="mb-4 flex flex-wrap gap-2">
                       {candidate.skills.slice(0, 6).map((skill) => <span key={skill} className="rounded-full border border-[#D4AF37] px-2.5 py-1 text-xs text-gray-700">{skill}</span>)}

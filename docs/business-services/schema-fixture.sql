@@ -221,3 +221,13 @@ END$$;
 RESET ROLE;
 UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 \echo 'Business Services legacy separation and owner reader fixture passed'
+
+-- Service image may be null; product image still mandatory.
+ALTER TABLE public.dalil_boutique_products ALTER COLUMN image_url SET NOT NULL;
+\ir optional-photo-proposed.sql
+UPDATE public.dalil_boutique_products SET image_url=NULL WHERE catalogue_kind='service';
+DO $$BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_boutique_products WHERE catalogue_kind='service' AND image_url IS NULL) THEN RAISE EXCEPTION 'Missing text-only service'; END IF;
+ BEGIN UPDATE public.dalil_boutique_products SET image_url=NULL WHERE catalogue_kind='product'; RAISE EXCEPTION 'Product photo requirement bypassed'; EXCEPTION WHEN check_violation THEN NULL; END;
+END$$;
+\echo 'Business Services optional photo fixture passed'

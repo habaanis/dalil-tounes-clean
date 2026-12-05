@@ -1,7 +1,8 @@
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
+import BusinessAgendaAccount, { businessAgendaPilotScopeId, useBusinessAgendaPilot } from '../components/business-agenda/BusinessAgendaAccount';
 import { useState, useEffect } from 'react';
-import { Briefcase, Users, Building2, Settings, LogOut } from 'lucide-react';
+import { Briefcase, Users, Building2, Settings, LogOut, CalendarDays } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import {supabase} from '../lib/supabaseClient';
@@ -19,10 +20,13 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
-  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'connect'>('jobs');
+  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'connect' | 'agenda'>('jobs');
   const [accounts,setAccounts]=useState<string[]>([]);
   const pilotScope=accounts.find(id=>id===businessConnectPilotScopeId);
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
+  const agendaScope=accounts.find(id=>id===businessAgendaPilotScopeId);
+  const agendaAvailable=useBusinessAgendaPilot(user?.id,agendaScope,getConnectClient);
+  useEffect(()=>{if(activeTab==='agenda'&&!agendaAvailable)setActiveTab('jobs');},[activeTab,agendaAvailable]);
   const [accountError,setAccountError]=useState(false);
   useEffect(()=>{let current=true;setAccounts([]);setAccountError(false);
     if(user?.id)void (async()=>{
@@ -98,6 +102,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='connect'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><Users className="w-5 h-5"/><span className="font-medium">{tr("Mes contacts", "جهات اتصالي")}</span></button>}
+              {agendaAvailable && user && agendaScope && <button type="button" onClick={()=>setActiveTab('agenda')} aria-current={activeTab==='agenda'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='agenda'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><CalendarDays className="w-5 h-5"/><span className="font-medium">{language==='en'?'My agenda':tr("Mon agenda", "مواعيدي")}</span></button>}
               <button
                 onClick={() => setActiveTab('jobs')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
@@ -136,6 +141,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
           <div className="flex-1">
             <div className="bg-white rounded-lg shadow-sm p-6">
+              {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} addServiceUrl={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab==='settings' && user && accounts.filter(id=>id===businessServicesPilotScopeId).map(id=><BusinessServicesSettings key={user.id+':'+id} ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab === 'jobs' && (
