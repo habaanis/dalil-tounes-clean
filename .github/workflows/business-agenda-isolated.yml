@@ -12,6 +12,9 @@ on:
       - 'src/pages/legal/PrivacyPolicy.tsx'
       - 'src/pages/legal/MentionsLegales.tsx'
       - '.github/workflows/business-agenda-isolated.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
