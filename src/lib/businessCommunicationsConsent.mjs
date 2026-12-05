@@ -15,7 +15,7 @@ export function consentDecision({brand,scope,contactId,channel,destinationKey,ev
  const related=events.filter(e=>e&&e.brand===brand&&e.scope===scope&&e.channel===channel&&e.destinationKey===destinationKey);
  const seen=new Set();
  for(const e of related){
-  if(!text(e.id)||seen.has(e.id)||!text(e.contactId)||!time(e.at)||Date.parse(e.at)>now||!['allowed','refused','revoked'].includes(e.status)||e.purpose!=='marketing')return result('blocked','inconsistent-evidence');
+  if(!text(e.id)||seen.has(e.id)||(e.contactId!==null&&!text(e.contactId))||!time(e.at)||Date.parse(e.at)>now||!['allowed','refused','revoked'].includes(e.status)||e.purpose!=='marketing')return result('blocked','inconsistent-evidence');
   seen.add(e.id);
  }
  const denies=related.filter(e=>e.status!=='allowed').sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));

@@ -132,3 +132,15 @@ jobs:
           done
           test "$status" = 200 || test "$status" = 401 || test "$status" = 403 || test "$status" = 404
           node scripts/test-business-communications-rest.mjs
+      - name: Recipient consent and withdrawal on disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          COMMUNICATIONS_FIXTURE_BRAND: 'Dalil Tounes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/10-cycle-consentement.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/20-fixture-droits.sql
+          node scripts/test-business-communications-consent-lifecycle.mjs
