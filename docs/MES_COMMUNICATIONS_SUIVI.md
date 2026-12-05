@@ -35,7 +35,7 @@ Aucune fusion ou mise en production autorisée à ce stade. Aucun envoi réel, a
 2. [x] Lecture des fichiers AGENTS.md
 3. [x] Audit préliminaire de l'existant
 4. [x] Validation des premières maquettes conceptuelles
-5. [~] Enregistrement dans les documents principaux
+5. [x] Enregistrement dans les documents principaux
 6. [~] Audit technique complet
 7. [~] Architecture commune aux marques
 8. [~] Rubrique Mes communications
@@ -73,3 +73,6 @@ Aucune fusion ou mise en production autorisée à ce stade. Aucun envoi réel, a
 Ce que je dois faire : continuer les lots isolés, tests, documentation, puis demander l'autorisation avant toute fusion/production.
 Ce que tu dois faire : rien pour le moment ; validation de la preview lorsqu'elle sera testable.
 Avancement des fonctionnalités : conserver les 37 lignes, actualiser les états et ne jamais confondre code, recette, fusion, déploiement et validation.
+
+## Mise à jour du suivi — 5 décembre 2026
+- PR brouillon #592 ouverte : https://github.com/habaanis/dalil-tounes-clean/pull/592. Comparaison avant ouverture : 7 fichiers ciblés, aucune modification de route publique ni de fichier de base de données. Les deux documents maîtres de la bibliothèque ChatGPT ont été actualisés dans leurs dossiers respectifs en ajoutant une section, sans supprimer leur historique. La version concurrente du document Dalil a été préservée. Aucun workflow pull_request retourné pour le SHA d'ouverture au premier contrôle ; ne pas assimiler les 57 assertions isolées à une CI réussie. Prochain lot : tests Node/navigateur, traduction et intégration de la maquette. Aucune fusion ni activation.
