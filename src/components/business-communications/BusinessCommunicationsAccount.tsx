@@ -1,0 +1,65 @@
+import { useEffect, useId, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { loadCommunicationsContactContext, type CommunicationsBrand, type CommunicationsContext } from '../../lib/businessCommunicationsContacts.mjs';
+import './businessCommunicationsAccount.css';
+
+type Locale = 'fr'|'en'|'ar';
+type Props = {brand:CommunicationsBrand;ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Locale;onOpenContacts:()=>void};
+const copy={
+ fr:{title:'Mes communications',subtitle:'Ma journée commerciale',private:'Prévisualisation privée · lecture seule',hint:'Les relances proviennent de votre carnet Mes contacts. Aucun message ne peut être envoyé depuis cette version.',loading:'Vérification de vos relances…',unavailable:'Accès indisponible ou non autorisé.',paused:'Ce pilote est suspendu.',error:'Impossible de vérifier les relances.',retry:'Actualiser',contacts:'Mes contacts',count:'Contacts',overdue:'En retard',today:'Aujourd’hui',none:'Aucune relance arrivée à échéance.',due:'Relances à effectuer',unknown:'Contact sans nom',more:'relances supplémentaires. Retrouvez-les dans Mes contacts.',privacy:'Aucune autorisation de prospection n’est déduite des coordonnées. Les devis et rendez-vous seront raccordés séparément.'},
+ en:{title:'My communications',subtitle:'My sales day',private:'Private preview · read only',hint:'Follow-ups come from your existing My contacts address book. No message can be sent from this version.',loading:'Checking your follow-ups…',unavailable:'Access unavailable or unauthorized.',paused:'This pilot is paused.',error:'Unable to verify follow-ups.',retry:'Refresh',contacts:'My contacts',count:'Contacts',overdue:'Overdue',today:'Today',none:'No follow-ups due.',due:'Follow-ups to complete',unknown:'Unnamed contact',more:'additional follow-ups. Find them in My contacts.',privacy:'Marketing permission is never inferred from contact details. Quotes and appointments will be connected separately.'},
+ ar:{title:'مراسلاتي',subtitle:'يومي التجاري',private:'معاينة خاصة · للقراءة فقط',hint:'تأتي المتابعات من دفتر جهات اتصالي الحالي. لا يمكن إرسال أي رسالة من هذه النسخة.',loading:'جارٍ التحقق من المتابعات…',unavailable:'الوصول غير متاح أو غير مصرح به.',paused:'هذا الاختبار متوقف مؤقتاً.',error:'تعذر التحقق من المتابعات.',retry:'تحديث',contacts:'جهات اتصالي',count:'جهات الاتصال',overdue:'متأخرة',today:'اليوم',none:'لا توجد متابعات مستحقة.',due:'المتابعات المطلوبة',unknown:'جهة اتصال بلا اسم',more:'متابعات إضافية. تجدها في جهات اتصالي.',privacy:'لا تُستنتج موافقة التسويق من بيانات الاتصال. سيتم ربط عروض الأسعار والمواعيد بشكل منفصل.'}
+} as const;
+
+// A separate explicit switch, OFF unless a later authorized pilot build enables it.
+// This switch is not an authorization boundary; the existing store verifies identity and RLS.
+export const businessCommunicationsPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PILOT === 'true';
+type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
+
+export function BusinessCommunicationsAccountView({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts}:Props){
+ const t=copy[language], heading=useId();
+ const [revision,setRevision]=useState(0);
+ const key=JSON.stringify([brand,ownerId,scopeId,revision]);
+ const [state,setState]=useState<State>({key:'',status:'loading'});
+ useEffect(()=>{
+   let active=true;
+   setState({key,status:'loading'});
+   if(!ownerId||!scopeId){setState({key,status:'unavailable'});return;}
+   void (async()=>{
+     try{
+       const data=await loadCommunicationsContactContext({client:await getClient(),brand,ownerId,scopeId,instant:new Date().toISOString()});
+       if(!active)return;
+       if(!data.available)setState({key,status:'unavailable'});
+       else if(!data.writable)setState({key,status:'paused'});
+       else setState({key,status:'ready',data});
+     }catch{if(active)setState({key,status:'error'});}
+   })();
+   return()=>{active=false;};
+ },[brand,ownerId,scopeId,getClient,key]);
+ // Never display a previous owner/scope's result during a switch or refresh.
+ const current:State=state.key===key?state:{key,status:'loading'};
+ const data=current.status==='ready'?current.data:undefined;
+ const names=new Map(data?.contacts.map(c=>[c.id,c]));
+ const rows=data?.actions.slice(0,100)??[];
+ const date=(value:string)=>new Intl.DateTimeFormat(language,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));
+ return <section className="bc-communications" data-brand={brand==='Dalil Tounes'?'dalil':'lienora'} dir={language==='ar'?'rtl':'ltr'} aria-labelledby={heading}>
+   <header><span className="bcc-eyebrow">{t.private}</span><h2 id={heading}>{t.title}</h2><p>{t.hint}</p></header>
+   <div className="bcc-actions"><button type="button" onClick={()=>setRevision(v=>v+1)} disabled={current.status==='loading'}>{t.retry}</button><button type="button" onClick={onOpenContacts}>{t.contacts}</button></div>
+   {current.status!=='ready'&&<p role="status">{t[current.status]}</p>}
+   {data&&<div aria-live="polite">
+      <h3>{t.subtitle}</h3>
+      <div className="bcc-stats">
+        <div><small>{t.count}</small><strong>{data.contacts.length}</strong></div>
+        <div><small>{t.overdue}</small><strong>{data.actions.filter(a=>a.priority==='overdue').length}</strong></div>
+        <div><small>{t.today}</small><strong>{data.actions.filter(a=>a.priority==='today').length}</strong></div>
+      </div>
+      <h3>{t.due}</h3>
+      {!rows.length?<p>{t.none}</p>:<ul className="bcc-list">{rows.map(a=>{const c=names.get(a.id);return <li key={a.id}><div><strong>{c?.name||c?.company||t.unknown}</strong>{c?.name&&c.company&&<small>{c.company}</small>}</div><div className="bcc-due" data-priority={a.priority}><strong>{t[a.priority]}</strong><small>{date(a.due)}</small></div></li>;})}</ul>}
+      {data.actions.length>rows.length&&<p>{data.actions.length-rows.length} {t.more}</p>}
+   </div>}
+   <p className="bcc-privacy">{t.privacy}</p>
+ </section>;
+}
+export default function BusinessCommunicationsAccount(props:Props){
+ return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props}/>:null;
+}
