@@ -29,6 +29,7 @@ jobs:
           node scripts/test-business-communications-workspace.mjs
           node scripts/test-business-communications-persistence.mjs
           node scripts/test-business-communications-persistent-workspace.mjs
+          node scripts/test-business-communications-individual.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
@@ -63,10 +64,10 @@ jobs:
 
   database:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     services:
       postgres:
-        image: postgres:17.6
+        image: postgres:17.12
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: local-fixture-only
@@ -100,3 +101,34 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/10-schema-candidat.sql
           psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/20-controles.sql 2>&1 | tee /tmp/communications-db-tests.log
           test "$(grep -c 'NOTICE:  PASS ' /tmp/communications-db-tests.log)" = 50
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Real REST roundtrip and concurrency on the disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          COMMUNICATIONS_FIXTURE_BRAND: 'Dalil Tounes'
+          COMMUNICATIONS_REST_URL: http://127.0.0.1:3100
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = communications_test
+          psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/30-fixture-api.sql
+          export COMMUNICATIONS_FIXTURE_JWT_SECRET="$(openssl rand -hex 32)"
+          trap 'docker rm -f communications-postgrest-fixture >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name communications-postgrest-fixture --network host \
+            -e PGRST_DB_URI="postgres://communications_fixture_authenticator:rest-fixture-only@127.0.0.1:$PGPORT/communications_test" \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
+            -e PGRST_JWT_SECRET="$COMMUNICATIONS_FIXTURE_JWT_SECRET" \
+            postgrest/postgrest:v16.6
+          for i in $(seq 1 40); do
+            status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$COMMUNICATIONS_REST_URL/" || true)"
+            if [ "$status" = 200 ] || [ "$status" = 401 ] || [ "$status" = 403 ] || [ "$status" = 404 ]; then break; fi
+            sleep 1
+          done
+          test "$status" = 200 || test "$status" = 401 || test "$status" = 403 || test "$status" = 404
+          node scripts/test-business-communications-rest.mjs
