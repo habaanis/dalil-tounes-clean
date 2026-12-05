@@ -40,6 +40,29 @@ Deno.serve(async req=>{
    if(!tokenValid(b.dispatchToken)||await hash(b.dispatchToken)!==cfg.data.dispatch_hash)return json({error:'forbidden'},403);
    await db.from('emploi_alert_rate_limits').delete().lt('expires_at',new Date().toISOString());
    await db.from('emploi_alert_deliveries').update({status:'unknown'}).eq('status','reserved').lt('reserved_at',new Date(Date.now()-15*60_000).toISOString());
+   const deliveries = await db.rpc('emploi_contact_reserve');
+   if (deliveries.error) console.error('private employment queue unavailable');
+   else if (deliveries.data?.length) {
+    const keys = await db.from('dalil_push_config').select('vapid_public_key,vapid_private_key').eq('id',1).single();
+    if (keys.data) {
+     const vapidDetails = {subject:'https://dalil-tounes.com', publicKey:keys.data.vapid_public_key, privateKey:keys.data.vapid_private_key};
+     await Promise.all(deliveries.data.map(async (d:{delivery_id:string;lease_id:string;endpoint:string;p256dh:string;auth_key:string;event_type:string})=>{
+      if(!endpointValid(d.endpoint)) return;
+      let outcome='retry';
+      try {
+       const path = d.event_type === 'request' ? '/candidate-profile' : '/candidats';
+       await webpush.sendNotification({endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth_key}},
+        JSON.stringify({title:'Dalil Tounes · Emploi',body:'Une mise à jour est disponible dans votre espace Emploi.',path,url:path,tag:'emploi-'+d.delivery_id}),
+        {vapidDetails,TTL:3600,timeout:8000});
+       outcome='sent';
+      } catch(error) {
+       const code=(error as {statusCode?:number}).statusCode;
+       if(code===404||code===410) outcome='gone';
+      }
+      if(outcome!=='retry') await db.rpc('emploi_contact_finish',{p_id:d.delivery_id,p_lease:d.lease_id,p_outcome:outcome});
+     }));
+    }
+   }
    if(!cfg.data.enabled)return json({ok:true,disabled:true,sent:0});
    const config=await db.from('dalil_push_config').select('vapid_public_key,vapid_private_key').eq('id',1).single();
    if(config.error)return json({error:'unavailable'},503);
@@ -67,6 +90,21 @@ Deno.serve(async req=>{
    return json({ok:true,sent,failed,skipped});
   }
   if(!allowedOrigin(origin))return json({error:'origin'},403);
+  if(b.action==='privateDevice') {
+   const bearer=req.headers.get('authorization')?.replace(/^Bearer\s+/i,'');
+   if(!bearer)return json({error:'login'},401);
+   const session=await db.auth.getUser(bearer);
+   if(session.error||!session.data.user)return json({error:'login'},401);
+   if(b.op==='config'){
+    const config=await db.from('dalil_push_config').select('vapid_public_key').eq('id',1).single();
+    return config.data?json({publicKey:config.data.vapid_public_key}):json({error:'unavailable'},503);
+   }
+   const sub=b.subscription;
+   if(!['subscribe','unsubscribe','status'].includes(b.op)||!endpointValid(sub?.endpoint)||
+    (b.op==='subscribe'&&(b.consent!==true||!keyValid(sub?.keys?.p256dh,65)||!keyValid(sub?.keys?.auth,16))))return json({error:'invalid'},400);
+   const saved=await db.rpc('emploi_contact_device',{p_owner:session.data.user.id,p_op:b.op,p_endpoint:sub.endpoint,p_key:sub.keys?.p256dh||'',p_auth:sub.keys?.auth||''});
+   return saved.error?json({error:'unavailable'},409):json({subscribed:saved.data});
+  }
   const pilot=async()=>{
    const bearer=req.headers.get('authorization')?.replace(/^Bearer\s+/i,'')||'';
    if(!bearer)return false;

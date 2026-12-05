@@ -1,3 +1,4 @@
+import EmploymentContactAlerts from '../components/EmploymentContactAlerts';
 import { useEffect, useMemo, useState } from 'react';
 import { Award, Clock, MapPin, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -269,7 +270,7 @@ export default function CandidateList() {
         )}
 
         {pageCount>1&&<nav aria-label="Pagination" className="mt-4 flex items-center justify-center gap-3"><button aria-label="Previous" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">‹</button><span>{currentPage} / {pageCount}</span><button aria-label="Next" disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">›</button></nav>}
-        <div className="mt-8 text-center">
+        <div className="mt-8 text-center"><EmploymentContactAlerts />
           <Link to="/jobs" className="text-sm font-semibold text-[#292725] underline decoration-[#D4AF37] underline-offset-4">{copy.backToJobs}</Link>
         </div>
       </div>

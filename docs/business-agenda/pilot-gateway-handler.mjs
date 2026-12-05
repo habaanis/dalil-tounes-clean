@@ -8,6 +8,7 @@ const keys={
  create:['op','id','startAt','urgent','token'],owner_action:['op','id','action'],
  customer_read:['op','id','token'],customer_action:['op','id','token','action'],
  owner_notices:['op'],customer_notices:['op','id','token'],
+ guest_invite:['op','id','token'],guest_invites:['op'],guest_revoke:['op','id'],
  push_config:['op'],push_status:['op','endpoint'],push_unsubscribe:['op','endpoint'],push_subscribe:['op','endpoint','p256dh','auth']
 };
 function validDay(d){
@@ -37,7 +38,7 @@ export async function pilotTokenHash(token){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
-async function smallBody(req){
+export async function smallBody(req){
  const max=8192, header=req.headers.get('content-length');
  if(header!==null&&(!/^\d+$/.test(header)||Number(header)>max))throw Error('size');
  if(!req.body)throw Error('body');
