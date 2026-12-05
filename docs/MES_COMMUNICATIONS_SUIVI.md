@@ -1,0 +1,75 @@
+# Mes communications et assistant commercial — suivi commun
+5 décembre 2026 — concept validé par le propriétaire ; développement en prévisualisation isolée.
+Marché : Tunisie. Branche de travail : `feat/business-communications-preview-20261205`. Base contrôlée : `main`, `6695b7a52aa69c502839b6d8d4b622f49158535d`.
+Compte professionnel de la mini-appli ; ne pas ajouter d'agenda ni de module dans l'application nationale sans décision.
+Aucune fusion ou mise en production autorisée à ce stade. Aucun envoi réel, aucun nouveau fournisseur, aucun changement de tarif ni dépense supplémentaire.
+
+## Périmètre et décisions validées
+- Réunir la prospection, les communications, la fidélisation et les relances dans le compte professionnel. Destinataires libres de consulter les contenus publics sans application ni compte obligatoire.
+- Réutiliser QR Business, Mes contacts (Business Connect), Boutique, Business Services, Agenda, devis/commandes et moteur de notifications. Aucun deuxième carnet. Ne pas dupliquer les outils multimarques ni les opportunités commerciales.
+- Premier lot : préparer des messages WhatsApp/e-mail individuels, avec confirmation manuelle et modèles, partage de contenus existants, prévisualisation, brouillons, historique honnête. Les rappels programmés sont des actions du professionnel, pas des envois automatiques.
+- Évolutions : segmentation clients/prospects/partenaires/fournisseurs et groupes par marque/intérêt, préférences par canal et langue, pipeline commercial, suivi de plusieurs opportunités, assistant quotidien et rappels, liens courts propriétaires et QR, statistiques vérifiables, abonnement push volontaire, envois groupés officiels, programmation, SMS payants sur autorisation seulement, crédits et quotas, collaborateurs et administration.
+- Assistant : calculer en priorité les dates de relance déjà enregistrées, distinguer échéances et retards ; ajouter ensuite devis et rendez-vous réellement rattachés au contact. Ne pas inventer une relation ou un rendez-vous. Aucune suggestion ne constitue une autorisation d'envoyer.
+- Marchés : TN FR/AR, WhatsApp prioritaire ; FR FR/EN, e-mail/WhatsApp ; World EN/AR, étude juridique et adaptation future ; fuseaux Africa/Tunis, Europe/Paris, Asia/Dubai. Code commun, données et clés séparées, aucun partage inter-marque.
+- Protection : autorisation serveur par professionnel, preuve spécifique par canal, refus/désabonnement prioritaire, aucune inférence marketing depuis QR, import ou coordonnées. Prospection B2B selon conditions légales à examiner ; règle conservatrice du lot 1 : autorisation explicite. Suivi d'une demande distinct, individuel et lié à une demande vérifiée. Push commerciaux distincts des notifications de commande/agenda. Pas de SMS activé ni envoi automatique.
+- Modèle économique : manuel sans nouvelle API ; avancer avec ressources actuelles si disponibles ; étudier options, quotas, crédits et coûts réels par marché ; ne modifier aucun tarif. Pas de nouveau projet Supabase ni migration dans ce lot.
+- Pilote exclusif Aux Saveurs d'Anis après validation de la prévisualisation, puis second pilote métier commercial. Recette des droits, confidentialité, régression, appareils, et consentement avant activation.
+
+## Audit ciblé du 5 décembre
+- AGENTS.md relu sur chaque branche cible. Aucun doublon de PR « Mes communications » retrouvé avant création. Dalil : branche de travail initialement 15 commits derrière main, 0 commit propre, avance non forcée au SHA actuel (préserve Agenda et notices). France : branche à la même base.
+- `src/lib/businessConnectStore.mjs` commun, blob 56a784afd552f3a1b8ade8ec80c82f4b976b28bd. Charge les contacts sous identité vérifiée et périmètre, relances `followUp`, pas de préférences marketing. Les demandes QR ne sont pas un consentement publicitaire. Les documents `docs/business-connect-v1.md` et `docs/business-agenda-v1.md` restent les références.
+- `src/components/boutique/BoutiquePushFollow.tsx` comporte déjà abonnement/désabonnement et vérification serveur ; Dalil distingue aussi promotion. Ne pas assimiler abonnés boutique ou agenda à permission pour toutes campagnes. Audit complet du transport, version déployée et protections serveur à faire avant envoi.
+- Agenda : les journaux confirment les tests professionnels et le parcours invitation privée, mais l'ouverture client réelle reste conditionnée à ses propres validations. Ne pas réactiver les anciens tests ou contourner ces conditions.
+
+## Lot 1 — réalisé sur les branches, non fusionné
+- `docs/business-communications/apercu.html` : prévisualisation autonome FR, 3 métiers, deux styles de démonstration ; hors dossier public/build. Données fictives en mémoire, CSP interdisant réseau et soumission, aucune requête ni service payant. Première recette locale de la conversation : 30/30 annoncés, à reproduire sur le fichier commité. Pas de preview hébergée encore vérifiée.
+- `src/lib/businessCommunications.mjs` : règles pures de sélection, refus, preuve marketing, demande individuelle, dédoublonnage des destinataires, canaux désactivés (SMS toujours bloqué), tri des relances, fuseaux marchés et statut préparé/brouillon/rappel manuel. Aucun transport. Ne pas traiter des données non vérifiées comme fiables : les paramètres scope, preuves et demandes devront être construits côté serveur à partir de la session et des données autorisées, et contrôlés de nouveau avant chaque envoi. Limites de 50 par défaut, 100 maximum dans le code candidat, non définitives.
+- `src/lib/businessCommunicationsContacts.mjs` : adaptateur lecture seule candidat vers `createBusinessConnectStore`, réutilise authentification et périmètre existants, expose uniquement champs minimaux (pas de téléphone, email, note ni demandes entrantes), calcule les relances de Mes contacts, n'infère jamais un consentement. Pas encore importé dans l'interface pro. Les tests isolés ne prouvent pas les droits de la base réelle.
+- `scripts/test-business-communications.mjs`, `scripts/test-business-communications-contacts.mjs` : 37 + 20 assertions exécutées dans un moteur JavaScript isolé sur le contenu exact des fichiers récupérés des deux dépôts, adaptateur d'assertions et client simulé ; les blobs sont identiques. Node réel, CI, typecheck/lint/build, tests navigateur du commit et tests de production restent non vérifiés. Ne pas qualifier de fonctionnalité live.
+- `AGENTS.md` : ajout de la règle de suivi en 3 rubriques sur les branches de travail, à conserver après validation.
+- Prochain lot : connecter la maquette à la logique partagée en simulation ; traductions FR/AR/EN et RTL ; tests Node et navigateur reproductibles ; définir le contrat de lecture du carnet et le stockage privé des seules métadonnées de communication/rappels, sans créer de nouveau carnet ni modifier la base avant accord. Identifier la source canonique des devis/rendez-vous liés au contact. Vérifier la prévisualisation en ligne, puis préparer le pilote.
+
+## Avancement des 37 jalons
+[x] terminé et validé pour le jalon concerné ; [~] entamé ou préparé, non finalisé ; [ ] à réaliser. Pour un jalon fonctionnel, maquette ou test isolé ne vaut pas validation réelle.
+1. [x] Validation du concept général
+2. [x] Lecture des fichiers AGENTS.md
+3. [x] Audit préliminaire de l'existant
+4. [x] Validation des premières maquettes conceptuelles
+5. [~] Enregistrement dans les documents principaux
+6. [~] Audit technique complet
+7. [~] Architecture commune aux marques
+8. [~] Rubrique Mes communications
+9. [~] Création des communications
+10. [~] Raccordement à Mes contacts
+11. [~] Communications WhatsApp
+12. [~] Communications e-mail
+13. [~] Notifications push commerciales
+14. [~] Étude des SMS
+15. [~] Groupes de destinataires
+16. [~] Modèles de messages
+17. [~] Partage des produits et catalogues
+18. [~] Raccordement à Business Services
+19. [~] Raccordement à Mon agenda
+20. [~] Assistant commercial quotidien
+21. [ ] Suivi de la relation commerciale
+22. [ ] Programmation des communications
+23. [~] Historique par contact
+24. [ ] Liens courts et QR commerciaux
+25. [ ] Statistiques et résultats
+26. [ ] Gestion multimarque
+27. [ ] Gestion des équipes commerciales
+28. [~] Sécurité et confidentialité
+29. [~] Consentements et désabonnements
+30. [~] Prévention des abus
+31. [ ] Modèle économique définitif
+32. [ ] Gestion administrative du module
+33. [ ] Pilote Aux Saveurs d'Anis — Dalil Tounes
+34. [ ] Pilote Aux Saveurs d'Anis — Lienora France
+35. [~] Tests Android, iPhone et ordinateur
+36. [~] Adaptation Lienora World
+37. [ ] Validation finale et déploiement
+
+## Suivi obligatoire
+Ce que je dois faire : continuer les lots isolés, tests, documentation, puis demander l'autorisation avant toute fusion/production.
+Ce que tu dois faire : rien pour le moment ; validation de la preview lorsqu'elle sera testable.
+Avancement des fonctionnalités : conserver les 37 lignes, actualiser les états et ne jamais confondre code, recette, fusion, déploiement et validation.
