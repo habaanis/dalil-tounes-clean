@@ -55,15 +55,18 @@ export function applyWorkspaceCommand(state,{scope,contacts,today,instant,comman
   event='stage';
  }else if(command.type==='reminder'){
   const item=command.kind==='draft'?drafts.find(x=>x.id===command.id):command.kind==='opportunity'?opportunities.find(x=>x.id===command.id):null;
-  if(!item||!item.reminderDate||item.reminderDone)throw Error('invalid-reminder');
+  if(!item)throw Error('invalid-reminder');
+  if(command.action==='schedule'){
+   if(command.kind!=='draft'||when===null||(item.reminderDate&&!item.reminderDone))throw Error('invalid-reminder');
+  }else if(!item.reminderDate||item.reminderDone)throw Error('invalid-reminder');
   ids='contactIds' in item?item.contactIds:[item.contactId];
-  if(ids.some(id=>!index.has(id)))throw Error('invalid-audience');
-  if(command.action!=='done'&&command.action!=='postpone')throw Error('invalid-reminder');
+  if(!ids.length||ids.some(id=>!index.has(id)))throw Error('invalid-audience');
+  if(!['done','postpone','schedule'].includes(command.action))throw Error('invalid-reminder');
   if(command.action==='postpone'&&(when===null||when<=item.reminderDate))throw Error('invalid-reminder');
   label=item.title;
-  const update=x=>x.id===item.id?{...x,reminderDone:command.action==='done',reminderDate:command.action==='postpone'?when:x.reminderDate}:x;
+  const update=x=>x.id===item.id?{...x,reminderDone:command.action==='done',reminderDate:command.action==='done'?x.reminderDate:when}:x;
   if(command.kind==='draft')drafts=drafts.map(update);else opportunities=opportunities.map(update);
-  event=command.action==='done'?'done':'postponed';
+  event=command.action==='done'?'done':command.action==='schedule'?'scheduled':'postponed';
  }else throw Error('invalid-command');
  return {scope,drafts,opportunities,history:[{id:command.eventId,event,contactIds:ids,label,at:instant},...state.history]};
 }
@@ -78,4 +81,12 @@ export function workspaceSummary(state,{scope,contacts,today}){
   ...opportunities.filter(x=>!['won','lost'].includes(x.stage)).map(x=>({...x,kind:'opportunity'}))
  ].filter(x=>x.reminderDate&&!x.reminderDone).map(x=>({id:x.id,kind:x.kind,title:x.title,date:x.reminderDate,priority:x.reminderDate<today?'overdue':x.reminderDate===today?'today':'future'})).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
  return {drafts,opportunities,history,reminders,stats:{drafts:drafts.length,openOpportunities:opportunities.filter(x=>!['won','lost'].includes(x.stage)).length,remindersDue:reminders.filter(x=>x.priority!=='future').length,sent:0,deliveryVerified:0}};
+}
+
+ // Results from the authorized workspace view only; no fabricated conversion or delivery.
+export function commercialResults(view){
+ const drafts=view.drafts.filter(d=>d.contactIds.length>0&&d.state==='draft');
+ const ids=new Set(drafts.map(d=>d.id));
+ const planned=view.reminders.filter(r=>r.kind==='draft'&&ids.has(r.id));
+ return {drafts:drafts.length,email:drafts.filter(d=>d.channel==='email').length,whatsapp:drafts.filter(d=>d.channel==='whatsapp').length,quote:view.opportunities.filter(o=>o.stage==='quote').length,customer:view.opportunities.filter(o=>o.stage==='won'||o.stage==='loyal').length,actions:new Set(view.history.map(h=>h.id)).size,planned:planned.length,due:planned.filter(r=>r.priority!=='future').length,upcoming:planned.filter(r=>r.priority==='future').length,visits:null,orders:null,delivered:null};
 }

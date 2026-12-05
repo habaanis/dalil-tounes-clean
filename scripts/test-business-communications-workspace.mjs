@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {emptyWorkspace,applyWorkspaceCommand,workspaceSummary,draftAudience,workspaceDay} from '../src/lib/businessCommunicationsWorkspace.mjs';
+import {emptyWorkspace,applyWorkspaceCommand,workspaceSummary,commercialResults,draftAudience,workspaceDay} from '../src/lib/businessCommunicationsWorkspace.mjs';
 import {consentDecision} from '../src/lib/businessCommunicationsConsent.mjs';
 const scope='fixture:A',today='2026-12-05',instant='2026-12-05T12:00:00Z';
 const contacts=[{id:'a',kind:'prospect'},{id:'b',kind:'client'},{id:'c',kind:'prospect'}];
@@ -80,4 +80,35 @@ eq(decision({events:[grant,{...revoke,at:'2027-01-01T00:00:00Z'}]}).status,'bloc
 eq(decision({events:[grant,{...revoke,at:'not-a-date'}]}).status,'blocked','invalid evidence');
 eq(decision({events:[grant,{...revoke,scope:'B'}]}).status,'allowed','unrelated scope cannot suppress');
 rejects(()=>decision({brand:'Lienora World'}),'World not active');
+
+{
+ const d={...draft,eventId:'lot15-draft',reminderDate:null};
+ const saved=run(start,d);
+ const cmd={type:'reminder',eventId:'lot15-plan',id:d.eventId,kind:'draft',action:'schedule',reminderDate:'2026-12-06'};
+ const planned=run(saved,cmd);
+ eq(commercialResults(view(planned)).planned,1,'planned manual task');
+ eq(commercialResults(view(planned)).upcoming,1,'future task');
+ eq(commercialResults(view(planned,{today:'2026-12-06'})).due,1,'due on local day');
+ eq(commercialResults(view(planned,{today:'2026-12-07'})).due,1,'overdue task');
+ eq(planned.drafts[0].sent,false,'never sends');
+ eq(planned.drafts[0].permission,'unverified','no consent inferred');
+ eq(planned.history[0].event,'scheduled','schedule history');
+ eq(run(planned,cmd),planned,'idempotent schedule');
+ rejects(()=>run(planned,{...cmd,eventId:'second'}),'active task must use postpone');
+ rejects(()=>run(saved,{...cmd,reminderDate:'2026-12-04'}),'no past schedule');
+ rejects(()=>run(saved,{...cmd,reminderDate:null}),'date required');
+ rejects(()=>run(saved,cmd,{contacts:[]}),'removed contact denied');
+ rejects(()=>run({...saved,drafts:[{...saved.drafts[0],contactIds:[]}]},cmd),'empty audience denied');
+ const done=run(planned,{type:'reminder',kind:'draft',id:d.eventId,action:'done',eventId:'lot15-done'});
+ eq(commercialResults(view(done)).planned,0,'completed task');
+ eq(run(done,{...cmd,eventId:'lot15-reopen'}).drafts[0].reminderDone,false,'schedule again');
+ eq(commercialResults(view(state)).quote,1,'declared quote stage');
+ eq(commercialResults(view(state)).customer,1,'declared customer stage');
+ eq(commercialResults(view(state)).email,1,'email drafts counted');
+ eq(commercialResults(view(state)).whatsapp,1,'WhatsApp drafts counted');
+ eq(commercialResults(view(state)).orders,null,'no fabricated orders');
+ eq(commercialResults(view(state)).visits,null,'no fabricated visits');
+ eq(commercialResults(view(state)).delivered,null,'no fabricated deliveries');
+ eq(commercialResults(view(state,{contacts:[]})).drafts,0,'contact filter retained');
+}
 console.log(n+' workspace and consent assertions passed');

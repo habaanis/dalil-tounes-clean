@@ -1,6 +1,6 @@
 import BusinessCommunicationsManualPanel,{type ManualPrepare,type ManualOpen} from './BusinessCommunicationsManualPanel';
-import { useId, useState } from 'react';
-import { draftAudience, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
+import { useEffect, useId, useState } from 'react';
+import { commercialResults, draftAudience, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
 import { useCommunicationsWorkspace } from './useCommunicationsWorkspace';
 import type { PersistenceStore } from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
 import type { CommunicationsBrand, CommunicationsContact } from '../../lib/businessCommunicationsContacts.mjs';
@@ -21,10 +21,21 @@ const persistentCopy={
  en:{notice:'Private storage in testing. No sending. History shows the current title and contacts of linked items.',save:'Save draft',add:'Add opportunity',history:'Sales history',saved:'Save confirmed.',loading:'Loading sales follow-up…',saving:'Checking save…',error:'Save or access not confirmed. Refresh and check your data before trying again.',reload:'Reload follow-up',draftUpdated:'Draft updated',opportunityUpdated:'Opportunity updated'},
  ar:{notice:'حفظ خاص قيد الاختبار. لا إرسال. يعرض السجل العناوين وجهات الاتصال الحالية للعناصر المرتبطة.',save:'حفظ المسودة',add:'إضافة فرصة',history:'السجل التجاري',saved:'تم تأكيد الحفظ.',loading:'جارٍ تحميل المتابعة…',saving:'جارٍ التحقق من الحفظ…',error:'لم يتم تأكيد الحفظ أو الوصول. حدّث المتابعة وتحقق من البيانات قبل المحاولة مجدداً.',reload:'إعادة تحميل المتابعة',draftUpdated:'تم تعديل المسودة',opportunityUpdated:'تم تعديل الفرصة'}
 } as const;
+const resultsCopy={
+ fr:{heading:'Mes résultats',notice:'Données visibles uniquement. Les étapes commerciales déclarées ne sont pas des ventes confirmées.',drafts:'Brouillons valides',email:'Brouillons e-mail',whatsapp:'Brouillons WhatsApp',quote:'Opportunités à l’étape devis',customer:'Opportunités à l’étape client',actions:'Actions visibles dans l’historique',visits:'Visites des liens',orders:'Commandes confirmées',delivered:'Messages délivrés',unknown:'Non mesuré',schedule:'Mes communications programmées',scheduleNotice:'Planification de tâches manuelles. Aucun envoi automatique ni notification en arrière-plan.',planned:'Tâches programmées',due:'À traiter',upcoming:'À venir',date:'Date de traitement',program:'Programmer la tâche',scheduled:'Tâche programmée',empty:'Aucun brouillon à programmer.',active:'Aucune tâche programmée.'},
+ en:{heading:'My results',notice:'Visible records only. Reported business stages are not confirmed sales.',drafts:'Valid drafts',email:'Email drafts',whatsapp:'WhatsApp drafts',quote:'Opportunities at quote stage',customer:'Opportunities at customer stage',actions:'Visible history actions',visits:'Link visits',orders:'Confirmed orders',delivered:'Delivered messages',unknown:'Not measured',schedule:'My planned communications',scheduleNotice:'Manual task scheduling. No automatic sending or background notification.',planned:'Planned tasks',due:'Due',upcoming:'Upcoming',date:'Action date',program:'Schedule task',scheduled:'Task scheduled',empty:'No draft to schedule.',active:'No scheduled task.'},
+ ar:{heading:'نتائجي',notice:'البيانات المعروضة فقط. مراحل الفرص المعلنة ليست مبيعات مؤكدة.',drafts:'المسودات الصالحة',email:'مسودات البريد الإلكتروني',whatsapp:'مسودات واتساب',quote:'الفرص في مرحلة عرض السعر',customer:'الفرص في مرحلة الحريف',actions:'الإجراءات الظاهرة في السجل',visits:'زيارات الروابط',orders:'الطلبات المؤكدة',delivered:'الرسائل المستلمة',unknown:'غير مقاس',schedule:'مراسلاتي المبرمجة',scheduleNotice:'برمجة مهام يدوية. لا إرسال تلقائي ولا إشعار في الخلفية.',planned:'المهام المبرمجة',due:'مستحقة',upcoming:'قادمة',date:'تاريخ المعالجة',program:'برمجة المهمة',scheduled:'تمت برمجة المهمة',empty:'لا توجد مسودة للبرمجة.',active:'لا توجد مهمة مبرمجة.'}
+} as const;
 type Template=keyof typeof templates.fr|'custom';
 export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence,prepareManual,openComposer}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>;prepareManual?:ManualPrepare;openComposer?:ManualOpen}){
  const t=copy[language],prefix=useId();
- const today=workspaceDay(brand,new Date().toISOString());
+ const [today,setToday]=useState(()=>workspaceDay(brand,new Date().toISOString()));
+ useEffect(()=>{
+  const refresh=()=>setToday(workspaceDay(brand,new Date().toISOString()));
+  refresh();const timer=window.setInterval(refresh,60000);
+  window.addEventListener('focus',refresh);
+  return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);};
+ },[brand]);
  const session=useCommunicationsWorkspace({brand,scope,contacts,loadPersistence});
  const {state,persistent,status}=session;
  const p=persistentCopy[language], busy=status!=='ready';
@@ -32,9 +43,13 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
  const [oppContact,setOppContact]=useState(''),[oppTitle,setOppTitle]=useState(''),[oppStage,setOppStage]=useState<Stage>('new'),[oppDate,setOppDate]=useState('');
  const [filter,setFilter]=useState(''),[notice,setNotice]=useState<'saved'|'error'|''>(''),[postponeDates,setPostponeDates]=useState<Record<string,string>>({});
  const view=workspaceSummary(state,{scope,contacts,today});
+ const results=commercialResults(view),rt=resultsCopy[language];
+ const [scheduleDates,setScheduleDates]=useState<Record<string,string>>({});
+ const availableDrafts=view.drafts.filter(d=>d.contactIds.length>0&&(!d.reminderDate||d.reminderDone));
+ const plannedDrafts=view.reminders.filter(r=>r.kind==='draft'&&view.drafts.some(d=>d.id===r.id&&d.contactIds.length>0));
  const ids=draftAudience(contacts,audience,contactId);
  const stageLabel=(s:Stage)=>t[s==='quote'?'quoteStage':s];
- const eventLabel=(e:typeof view.history[number]['event'])=>e==='draftUpdated'||e==='opportunityUpdated'?p[e]:t[e==='stage'?'stageEvent':e==='done'?'doneEvent':e];
+ const eventLabel=(e:typeof view.history[number]['event'])=>e==='scheduled'?rt.scheduled:e==='draftUpdated'||e==='opportunityUpdated'?p[e]:t[e==='stage'?'stageEvent':e==='done'?'doneEvent':e];
  const contactName=(id:string)=>{const c=contacts.find(c=>c.id===id);return c?.name||c?.company||t.contact};
  const contactOptions=()=>[...contacts].sort((a,b)=>contactName(a.id).localeCompare(contactName(b.id),language)).map(c=><option key={c.id} value={c.id}>{contactName(c.id)}</option>);
  const run=async(command:Action)=>{
@@ -68,6 +83,18 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
    <div className="bcc-actions"><button type="button" disabled={!oppContact||!oppTitle.trim()} onClick={async()=>{if(await run({type:'opportunity',contactId:oppContact,title:oppTitle,stage:oppStage,reminderDate:oppDate||null})){setOppTitle('');setOppDate('')}}}>{persistent?p.add:t.add}</button></div>
    {view.opportunities.map(o=><div className="bcc-workspace-item" key={o.id}><strong>{o.title}</strong><small>{contactName(o.contactId)}</small><select aria-label={t.stage+' · '+o.title} value={o.stage} onChange={e=>run({type:'stage',id:o.id,stage:e.target.value as Stage})}>{stages.map(s=><option key={s} value={s}>{stageLabel(s)}</option>)}</select></div>)}
   </details>
+  <details className="bcc-workspace-section" data-communications-results><summary>{rt.heading}</summary>
+   <p className="bcc-eyebrow">{rt.notice}</p>
+   <div className="bcc-stats">{([[rt.drafts,results.drafts],[rt.email,results.email],[rt.whatsapp,results.whatsapp],[rt.quote,results.quote],[rt.customer,results.customer],[rt.actions,results.actions],[rt.visits,rt.unknown],[rt.orders,rt.unknown],[rt.delivered,rt.unknown]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+  </details>
+  <details className="bcc-workspace-section" data-communications-schedule><summary>{rt.schedule}</summary>
+   <p className="bcc-eyebrow">{rt.scheduleNotice}</p>
+   <div className="bcc-stats"><div><small>{rt.planned}</small><strong>{results.planned}</strong></div><div><small>{rt.due}</small><strong>{results.due}</strong></div><div><small>{rt.upcoming}</small><strong>{results.upcoming}</strong></div></div>
+   {!plannedDrafts.length&&<p>{rt.active}</p>}
+   {plannedDrafts.map(r=><div className="bcc-workspace-item" key={r.id}><strong>{r.title}</strong><small>{r.date} · {t[r.priority]}</small><div className="bcc-actions"><button type="button" onClick={()=>run({type:'reminder',id:r.id,kind:'draft',action:'done'})}>{t.done}</button></div></div>)}
+   {!availableDrafts.length&&<p>{rt.empty}</p>}
+   {availableDrafts.map(d=><div className="bcc-workspace-item" key={d.id}><strong>{d.title}</strong><label htmlFor={inputId('schedule-'+d.id)}>{rt.date}</label><input id={inputId('schedule-'+d.id)} type="date" min={today} value={scheduleDates[d.id]||''} onChange={e=>setScheduleDates(v=>({...v,[d.id]:e.target.value}))}/><div className="bcc-actions"><button type="button" disabled={!scheduleDates[d.id]||scheduleDates[d.id]<today} onClick={async()=>{if(await run({type:'reminder',id:d.id,kind:'draft',action:'schedule',reminderDate:scheduleDates[d.id]}))setScheduleDates(v=>({...v,[d.id]:''}))}}>{rt.program}</button></div></div>)}
+  </details>
   <details className="bcc-workspace-section"><summary>{t.reminders}</summary>
    {!view.reminders.length&&<p>{t.empty}</p>}{view.reminders.map(r=><div className="bcc-workspace-item" key={r.id}><strong>{r.title}</strong><small>{r.date} · {t[r.priority]}</small><div className="bcc-actions"><button type="button" onClick={()=>run({type:'reminder',id:r.id,kind:r.kind,action:'done'})}>{t.done}</button></div><label htmlFor={inputId(r.id)}>{t.date}</label><input id={inputId(r.id)} type="date" min={today} value={postponeDates[r.id]||''} onChange={e=>setPostponeDates(v=>({...v,[r.id]:e.target.value}))}/><div className="bcc-actions"><button type="button" disabled={!postponeDates[r.id]||postponeDates[r.id]<=r.date||postponeDates[r.id]<today} onClick={()=>run({type:'reminder',id:r.id,kind:r.kind,action:'postpone',reminderDate:postponeDates[r.id]})}>{t.postpone}</button></div></div>)}
   </details>
@@ -77,7 +104,7 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
    {!view.history.some(h=>!filter||h.contactIds.includes(filter))&&<p>{t.empty}</p>}
   </details>
   {notice&&status==='ready'&&<p role="status">{persistent&&notice==='saved'?p.saved:t[notice]}</p>}
-  {!persistent&&<div className="bcc-actions"><button type="button" onClick={()=>{if(window.confirm(t.confirm)){session.clearTemporary();setTitle('');setBody('');setDate('');setOppTitle('');setOppDate('');setPostponeDates({});setNotice('')}}}>{t.clear}</button></div>}
+  {!persistent&&<div className="bcc-actions"><button type="button" onClick={()=>{if(window.confirm(t.confirm)){session.clearTemporary();setTitle('');setBody('');setDate('');setOppTitle('');setOppDate('');setPostponeDates({});setScheduleDates({});setNotice('')}}}>{t.clear}</button></div>}
   </fieldset>}
  </details>;
 }

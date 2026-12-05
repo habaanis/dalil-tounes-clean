@@ -39,4 +39,15 @@ confirm({...snapshot,drafts:[...snapshot.drafts,newRow]},addDraft);n++;
 assert.throws(()=>confirm(snapshot,addDraft),/reload-required/);n++;
 assert.throws(()=>confirm({...snapshot,drafts:[...snapshot.drafts,{...newRow,contactIds:['b']}]},addDraft),/reload-required/);n++;
 assert.throws(()=>confirm({...snapshot,drafts:[...snapshot.drafts,{...newRow,sent:true}]},addDraft),/reload-required/);n++;
+
+{
+ const before={...snapshot,drafts:[{...snapshot.drafts[0],reminderDate:null}]};
+ const command={type:'reminder',eventId:'lot15-plan',kind:'draft',id:'d',action:'schedule',reminderDate:'2026-12-10'};
+ await persistWorkspaceCommand({store,snapshot:before,scope,contacts,brand,instant,command});
+ eq(calls.pop(),['updateDraft',{id:'d',revision:4,changes:{reminderDate:'2026-12-10',reminderDone:false}}]);
+ const fresh={...before,drafts:[{...before.drafts[0],revision:5,reminderDate:'2026-12-10'}]};
+ confirmPersistedCommand({previous:before,fresh,scope,contacts,brand,instant,command});n++;
+ assert.throws(()=>confirmPersistedCommand({previous:before,fresh:before,scope,contacts,brand,instant,command}),/reload-required/);n++;
+ assert.throws(()=>confirmPersistedCommand({previous:before,fresh:{...fresh,drafts:[{...fresh.drafts[0],sent:true}]},scope,contacts,brand,instant,command}),/reload-required/);n++;
+}
 console.log(n+' persistent workspace assertions passed');
