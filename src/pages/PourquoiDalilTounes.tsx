@@ -5,7 +5,6 @@ import { SEOHead } from '../components/SEOHead';
 import StructuredData from '../components/StructuredData';
 import Breadcrumb from '../components/seo/Breadcrumb';
 import { useLanguage } from '../context/LanguageContext';
-import { BusinessCardPreview } from '../components/BusinessCardPreview';
 import { CvBusinessQrVisual } from '../components/CvBusinessQrVisual';
 import type { Language } from '../lib/i18n';
 
@@ -66,7 +65,6 @@ const SectionLabel = ({ children }: { children: string }) => <p className="mb-3 
 const BenefitList = ({ items }: { items: string[] }) => <ul className="space-y-3">{items.map((item) => <li key={item} className="flex items-start gap-3 text-gray-700"><span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF8E6] text-[#B8860B]"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span><span>{item}</span></li>)}</ul>;
 const MarkerPill = ({ marker }: { marker: Marker }) => <div className="rounded-xl border border-[#D4AF37]/25 bg-white/90 p-3 shadow-sm"><div className="flex items-center gap-2.5"><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF8E6] text-[#4A1D43]"><marker.icon className="h-4 w-4" aria-hidden="true" /></span><div><p className="text-xs font-medium text-[#4A1D43]">{marker.label}</p>{marker.description && <p className="mt-0.5 text-[11px] leading-4 text-gray-600">{marker.description}</p>}</div></div></div>;
 const FeatureGroupCard = ({ group }: { group: FeatureGroup }) => <div className="rounded-xl border border-[#D4AF37]/25 bg-[#FFFCF4] p-4 shadow-sm"><div className="flex items-start gap-3.5"><span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF3CC] text-[#4A1D43]"><group.icon className="h-5 w-5" aria-hidden="true" /></span><div className="min-w-0"><h4 className="text-base font-medium text-[#4A1D43]">{group.title}</h4><p className="mt-0.5 text-sm leading-5 text-gray-600">{group.description}</p><div className="mt-2.5 flex flex-wrap gap-2">{group.items.map((item) => <span key={item} className="rounded-full border border-[#D4AF37]/25 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#4A1D43]">{item}</span>)}</div></div></div></div>;
-const ScreenshotFrame = ({ src, alt, className = '', width, height }: { src:string; alt:string; className?:string; width:number; height:number }) => <div className={`relative overflow-hidden rounded-[28px] border-2 border-[#D4AF37] bg-[#07573f] shadow-sm ${className}`}><img src={src} alt={alt} width={width} height={height} className="h-auto w-full object-contain" loading="lazy" decoding="async" /></div>;
 
 export default function PourquoiDalilTounes() {
   const { language } = useLanguage();

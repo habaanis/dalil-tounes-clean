@@ -12,10 +12,9 @@ const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
 import { Tables } from '../lib/dbTables';
-import { detectIntent, getCategoryRoute, getCategoryDisplayName, PageCategorie } from '../lib/intentDetection';
+import { detectIntent, getCategoryRoute, getCategoryDisplayName } from '../lib/intentDetection';
 import '../config/searchMode';
 import { MIN_CHARS } from '../lib/searchSynonyms';
-import { expandCityVariants } from '../lib/geoAliases';
 import { buildEntrepriseUrl } from '../lib/url';
 import { useLanguage } from '../context/LanguageContext';
 import { t, isRTL, type Lang } from '../lib/i18n';
@@ -68,9 +67,6 @@ type ResultSelectContext = {
   resultMode: ResultMode;
 };
 
-interface VilleItem {
-  ville: string;
-}
 
 type Props = {
   scope: Scope;
@@ -123,15 +119,10 @@ export default function SearchBar({
   const setCertFilter = (value: CertFilter) => setCertSelection({ applied: appliedCertificationFilter, value });
   const [ent, setEnt] = React.useState<ResultItem[]>([]);
   const [suggested, setSuggested] = React.useState<SearchCorrection | null>(null);
-  const [, setVilles] = React.useState<VilleItem[]>([]);
   const [loadingEnt, setLoadingEnt] = React.useState(false);
-  const [, setLoadingVille] = React.useState(false);
   const [errEnt, setErrEnt] = React.useState<string | null>(null);
-  const [, setErrVille] = React.useState<string | null>(null);
   const searchSequence = React.useRef(0);
-  const citySequence = React.useRef(0);
   const tEnt = React.useRef<number | null>(null);
-  const tVille = React.useRef<number | null>(null);
   const cache = React.useRef<Map<string, ResultItem[]>>(new Map());
   const formRef = React.useRef<HTMLFormElement>(null);
   const [dropdownRect, setDropdownRect] = React.useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
@@ -156,7 +147,6 @@ export default function SearchBar({
   const isGlobal = scope === 'global';
   const appPageScope = isPlatformAppMode() && (scope === 'sante' || scope === 'services' || scope === 'magasin') ? scope : null;
   const appPageAssignment = appPageScope === 'sante' ? 'santé' : appPageScope === 'services' ? 'services citoyens' : appPageScope === 'magasin' ? 'commerces & magasins' : null;
-  const like = (s: string) => `%${(s || '').trim()}%`;
   const GLOBAL_RAW_RESULT_LIMIT = 150;
   const CATEGORY_RAW_RESULT_LIMIT = 40;
 
@@ -485,67 +475,10 @@ export default function SearchBar({
     }, 250);
   }, [certFilter, city]);
 
-  const onChangeCity = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.currentTarget.value ?? '';
-    setCity(v);
-    // A city change also invalidates any business suggestions for the previous city.
-    searchSequence.current += 1;
-    if (tEnt.current) window.clearTimeout(tEnt.current);
-    setEnt([]);
-    setLoadingEnt(false);
-    const cityRequestId = ++citySequence.current;
-    if (tVille.current) window.clearTimeout(tVille.current);
-    // Hide outdated suggestions and loading state immediately while typing.
-    setVilles([]);
-    setLoadingVille(false);
-    setErrVille(null);
-    if (v.trim().length < MIN_CHARS) return;
-    tVille.current = window.setTimeout(async () => {
-      setLoadingVille(true);
-      setErrVille(null);
-      try {
-        const variants = expandCityVariants(v, language as Lang);
-        const allCities: VilleItem[] = [];
-
-        // Resolve the spelling variants together rather than one network round-trip at a time.
-        const responses = await Promise.all(variants.map((variant) =>
-          supabase
-            .from(Tables.CITIES)
-            .select('nom')
-            .ilike('nom', like(variant))
-            .order('nom', { ascending: true })
-            .limit(8)
-        ));
-        if (cityRequestId !== citySequence.current) return;
-        for (const resp of responses) {
-          if (resp.data) allCities.push(...resp.data.map((row: { nom: string }) => ({ ville: row.nom })));
-          if (resp.error) setErrVille(resp.error.message);
-        }
-
-        const seen = new Set<string>();
-        const unique = allCities.filter(c => {
-          const key = normalizeText(c.ville);
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-
-        if (cityRequestId === citySequence.current) setVilles(unique.slice(0, 8));
-      } catch (error) {
-        if (cityRequestId === citySequence.current) {
-          setErrVille(error instanceof Error ? error.message : 'Recherche de ville indisponible');
-          setVilles([]);
-        }
-      } finally {
-        if (cityRequestId === citySequence.current) setLoadingVille(false);
-      }
-    }, 350);
-  };
 
   React.useEffect(() => {
     return () => {
       if (tEnt.current) window.clearTimeout(tEnt.current);
-      if (tVille.current) window.clearTimeout(tVille.current);
     };
   }, []);
 
@@ -651,7 +584,6 @@ export default function SearchBar({
     const villeParam = city.trim();
     let detectedCategory: string | undefined;
     setEnt([]);
-    setVilles([]);
 
     if (resultMode === 'redirectToResults' || (resultMode === 'filterCards' && isPlatformAppMode())) {
       goToResults();

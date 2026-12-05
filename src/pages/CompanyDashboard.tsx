@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
 import BusinessAgendaAccount, { businessAgendaPilotScopeId, useBusinessAgendaPilot } from '../components/business-agenda/BusinessAgendaAccount';
@@ -12,10 +13,11 @@ import JobPostForm from '../components/forms/JobPostForm';
 const getConnectClient = () => supabase;
 
 interface CompanyDashboardProps {
-  onNavigate: (page: any) => void;
+  onNavigate?: (page: 'home' | 'candidateList') => void;
 }
 
 export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) {
+  const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { language } = useLanguage();
   const ar = language === 'ar';
@@ -51,7 +53,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
 
   const handleSignOut = async () => {
     await signOut();
-    onNavigate('home');
+    if (onNavigate) onNavigate('home'); else navigate('/');
   };
 
   return (
@@ -142,7 +144,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
           <div className="flex-1">
             <div className="bg-white rounded-lg shadow-sm p-6">
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
-              {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} addServiceUrl={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
+              {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab==='settings' && user && accounts.filter(id=>id===businessServicesPilotScopeId).map(id=><BusinessServicesSettings key={user.id+':'+id} ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
               {activeTab === 'jobs' && (
                 <div>
@@ -158,7 +160,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                     <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
                     <p>{tr("Aucun candidat pour le moment", "لا يوجد مترشحون حاليًا")}</p>
                     <button
-                      onClick={() => onNavigate('candidateList')}
+                      onClick={() => onNavigate ? onNavigate('candidateList') : navigate('/candidats')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
                     >
                       {tr("Voir les candidats", "عرض المترشحين")}
