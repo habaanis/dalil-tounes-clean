@@ -12,6 +12,7 @@ interface BusinessNeedFormProps {
   isOpen: boolean;
   onClose: () => void;
   onPilotSubmit?: (input: PilotNeedInput) => string | null;
+  onHostedSubmit?: (input: PilotNeedInput) => Promise<string | null>;
 }
 
 interface MatchedCompany {
@@ -24,11 +25,21 @@ interface MatchedCompany {
 const NEED_TYPE_VALUES = ['supplier_search','service_provider_search','equipment_purchase','equipment_sale','liquidation','partnership','business_opportunity','other'] as const;
 const URGENCY_VALUES = ['low','normal','urgent'] as const;
 
-export default function BusinessNeedForm({ isOpen, onClose, onPilotSubmit }: BusinessNeedFormProps) {
+const hostedCopy={
+ fr:{notice:'Dépôt privé assisté : recueillez le consentement avant de saisir la demande. Aucun paiement.',requester:'Le demandeur est',consent:'Je confirme avoir recueilli l’accord du demandeur pour transmettre ses coordonnées à trois professionnels maximum pour cette demande, sans garantie de réponse ni de vente.',send:'Enregistrer la demande privée',successTitle:'Demande enregistrée',successText:'En attente de validation administrative. Aucune diffusion avant validation.'},
+ ar:{notice:'إيداع خاص بمساعدة الإدارة: احصل على الموافقة قبل إدخال الطلب. دون دفع.',requester:'صاحب الطلب',consent:'أؤكد الحصول على موافقة صاحب الطلب لمشاركة بياناته مع ثلاثة مهنيين كحد أقصى لهذا الطلب، دون ضمان الرد أو البيع.',send:'تسجيل الطلب الخاص',successTitle:'تم تسجيل الطلب',successText:'في انتظار الموافقة الإدارية. لا نشر قبل الموافقة.'},
+ en:{notice:'Private assisted submission: obtain consent before entering the request. No payment.',requester:'Requester type',consent:'I confirm the requester agreed to share contact details with at most three professionals for this request, without a guarantee of response or sale.',send:'Save private request',successTitle:'Request saved',successText:'Awaiting administrative approval. Nothing is distributed before approval.'},
+ it:{notice:'Invio privato assistito: raccogliere il consenso prima di inserire la richiesta. Nessun pagamento.',requester:'Richiedente',consent:'Confermo il consenso del richiedente a condividere i recapiti con un massimo di tre professionisti per questa richiesta, senza garanzia di risposta o vendita.',send:'Salva richiesta privata',successTitle:'Richiesta salvata',successText:'In attesa di approvazione amministrativa.'},
+ ru:{notice:'Закрытая подача с помощью администратора: получите согласие до ввода заявки. Без оплаты.',requester:'Заявитель',consent:'Подтверждаю согласие заявителя на передачу контактов не более чем трём специалистам по этой заявке, без гарантии ответа или продажи.',send:'Сохранить закрытую заявку',successTitle:'Заявка сохранена',successText:'Ожидает одобрения администратора.'}
+} as const;
+
+export default function BusinessNeedForm({ isOpen, onClose, onPilotSubmit, onHostedSubmit }: BusinessNeedFormProps) {
   const { language } = useLanguage();
   const t = getBusinessNeedFormTranslations(language);
-  const pilotPreview = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
-  const pilot = getBusinessNeedPilotTranslations(language);
+  const simulation = import.meta.env.MODE === 'business-needs-pilot' || import.meta.env.VITE_BUSINESS_NEEDS_PILOT_PREVIEW === 'true';
+  const hostedMode = !simulation && Boolean(onHostedSubmit);
+  const pilotPreview = simulation || hostedMode;
+  const pilot = hostedMode ? {...getBusinessNeedPilotTranslations(language),...hostedCopy[language]} : getBusinessNeedPilotTranslations(language);
   const [requesterKind, setRequesterKind] = useState<'individual' | 'company'>('company');
   const [sameWhatsApp, setSameWhatsApp] = useState(true);
   const [whatsapp, setWhatsApp] = useState('');
@@ -86,6 +97,16 @@ export default function BusinessNeedForm({ isOpen, onClose, onPilotSubmit }: Bus
     if (pilotPreview) {
       const validationError = validatePilotNeed({ ...formData, requesterKind, sameWhatsApp, whatsapp, consent });
       if (validationError) { setError(pilot.errors[validationError]); return; }
+      if(hostedMode&&onHostedSubmit){
+        setLoading(true);
+        try{
+          const problem=await onHostedSubmit({...formData,requesterKind,sameWhatsApp,whatsapp,consent});
+          if(problem){setError(problem);return;}
+          setSuccess(true);
+        }catch{setError(t.genericError);}
+        finally{setLoading(false);}
+        return;
+      }
       const submissionError = onPilotSubmit?.({ ...formData, requesterKind, sameWhatsApp, whatsapp, consent });
       if (submissionError) { setError(submissionError); return; }
       // Deliberately return before any network writes.
@@ -133,7 +154,7 @@ export default function BusinessNeedForm({ isOpen, onClose, onPilotSubmit }: Bus
               <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-green-50 border-2 border-green-200 flex items-center justify-center"><Send className="w-8 h-8 text-green-600" /></div>
               <h3 className="text-xl font-bold text-[#4A1D43] mb-3">{pilotPreview ? pilot.successTitle : t.successTitle}</h3>
               <p className="text-sm text-gray-700 max-w-md mx-auto leading-relaxed">{pilotPreview ? pilot.successText : t.successText}</p>
-              <p className="text-xs text-gray-500 mt-3">{pilotPreview ? `${pilot.simulatedExpiry}: ${new Date(simulatedExpiry).toLocaleString(language === 'ar' ? 'ar-TN' : language)}` : t.successHint}</p>
+              {!hostedMode&&<p className="text-xs text-gray-500 mt-3">{pilotPreview ? `${pilot.simulatedExpiry}: ${new Date(simulatedExpiry).toLocaleString(language === 'ar' ? 'ar-TN' : language)}` : t.successHint}</p>}
               <button onClick={handleClose} className="mt-8 px-8 py-3 bg-[#4A1D43] text-white rounded-lg hover:bg-[#5A2D53] transition-colors text-sm font-semibold shadow-sm" style={{ border: '1px solid #D4AF37' }}>{t.close}</button>
             </div>
           ) : (

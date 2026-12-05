@@ -208,7 +208,7 @@ self.addEventListener('push', (event) => {
       typeof data.title === 'string' ? data.title.slice(0,90) : 'Dalil Tounes',
       { body: typeof data.body === 'string' ? data.body.slice(0,160) : '',
         icon: '/icons/icon-192x192.png', badge: '/icons/icon-96x96.png',
-        tag: data.tag, data: { path: '/dashboard/entreprise', url: '/dashboard/entreprise' } }
+        tag: data.tag, data: { path: '/dashboard/entreprise?tab=connect', url: '/dashboard/entreprise?tab=connect' } }
     ));
     return;
   }

@@ -117,7 +117,7 @@ try{
   if(notes.length)break;
   await new Promise(resolve=>setTimeout(resolve,100));
  }
- assert.equal(notes.length,1);assert.equal(notes[0].title,payload.title);assert.equal(notes[0].body,payload.body);assert.equal(notes[0].data.path||notes[0].data.url,'/dashboard/entreprise');
+ assert.equal(notes.length,1);assert.equal(notes[0].title,payload.title);assert.equal(notes[0].body,payload.body);assert.equal(notes[0].data.path||notes[0].data.url,'/dashboard/entreprise?tab=connect');
  console.log('PASS: actual worker displays simulated push after application page closed (not physical Android or network delivery)');
  await real.close();
 }finally{

@@ -26,6 +26,8 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
   const [accounts,setAccounts]=useState<string[]>([]);
   const pilotScope=accounts.find(id=>id===businessConnectPilotScopeId);
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
+  const [connectLinkPending,setConnectLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='connect');
+  useEffect(()=>{if(connectLinkPending&&connectAvailable){setConnectLinkPending(false);setActiveTab('connect');}},[connectLinkPending,connectAvailable]);
   const agendaScope=accounts.find(id=>id===businessAgendaPilotScopeId);
   const agendaAvailable=useBusinessAgendaPilot(user?.id,agendaScope,getConnectClient);
   useEffect(()=>{if(activeTab==='agenda'&&!agendaAvailable)setActiveTab('jobs');},[activeTab,agendaAvailable]);
