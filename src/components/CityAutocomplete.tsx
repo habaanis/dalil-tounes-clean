@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapPin } from 'lucide-react';
-import { searchCities } from '../lib/BoltDatabase';
+import { supabase } from '../lib/supabaseClient';
+import { Tables } from '../lib/dbTables';
+import { expandCityVariants, geoNorm } from '../lib/geoAliases';
+import { useLanguage } from '../context/LanguageContext';
+import type { Lang } from '../lib/i18n';
 
 interface City {
   name_fr: string;
@@ -16,6 +20,7 @@ interface CityAutocompleteProps {
 }
 
 export default function CityAutocomplete({ value, onChange, placeholder = 'Ville', className = '' }: CityAutocompleteProps) {
+  const { language } = useLanguage();
   const [cities, setCities] = useState<City[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -33,25 +38,38 @@ export default function CityAutocomplete({ value, onChange, placeholder = 'Ville
   }, []);
 
   useEffect(() => {
-    const fetchCities = async () => {
-      if (value.length >= 2) {
-        setIsLoading(true);
-        const results = await searchCities(value);
-        setCities(results);
-        setShowDropdown(results.length > 0);
-        setIsLoading(false);
-      } else {
-        setCities([]);
-        setShowDropdown(false);
-      }
-    };
-
-    const debounce = setTimeout(() => {
-      fetchCities();
-    }, 300);
-
-    return () => clearTimeout(debounce);
-  }, [value]);
+    let active=true;
+    const input=value.trim();
+    setCities([]);
+    setShowDropdown(false);
+    setIsLoading(false);
+    if(input.length<2)return;
+    const debounce=setTimeout(async()=>{
+      if(!active)return;
+      setIsLoading(true);
+      try{
+        const variants=expandCityVariants(input,language as Lang).slice(0,12);
+        const responses=await Promise.all(variants.map(variant=>supabase.from(Tables.CITIES).select('nom')
+          .ilike('nom','%'+variant.replace(/[%_\\]/g,'')+'%').order('nom',{ascending:true}).limit(8)));
+        if(!active)return;
+        const seen=new Set<string>();
+        const rows:City[]=[];
+        for(const response of responses){
+          if(response.error)continue;
+          for(const row of response.data??[]){
+            if(typeof row.nom!=='string'||!row.nom.trim())continue;
+            const key=geoNorm(row.nom,language as Lang);
+            if(seen.has(key))continue;
+            seen.add(key);rows.push({name_fr:row.nom});
+          }
+        }
+        setCities(rows.slice(0,8));
+        setShowDropdown(rows.length>0);
+      }catch{if(active){setCities([]);setShowDropdown(false);}}
+      finally{if(active)setIsLoading(false);}
+    },300);
+    return ()=>{active=false;clearTimeout(debounce);};
+  }, [value,language]);
 
   const handleSelect = (city: City) => {
     onChange(city.name_fr);
@@ -80,6 +98,7 @@ export default function CityAutocomplete({ value, onChange, placeholder = 'Ville
           {cities.map((city, index) => (
             <button
               key={index}
+              type="button"
               onClick={() => handleSelect(city)}
               className="w-full px-4 py-2.5 text-left hover:bg-gray-50 transition-colors flex items-start gap-2 border-b border-gray-100 last:border-b-0"
             >
