@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { handlePilotAction } from './opportunites-commerciales-gateway.mjs';
+import { createOpportunityHttpHandler } from './opportunites-commerciales-http.mjs';
 import { dispatchOpportunityPush } from './opportunites-commerciales-push-worker.mjs';
 
 const origin='http://127.0.0.1:19999';
@@ -78,8 +78,13 @@ const auth={getUser:async token=>{
   const result=await authRequest('/user',{token});
   return result.status===200?{data:{user:result.json},error:null}:{data:{user:null},error:'authentication_required'};
 }};
-const db={query:async(sql,params)=>dbQuery(sql,params)};
-const run=(account,body)=>handlePilotAction({auth,db},'Bearer '+account.token,body);
+const db={query:async(_sql,params,action)=>({rows:JSON.parse(psql("select public.dalil_opportunities_pilot_dispatch(:'action',:'args'::jsonb);",{action,args:JSON.stringify(params)}))})};
+const testOrigin='https://recipe.example.invalid';
+const handler=createOpportunityHttpHandler({enabled:true,origins:[testOrigin],auth,db});
+const run=async(account,body)=>{
+ const response=await handler(new Request('https://edge.example.invalid/functions/v1/dalil-opportunities-pilot',{method:'POST',headers:{origin:testOrigin,'content-type':'application/json',authorization:'Bearer '+account.token},body:JSON.stringify(body)}));
+ return {status:response.status,body:await response.json()};
+};
 const expect=async(account,body,status,code='ok')=>{
   const result=await run(account,body);
   assert.equal(result.status,status,body.action+' response status');
@@ -142,7 +147,7 @@ test('real Auth login, scope isolation, alert, unlock and contact book end to en
     push_ack:'select dalil_opportunities_pilot.push_ack($1::uuid,$2::uuid,$3::text) as result'
   };
   const deliveries=[];
-  const rpc=async(name,args)=>dbQuery(statements[name],args).rows[0].result;
+  const rpc=async(name,args)=>{if(!Object.hasOwn(statements,name))throw Error('unexpected_worker_action');return JSON.parse(psql("select public.dalil_opportunities_worker_dispatch(:'action',:'args'::jsonb);",{action:name,args:JSON.stringify(args)}))[0].result;};
   const worker=()=>dispatchOpportunityPush({enabled:true,rpc,send:async payload=>deliveries.push(payload)});
   const delivered=await worker();
   assert.equal(delivered.sent,1);
