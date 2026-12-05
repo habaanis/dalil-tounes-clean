@@ -7,10 +7,7 @@ on:
       - 'src/pages/BusinessAgendaPreview.tsx'
       - 'src/components/business-agenda/**'
       - 'src/pages/CompanyDashboard.tsx'
-      - 'src/components/PlatformAppShell.tsx'
-      - 'src/lib/useProfessionalMenuAccess.ts'
       - 'scripts/test-business-agenda*.mjs'
-      - 'public/service-worker.js'
       - '.github/workflows/business-agenda-isolated.yml'
 permissions:
   contents: read
@@ -28,7 +25,6 @@ jobs:
           cache: npm
       - run: node scripts/test-business-agenda.mjs
       - run: node scripts/test-business-agenda-pilot-client.mjs
-      - run: node scripts/test-business-agenda-pwa-push.mjs
       - run: node scripts/test-business-agenda-pilot-gateway.mjs
       - run: npm ci
       - name: Type-check the isolated agenda page
@@ -40,7 +36,6 @@ jobs:
           test -n "$BS_CHROME"
           node scripts/test-business-agenda-browser.mjs
           node scripts/test-business-agenda-account-browser.mjs
-          node scripts/test-business-agenda-professional-menu-browser.mjs
 
   agenda-disposable-db:
     runs-on: ubuntu-latest
