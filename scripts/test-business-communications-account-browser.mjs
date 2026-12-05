@@ -67,7 +67,7 @@ try{
  await page.goto(url);await page.waitForFunction(()=>!!window.fixture);
  const api=async(fn,arg)=>page.evaluate(([f,a])=>window.fixture[f](a),[fn,arg]);
  const visible=page.locator('#fixture'),state=()=>page.evaluate(()=>window.fixture.state);
- const waitText=async(pattern)=>{await visible.getByText(pattern).first().waitFor({state:'visible'})};
+ const waitText=async(pattern)=>{await visible.getByText(pattern).filter({visible:true}).first().waitFor({state:'visible'})};
  const noSecret=async()=>assert.doesNotMatch(await visible.innerText(),/private@example\.test|NOTE_PRIVEE_FIXTURE|\+12025550100/);
  assert.equal(await page.evaluate(()=>window.fixture.enabled),false);assert.equal(await page.evaluate(()=>window.fixture.persistenceEnabled),false);assert.equal(await page.locator('#disabled').innerText(),'');assert.equal((await state()).authCalls,0);pass('pilot disabled by default, no data load');
  await api('show');await waitText('Contact fictif A');await noSecret();assert.match(await visible.innerText(),/En retard/);assert.doesNotMatch(await visible.innerText(),/Relance future/);pass('existing follow-up, no phone, email or note displayed');
@@ -102,7 +102,7 @@ try{
  await form.getByRole('button',{name:'Enregistrer le brouillon',exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();await persistent.getByText('Sauvegarde confirmée.',{exact:true}).waitFor();pass('persistent mode confirms write only after reload');
  await persistent.getByText('Nouvelle opportunité',{exact:true}).click();const savedOpp=persistent.locator('.bcc-workspace-section').nth(1);
  await savedOpp.getByLabel('Contact',{exact:true}).selectOption('one');await savedOpp.getByLabel('Nom de l’opportunité').fill('Projet conserve');await savedOpp.getByLabel('Rappel manuel (facultatif)').fill('2099-12-30');await savedOpp.getByRole('button',{name:'Ajouter une opportunité',exact:true}).click();await savedOpp.getByLabel('Étape déclarée · Projet conserve').selectOption('negotiation');await persistent.getByText('Sauvegarde confirmée.',{exact:true}).waitFor();pass('persistent opportunity update');
- await api('hide');await api('show');await waitText('Contact fictif B');await persistent.locator(':scope > summary').click();await persistent.getByText('Préparer un brouillon',{exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();
+ await api('hide');await persistent.waitFor({state:'detached'});await api('show');await waitText('Contact fictif B');await persistent.locator(':scope > summary').click();await persistent.getByText('Préparer un brouillon',{exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();
  await persistent.getByText('Nouvelle opportunité',{exact:true}).click();assert.equal(await savedOpp.getByLabel('Étape déclarée · Projet conserve').inputValue(),'negotiation');
  await persistent.getByText('Historique commercial',{exact:true}).click();await persistent.getByText('Opportunité modifiée',{exact:false}).first().waitFor();pass('close and reopen restores drafts opportunities and server history');
  await persistent.getByText('Mes rappels manuels',{exact:true}).click();const savedRem=persistent.locator('.bcc-workspace-section').nth(2);
@@ -111,7 +111,6 @@ try{
  await api('failSave',false);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByText('Préparer un brouillon',{exact:true}).click();await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Brouillon conserve$/}).waitFor();assert.equal(await form.locator('.bcc-workspace-item > strong').filter({hasText:/^Sauvegarde incertaine$/}).count(),0);pass('explicit reload recovers confirmed data');
  await api('denyStorage',true);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByRole('alert').waitFor();assert.equal(await persistent.locator('.bcc-workspace-section').count(),0);assert.equal(await persistent.getByText('Enregistrer le brouillon temporaire',{exact:true}).count(),0);pass('denied storage never falls back to temporary mode');
  await api('denyStorage',false);await persistent.getByRole('button',{name:'Recharger le suivi'}).click();await persistent.getByText('Préparer un brouillon',{exact:true}).waitFor();
- await api('changeBrand'); // already France, use a real owner/scope switch instead
  await api('setOwner','fixture-other');await waitText('Impossible de vérifier les relances.');assert.equal(await persistent.count(),0);pass('lost identity removes stored workspace');
  await noSecret();assert.equal((await state()).writes,0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);pass('no writes to contact store, external requests or JS errors');
  console.log(checks+' account browser assertions passed');
