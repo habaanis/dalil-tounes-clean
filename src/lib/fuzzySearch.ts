@@ -89,4 +89,4 @@ export function sortByFuzzyRelevance<T>(
     .map(({ item }) => item);
 }
 
-export { expandQuery as expandQueryWithSynonyms, rankItem, stripAccents, norm } from './searchSynonyms';
+export { expandQuery as expandQueryWithSynonyms, rankItemByQuery as rankItem, stripAccents, norm } from './searchSynonyms';

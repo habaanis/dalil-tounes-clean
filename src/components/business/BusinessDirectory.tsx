@@ -345,8 +345,7 @@ export default function BusinessDirectory({ mode, title, subtitle }: BusinessDir
           <div className="grid md:grid-cols-2 gap-6">
             {filteredBusinesses.map((business) => {
               const tier = mapSubscriptionToTier({
-                statut_abonnement: business.statut_abonnement,
-                is_premium: business.is_premium
+                statut_abonnement: business.statut_abonnement
               });
               const isPremium = isPremiumTier(tier);
               const tierLabel = getTierLabel(tier, language);

@@ -122,7 +122,7 @@ export function getTierTextColor(tier: SubscriptionTier): string {
       return 'text-white';
     case 'elite':
       return 'text-[#D4AF37]';
-    case 'decouverte':
+    case 'gratuit':
     case 'custom':
     default:
       return 'text-gray-900';
@@ -139,7 +139,7 @@ export function getTierSecondaryTextColor(tier: SubscriptionTier): string {
       return 'text-gray-200';
     case 'elite':
       return 'text-gray-300';
-    case 'decouverte':
+    case 'gratuit':
     case 'custom':
     default:
       return 'text-gray-600';
@@ -156,7 +156,7 @@ export function getTierTertiaryTextColor(tier: SubscriptionTier): string {
       return 'text-gray-300';
     case 'elite':
       return 'text-gray-400';
-    case 'decouverte':
+    case 'gratuit':
     case 'custom':
     default:
       return 'text-gray-500';
