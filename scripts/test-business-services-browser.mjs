@@ -40,10 +40,13 @@ try{
  await page.getByRole('spinbutton').fill('35.50');
  await page.getByRole('button',{name:'Ajouter un élément',exact:true}).click();
  await entry('Produit exemple').getByRole('button',{name:'Publier',exact:true}).click();await wait(shop);
- await shop.click();let dialog=page.getByRole('dialog');await wait(dialog.getByRole('button',{name:/Produit exemple/}));assert.equal(await dialog.getByRole('button',{name:/Buffet exemple/}).count(),0);
+ await shop.click();let dialog=page.getByRole('dialog');await wait(dialog.getByRole('button',{name:/Produit exemple/}));assert.equal(await dialog.getByRole('button',{name:/Produit exemple/}).locator('img').count(),1);assert.equal(await dialog.getByRole('button',{name:/Buffet exemple/}).count(),0);
  await dialog.getByRole('button',{name:/Fermer la boutique/}).click();await gone(dialog);pass('Product catalogue excludes service');
  await service.click();dialog=page.getByRole('dialog');await wait(dialog.getByRole('button',{name:/Buffet exemple/}));assert.equal(await dialog.getByRole('button',{name:/Produit exemple/}).count(),0);
+ assert.equal(await dialog.getByRole('button',{name:/Buffet exemple/}).locator('img').count(),0);
  await dialog.getByRole('button',{name:/Buffet exemple/}).click();
+ assert.equal(await dialog.locator('img').count(),0);
+ pass('Text-only service opens without image or broken placeholder');
  await dialog.getByRole('button',{name:'Demander un devis',exact:true}).click();
  await dialog.getByRole('button',{name:'Tester la demande (simulation)',exact:true}).click();
  await wait(dialog.getByText(/Démonstration : aucune demande/));assert.equal(writes,0);pass('Quote demonstration never submits a real request');

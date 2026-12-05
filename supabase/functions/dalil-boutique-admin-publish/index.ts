@@ -38,10 +38,16 @@ Deno.serve(async (request: Request) => {
     if(typeof requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))
       return respond({error:"Invalid request ID"},400,origin);
     const {data:proposal,error:proposalError}=await adminClient.from("dalil_boutique_product_requests")
-      .select("id,user_id,status,photo_path").eq("id",requestId).maybeSingle();
+      .select("id,user_id,status,photo_path,catalogue_kind").eq("id",requestId).maybeSingle();
     if(proposalError) return respond({error:"Proposal unavailable"},503,origin);
     if(!proposal) return respond({error:"Proposal not found"},404,origin);
     if(proposal.status !== "pending") return respond({error:"Proposal already processed"},409,origin);
+    if(proposal.catalogue_kind==="service"&&proposal.photo_path===null){
+      const ownerClient=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:authHeader}}});
+      const {data:productId,error:approvalError}=await ownerClient.rpc("dalil_publish_moderated_boutique_product",{p_request_id:requestId,p_image_path:null});
+      if(approvalError||!productId)return respond({error:"Approval failed; no service published"},409,origin);
+      return respond({ok:true,productId},200,origin);
+    }
     if(!proposal.photo_path || !proposal.photo_path.startsWith(proposal.user_id + "/"))
       return respond({error:"A product photo is required before publication"},409,origin);
     const suffix=/\.(jpg|jpeg|png|webp)$/.exec(proposal.photo_path.toLowerCase())?.[0];

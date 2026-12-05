@@ -221,3 +221,62 @@ END$$;
 RESET ROLE;
 UPDATE public.entreprise SET business_services_enabled=false WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 \echo 'Business Services legacy separation and owner reader fixture passed'
+
+-- Service image may be null; product image still mandatory.
+ALTER TABLE public.dalil_boutique_products ALTER COLUMN image_url SET NOT NULL;
+\ir optional-photo-proposed.sql
+UPDATE public.dalil_boutique_products SET image_url=NULL WHERE catalogue_kind='service';
+DO $$BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_boutique_products WHERE catalogue_kind='service' AND image_url IS NULL) THEN RAISE EXCEPTION 'Missing text-only service'; END IF;
+ BEGIN UPDATE public.dalil_boutique_products SET image_url=NULL WHERE catalogue_kind='product'; RAISE EXCEPTION 'Product photo requirement bypassed'; EXCEPTION WHEN check_violation THEN NULL; END;
+END$$;
+\echo 'Business Services optional photo fixture passed'
+
+-- Complete the text-only moderation transaction in the disposable fixture.
+ALTER TABLE public.dalil_boutique_products ALTER COLUMN id SET DEFAULT gen_random_uuid(), ADD COLUMN source_request_id uuid UNIQUE;
+ALTER TABLE public.dalil_boutique_product_requests ADD COLUMN title text, ADD COLUMN description text, ADD COLUMN category text, ADD COLUMN mode text, ADD COLUMN price numeric, ADD COLUMN photo_path text, ADD COLUMN reviewed_at timestamptz;
+CREATE SCHEMA storage;
+CREATE TABLE storage.objects(bucket_id text NOT NULL,name text NOT NULL,PRIMARY KEY(bucket_id,name));
+CREATE FUNCTION public.dalil_boutique_is_admin() RETURNS boolean LANGUAGE sql STABLE AS $$SELECT auth.uid() IS NOT DISTINCT FROM 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid$$;
+\ir moderation-proposed.sql
+REVOKE ALL ON FUNCTION public.dalil_publish_moderated_boutique_product(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.dalil_publish_moderated_boutique_product(uuid,text) TO authenticated;
+INSERT INTO public.dalil_boutique_product_requests(id,user_id,entreprise_id,title,description,category,mode,price,catalogue_kind,photo_path) VALUES
+('a4444444-4444-4444-8444-444444444444','cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Text-only fixture','','','quote',NULL,'service',NULL),
+('a5555555-5555-4555-8555-555555555555','cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Product fixture','','','order',20,'product',NULL),
+('a6666666-6666-4666-8666-666666666666','cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Service with image','','','quote',NULL,'service','cccccccc-cccc-4ccc-8ccc-cccccccccccc/photo.jpg');
+INSERT INTO storage.objects VALUES ('dalil-boutique-submissions','cccccccc-cccc-4ccc-8ccc-cccccccccccc/photo.jpg'),('dalil-boutique-approved','boutique-approved/a6666666-6666-4666-8666-666666666666.jpg');
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',false);
+DO $$BEGIN
+ BEGIN PERFORM public.dalil_publish_moderated_boutique_product('a4444444-4444-4444-8444-444444444444',NULL); RAISE EXCEPTION 'Non-admin published'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END$$;
+SELECT set_config('request.jwt.claim.sub','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',false);
+DO $$BEGIN
+ BEGIN PERFORM public.dalil_publish_moderated_boutique_product('a4444444-4444-4444-8444-444444444444',NULL); RAISE EXCEPTION 'Disabled service published'; EXCEPTION WHEN check_violation THEN NULL; END;
+END$$;
+RESET ROLE;
+UPDATE public.entreprise SET business_services_enabled=true WHERE id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',false);
+DO $$DECLARE first_id uuid; BEGIN
+ BEGIN PERFORM public.dalil_publish_moderated_boutique_product('a5555555-5555-4555-8555-555555555555',NULL); RAISE EXCEPTION 'Product without photo published'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN PERFORM public.dalil_publish_moderated_boutique_product('a4444444-4444-4444-8444-444444444444','unexpected.jpg'); RAISE EXCEPTION 'Unexpected photo accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN PERFORM public.dalil_publish_moderated_boutique_product('a6666666-6666-4666-8666-666666666666',NULL); RAISE EXCEPTION 'Missing image path accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ first_id:=public.dalil_publish_moderated_boutique_product('a4444444-4444-4444-8444-444444444444',NULL);
+ IF first_id IS NULL OR first_id IS DISTINCT FROM public.dalil_publish_moderated_boutique_product('a4444444-4444-4444-8444-444444444444',NULL) THEN RAISE EXCEPTION 'Idempotence failed'; END IF;
+ PERFORM public.dalil_publish_moderated_boutique_product('a6666666-6666-4666-8666-666666666666','boutique-approved/a6666666-6666-4666-8666-666666666666.jpg');
+END$$;
+RESET ROLE;
+DO $$BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_boutique_products WHERE source_request_id='a4444444-4444-4444-8444-444444444444' AND image_url IS NULL AND catalogue_kind='service' AND status='approved') THEN RAISE EXCEPTION 'Text-only service not published'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_boutique_products WHERE source_request_id='a6666666-6666-4666-8666-666666666666' AND image_url LIKE 'https://%') THEN RAISE EXCEPTION 'Service with photo not published'; END IF;
+ IF (SELECT count(*) FROM public.dalil_boutique_product_requests WHERE id IN ('a4444444-4444-4444-8444-444444444444','a6666666-6666-4666-8666-666666666666') AND status='approved' AND reviewed_at IS NOT NULL)<>2 THEN RAISE EXCEPTION 'Requests not reviewed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_boutique_product_requests WHERE id='a5555555-5555-4555-8555-555555555555' AND status='pending') THEN RAISE EXCEPTION 'Rejected product changed'; END IF;
+END$$;
+SET ROLE anon;
+DO $$BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.dalil_public_services('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') WHERE title='Text-only fixture' AND image_url IS NULL) THEN RAISE EXCEPTION 'Public RPC hides text-only service'; END IF;
+END$$;
+RESET ROLE;
+\echo 'Business Services full optional-photo moderation fixture passed'
