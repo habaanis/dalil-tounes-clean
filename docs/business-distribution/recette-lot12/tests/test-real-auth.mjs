@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomBytes,createHmac} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {createCommercialPort,CommercialPortError,readPublicOutlets} from './commercial-port.mjs';
 const market=process.argv[2];
 assert.ok(['TN','UUID'].includes(market));
 const config=Object.freeze(market==='UUID'?{prefix:'sample',scopeCol:'profile_id',grantTable:'sample_profile_access',scopeType:'uuid',currency:'EUR'}:{prefix:'dalil',scopeCol:'entreprise_id',grantTable:'professional_profile_access',scopeType:'text',currency:'TND'});
@@ -77,6 +78,9 @@ await check('trade requires verified contact mapping',async()=>denied(await tr(A
 await check('advance negotiation with explicit evidence',async()=>{assert.equal(ok(await cmd(A.token,{kind:'relation-stage',relationId:relation,stage:'negotiating',expectedVersion:2,reason:'Fixture negotiation'})).version,3);});
 sql('-c',"insert into distribution_private.trade_producers values('"+a+"','"+A.id+"'); insert into distribution_private.trade_links(id,producer_scope,producer_owner,recipient_scope,recipient_owner,relation_id,product_id,valid_until) values('"+link+"','"+a+"','"+A.id+"','"+b+"','"+B.id+"','"+relation+"','"+p+"',now()+interval '1 day')");
 await check('same-scope peer denied trade',async()=>denied(await tr(B.token,a)));
+
+await check('participant trade list hides unoffered links and private values',async()=>{const list=(token,s=a)=>rpc('trade_list',token,{p_scope:s});assert.equal(ok(await list(A.token)).length,1);assert.deepEqual(ok(await list(B.token,b)),[]);assert.deepEqual(ok(await list(B.token,a)),[]);denied(await list(null));assert.deepEqual(Object.keys(ok(await list(A.token))[0]).sort(),['active','id','productId','side','state','version']);});
+
 await check('recipient cannot read unoffered link',async()=>denied(await tr(B.token,b)));
 await check('anonymous trade access denied',async()=>denied(await tr(null,a)));
 await check('producer offers without leaking terms',async()=>{assert.equal(ok(await tc(A.token,cons('invite',1))).state,'offered');assert.equal(ok(await tr(B.token,b)).terms,null);});
@@ -182,6 +186,9 @@ await check('agent cannot approve as producer',async()=>denied(await rc(C.token,
 await check('producer explicitly approves introduction',async()=>{assert.equal(ok(await rc(A.token,'approve',rf,2)).state,'producer_ok');assert.equal(ok(await rr(B.token,b))[0].retailerName,null);});
 await check('recipient expressly agrees',async()=>{assert.equal(ok(await rc(B.token,'accept',rf,3,b)).state,'accepted');const r=ok(await rr(C.token,agentScope)).find(x=>x.id===rf);assert.equal(r.retailerName,'Fixture retailer');assert(!JSON.stringify(r).includes('PRIVATE-FIXTURE'));assert.equal(sql('-c','select count(*) from distribution_private.relations'),relationCount);});
 await check('revoke mandate removes price and referral disclosure',async()=>{m1=ok(await ag(A.token,ma('revoke',m1)));assert.equal(m1.active,false);assert.equal(ok(await agency(C.token,agentScope)).mandates.find(x=>x.id===m1.id).terms,null);const r=ok(await rr(C.token,agentScope)).find(x=>x.id===rf);assert.equal(r.state,'revoked');assert.equal(r.retailerName,null);denied(await rc(C.token,'request',rf,r.version,agentScope));assert.equal(ok(await agency(C.token,agentScope)).mandates.find(x=>x.id===m2.id).terms.priceMinor,420);});
+
+await check('withdrawal before producer approval never discloses referral',async()=>{m3=ok(await ag(A.token,ma('revoke',m3)));const r=ok(await rr(B.token,b));assert(!r.some(x=>x.id===wrongRf));const before=ok(await rr(C.token,agentScope)).find(x=>x.id===wrongRf);assert.equal(before.state,'revoked');denied(await rc(B.token,'revoke',wrongRf,before.version,b));});
+
 await check('revoked mandate cannot silently reactivate',async()=>denied(await ag(C.token,ma('accept',m1),agentScope)));
 await check('agency direct table and helper access prohibited',()=>{for(const t of ['agent_connections','mandates','agent_referrals','agency_events'])assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private."+t+"','SELECT,INSERT,UPDATE,DELETE')"),'f');assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.mandate_live(distribution_private.mandates,distribution_private.agent_connections)','EXECUTE')"),'f');});
 
@@ -211,6 +218,24 @@ await check('product archive invalidates publication even if restored',async()=>
 await check('expired address proof cannot be published',async()=>{sql('-c',"update distribution_private.outlets set verified_until=now()-interval '1 second' where id='"+outlet+"'");assert.deepEqual(ok(await pub()),[]);denied(await op(B.token,'approve',(await ov()).version,b));sql('-c',"update distribution_private.outlets set verified_until=now()+interval '1 day' where id='"+outlet+"'");assert.deepEqual(ok(await pub()),[]);await approveAndPublish();});
 await check('anonymous map role has no direct table or helper access',()=>{assert.equal(sql('-c',"select has_table_privilege('anon','distribution_private.outlets','SELECT,INSERT,UPDATE,DELETE')"),'f');assert.equal(sql('-c',"select has_function_privilege('anon','distribution_private.outlet_projection(distribution_private.outlets)','EXECUTE')"),'f');assert.equal(sql('-c',"select has_function_privilege('anon','distribution_private.outlet_public("+scopeType+",uuid)','EXECUTE')"),'t');});
 
+
+// Exact candidate adapter against actual Auth and PostgREST, not canned responses.
+const realClient=token=>({
+ auth:{getUser:async()=>{const r=await auth('/user',token);return r.status===200?{data:{user:r.data},error:null}:{data:null,error:r.data??{code:'42501'}}}},
+ rpc:async(name,body)=>{const r=await query('http://127.0.0.1:3100','/rpc/'+name,token,body);return r.status===200?{data:r.data,error:null}:{data:null,error:{code:r.data?.code??'42501'}};}
+});
+const portA=createCommercialPort({market,scopeId:a,ownerId:A.id},()=>realClient(A.token));
+const portB=createCommercialPort({market,scopeId:b,ownerId:B.id},()=>realClient(B.token));
+const portC=createCommercialPort({market,scopeId:agentScope,ownerId:C.id},()=>realClient(C.token));
+const shouldReject=async fn=>assert.rejects(fn,e=>e instanceof CommercialPortError);
+await check('native adapter reads participant trades through real Auth',async()=>{const list=await portA.read('trades');assert.equal(list[0].id,link);assert.equal(list[0].active,true);assert.equal((await portB.read('trades'))[0].side,'recipient');});
+await check('native adapter reads trade and deposit through authorized endpoints',async()=>{const t=await portB.read('trade',{linkId:link});assert.equal(t.terms.currency,currency);const d=await portA.read('deposits',{linkId:link,depositId:activeDeposit.id});assert.equal(d.deposit.currency,currency);});
+await check('native adapter reads agency referrals and outlets',async()=>{assert.equal((await portC.read('agency')).mandates.length,3);assert.equal((await portC.read('referrals')).length,2);assert.equal((await portA.read('outlets'))[0].published,true);});
+await check('native adapter rejects forged scope and unlisted operations',async()=>{await shouldReject(()=>portA.read('trades',{scopeId:b}));await shouldReject(()=>portA.execute('trade',{kind:'invite',ownerId:B.id}));await shouldReject(()=>portA.execute('agency',{kind:'send-message'}));await shouldReject(()=>portA.read('unknown'));});
+await check('native adapter refuses another authenticated identity',async()=>{const foreignPort=createCommercialPort({market,scopeId:a,ownerId:A.id},()=>realClient(B.token));await shouldReject(()=>foreignPort.read('trades'));});
+await check('native adapter map uses public whitelisted projection',async()=>assert.deepEqual(await readPublicOutlets(realClient(null),market,a,p),ok(await pub())));
+await check('native adapter executes withdrawal and fresh consent via real server',async()=>{const row=(await portA.read('outlets'))[0];await portB.execute('outlet',{kind:'withdraw',outletId:outlet,expectedVersion:row.version});assert.deepEqual(await readPublicOutlets(realClient(null),market,a,p),[]);const x=(await portA.read('outlets'))[0];const y=await portB.execute('outlet',{kind:'approve',outletId:outlet,expectedVersion:x.version});const z=await portA.execute('outlet',{kind:'publish',outletId:outlet,expectedVersion:y.version});assert.equal(z.published,true);});
+
 await check('recipient withdraws consent',async()=>{assert.equal(ok(await tc(B.token,cons('revoke',3),b)).state,'revoked');assert.equal(ok(await tr(B.token,b)).terms,null);});
 await check('withdrawal prevents new requests and confirmations',async()=>{denied(await tc(B.token,request(req3,12,3),b));denied(await tc(A.token,transition(order3.id,'confirmed')));});
 await check('historical order remains visible to participant after withdrawal',async()=>assert.equal(ok(await tr(B.token,b)).orders.length,3));
@@ -238,6 +263,6 @@ await check('agent logout blocks mandate and referral access immediately',async(
 await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,3)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
 await check('pilot disabled rejects same JWT',async()=>{sql('-c',`update distribution_private.pilots set enabled=false where owner_id='${A.id}'`);denied(await access(A.token));denied(await cmd(A.token,stock(1)));sql('-c',`update distribution_private.pilots set enabled=true where owner_id='${A.id}'`);});
 await check('professional grant revoked rejects same JWT',async()=>{sql('-c',`delete from public.${grantTable} where user_id='${A.id}' and ${scopeCol}='${a}'`);denied(await access(A.token));sql('-c',`insert into public.${grantTable}(user_id,${scopeCol}) values('${A.id}','${a}')`);});
-await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));denied(await dr(A.token,activeDeposit.id));});
+await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));denied(await dr(A.token,activeDeposit.id));await shouldReject(()=>portA.read('trades'));});
 await check('actual GoTrue logout revokes access',async()=>{assert.equal((await auth('/logout?scope=global',B.token,{})).status,204);denied(await access(B.token));});
 console.log('TOTAL '+market+' '+count);

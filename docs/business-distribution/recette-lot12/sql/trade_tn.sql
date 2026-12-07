@@ -173,4 +173,24 @@ CREATE FUNCTION public.dalil_distribution_trade_command(p_scope text,p_command j
 REVOKE ALL ON FUNCTION distribution_private.trade_eligible(text,uuid),distribution_private.trade_live(distribution_private.trade_links),distribution_private.trade_side(distribution_private.trade_links,text,uuid),distribution_private.trade_order_json(distribution_private.trade_orders),distribution_private.trade_read(text,uuid),distribution_private.trade_command(text,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.dalil_distribution_trade_read(text,uuid),public.dalil_distribution_trade_command(text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION distribution_private.trade_read(text,uuid),distribution_private.trade_command(text,jsonb),public.dalil_distribution_trade_read(text,uuid),public.dalil_distribution_trade_command(text,jsonb) TO authenticated;
+-- Minimal participant-only list for account navigation. No contact details or private prices.
+CREATE FUNCTION distribution_private.trade_list(p_scope text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE u uuid; data jsonb;
+BEGIN
+ u:=distribution_private.require_owner(p_scope,false);
+ SELECT coalesce(jsonb_agg(x.payload ORDER BY x.id),'[]') INTO data FROM
+ (SELECT l.id,jsonb_build_object('id',l.id::text,'side',distribution_private.trade_side(l,p_scope,u),
+  'productId',l.product_id::text,'state',l.state,'version',l.version,
+  'active',l.state='accepted' AND distribution_private.trade_live(l)) AS payload
+ FROM distribution_private.trade_links l
+ WHERE distribution_private.trade_side(l,p_scope,u) IS NOT NULL
+ AND (distribution_private.trade_side(l,p_scope,u)<>'recipient' OR l.state<>'verified')
+ ORDER BY l.id LIMIT 201) x;
+ IF jsonb_array_length(data)>200 THEN RAISE EXCEPTION 'pilot result limit reached' USING ERRCODE='54000'; END IF;
+ RETURN data;
+END $;
+CREATE FUNCTION public.dalil_distribution_trade_list(p_scope text) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $ SELECT distribution_private.trade_list(p_scope) $;
+REVOKE ALL ON FUNCTION distribution_private.trade_list(text),public.dalil_distribution_trade_list(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION distribution_private.trade_list(text),public.dalil_distribution_trade_list(text) TO authenticated;
 COMMIT;

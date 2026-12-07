@@ -33,6 +33,8 @@ CREATE TABLE distribution_private.agent_referrals (
  territory text NOT NULL CHECK(territory ~ '^[A-Z0-9][A-Z0-9-]{1,39}$'),
  valid_until timestamptz NOT NULL,
  state text NOT NULL DEFAULT 'verified' CHECK(state IN ('verified','requested','producer_ok','accepted','revoked')),
+ disclosed_at timestamptz,
+ CHECK(state NOT IN ('producer_ok','accepted') OR disclosed_at IS NOT NULL),
  version integer NOT NULL DEFAULT 1 CHECK(version BETWEEN 1 AND 2147483647),
  UNIQUE(mandate_id,link_id)
 );
@@ -171,7 +173,7 @@ BEGIN
  FROM distribution_private.agent_referrals f JOIN distribution_private.mandates m ON m.id=f.mandate_id
  JOIN distribution_private.agent_connections c ON c.id=m.connection_id JOIN distribution_private.trade_links l ON l.id=f.link_id
  WHERE distribution_private.referral_side(c,l,p_scope,u) IS NOT NULL
- AND (distribution_private.referral_side(c,l,p_scope,u)<>'recipient' OR f.state IN ('producer_ok','accepted','revoked'))
+ AND (distribution_private.referral_side(c,l,p_scope,u)<>'recipient' OR f.disclosed_at IS NOT NULL)
  ORDER BY f.id LIMIT 201) x;
  IF jsonb_array_length(rows)>200 THEN RAISE EXCEPTION 'pilot result limit reached' USING ERRCODE='54000'; END IF;
  RETURN rows;
@@ -191,7 +193,7 @@ BEGIN
  SELECT * INTO c FROM distribution_private.agent_connections x WHERE x.id=m.connection_id FOR SHARE;
  SELECT * INTO l FROM distribution_private.trade_links x WHERE x.id=f.link_id FOR SHARE;
  s:=distribution_private.referral_side(c,l,p_scope,u);
- IF s IS NULL OR (s='recipient' AND f.state NOT IN ('producer_ok','accepted','revoked')) THEN RAISE EXCEPTION 'referral unavailable' USING ERRCODE='42501'; END IF;
+ IF s IS NULL OR (s='recipient' AND f.disclosed_at IS NULL) THEN RAISE EXCEPTION 'referral unavailable' USING ERRCODE='42501'; END IF;
  IF f.version<>v_version THEN RAISE EXCEPTION 'stale version' USING ERRCODE='40001'; END IF;
  IF k='revoke' AND f.state<>'revoked' THEN v_next:='revoked';
  ELSIF NOT distribution_private.referral_live(f,m,c,l) THEN RAISE EXCEPTION 'referral unavailable' USING ERRCODE='42501';
@@ -199,7 +201,7 @@ BEGIN
  ELSIF k='approve' AND s='producer' AND f.state='requested' THEN v_next:='producer_ok';
  ELSIF k='accept' AND s='recipient' AND f.state='producer_ok' THEN v_next:='accepted';
  ELSE RAISE EXCEPTION 'invalid referral transition' USING ERRCODE='42501'; END IF;
- UPDATE distribution_private.agent_referrals x SET state=v_next,version=v_version+1 WHERE x.id=f.id RETURNING * INTO f;
+ UPDATE distribution_private.agent_referrals x SET state=v_next,version=v_version+1,disclosed_at=CASE WHEN v_next='producer_ok' THEN clock_timestamp() ELSE x.disclosed_at END WHERE x.id=f.id RETURNING * INTO f;
  INSERT INTO distribution_private.agency_events(entity_id,actor_id,action) VALUES(f.id,u,k);
  RETURN distribution_private.referral_json(f,m,c,l,s);
 END $$;
