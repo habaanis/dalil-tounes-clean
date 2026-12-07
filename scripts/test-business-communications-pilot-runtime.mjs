@@ -5,11 +5,13 @@ import {randomUUID,randomBytes} from 'node:crypto';
 import {destinationKey} from '../docs/business-communications/recette-autorisations/server/individualPreparation.mjs';
 import {consentTokenHash} from '../docs/business-communications/recette-autorisations/server/consentLifecycle.mjs';
 import {createPilotRuntime} from '../docs/business-communications/recette-autorisations/server/pilotRuntime.mjs';
+import {createReminderBatch} from '../docs/business-communications/recette-rappels/server/reminderBatch.mjs';
+import {createHostedReminderHandler,createHostedReminderQuery} from '../docs/business-communications/recette-rappels/server/hostedReminderGateway.mjs';
 import {createPilotSqlQueries} from '../docs/business-communications/recette-autorisations/server/pilotSqlAdapter.mjs';
 import {createCommunicationsPilotClient} from '../src/lib/businessCommunicationsPilotClient.mjs';
 import {readOrderResults} from '../src/lib/businessCommunicationsOrderResults.mjs';
 import {readReminderPermission,saveReminderPermission} from '../src/lib/businessCommunicationsReminderClient.mjs';
-export async function runPilotRuntime({brand,scope,otherScope,owner,other,gate,sql}){
+export async function runPilotRuntime({brand,scope,otherScope,owner,other,gate,sql,serviceClient,anonClient}){
  const dt=brand==='Dalil Tounes',prefix=dt?'dalil':'lienora',schema=prefix+'_communications_internal',registrar=prefix+'_reminder_registrar',agenda=dt?'business_agenda_private':'lienora_agenda_private',scopeColumn=dt?'entreprise_id':'profile_id',origin=dt?'https://dalil-tounes.com':'https://lienora.fr',browser='http://127.0.0.1:3210';
  const lit=v=>"'"+String(v).replaceAll("'","''")+"'";
  const call=(role,name,args)=>{
@@ -111,6 +113,25 @@ export async function runPilotRuntime({brand,scope,otherScope,owner,other,gate,s
   ok(again.status==='ran'&&again.totals.selected===0&&sends===1,'new scheduler tick does not duplicate daily claim');
   ok((await post('reminders',{...req,operation:'set',enabled:true,noticeVersion:'communications-reminders-v1'},other)).status===403,'another owner cannot enable reminders');
   ok(await saveReminderPermission({...permission,enabled:false})===false,'withdrawal confirmed over actual HTTP');
+  // Hosted private HTTP handler on the existing real REST/Auth/SQL fixture, provider simulated.
+  const workerName=prefix+'_communications_worker_due',rpcInput={p_scope:scope,p_limit:5};
+  ok(!!(await owner.client.rpc(workerName,rpcInput)).error&&!!(await anonClient.rpc(workerName,rpcInput)).error,'hosted worker RPC denied to professional and anonymous browser roles');
+  const hostDevice=randomUUID(),hostEndpoint='https://fcm.googleapis.com/fcm/send/fixture-'+hostDevice;
+  let hostedSends=0;const hostToken=randomBytes(32).toString('hex');
+  const hostedQuery=createHostedReminderQuery({brand,scopeId:scope,rpc:(name,args)=>serviceClient.rpc(name,args)});
+  const hostedBatch=createReminderBatch({brand,scopeId:scope,enabled:true,queryService:hostedQuery,send:async payload=>{assert.equal(payload.subscription.endpoint,hostEndpoint);assert.ok(!JSON.stringify(payload.notification).includes(contact));hostedSends++;}});
+  const hosted=createHostedReminderHandler({...window,workerEnabled:true,scheduleEnabled:true,token:hostToken,runReminders:hostedBatch});
+  const hostReq=(credential=hostToken)=>new Request('https://fixture.invalid/functions/v1/private-worker',{method:'POST',headers:{'content-type':'application/json','x-communications-worker-token':credential},body:'{}'});
+  ok((await hosted(hostReq('b'.repeat(64)))).status===403&&hostedSends===0,'hosted entry requires dedicated worker credential');
+  const idle=await hosted(hostReq());const idleReport=await idle.json();
+  ok(idle.status===200&&idleReport.totals.selected===0&&hostedSends===0,'hosted worker preserves existing local daily claim');
+  insertDevice(hostDevice,hostEndpoint);
+  await data(post('reminders',{...req,endpoint:hostEndpoint,operation:'set',enabled:true,noticeVersion:'communications-reminders-v1'},owner));
+  const delivered=await hosted(hostReq());const deliveredReport=await delivered.json();
+  ok(delivered.status===200&&deliveredReport.totals.accepted===1&&hostedSends===1,'hosted entry reaches real private RPC and sends once to simulated provider');
+  const replay=await hosted(hostReq());const replayReport=await replay.json();
+  ok(replay.status===200&&replayReport.totals.selected===0&&hostedSends===1,'hosted replay does not duplicate daily claim');
+  await data(post('reminders',{...req,endpoint:hostEndpoint,operation:'set',enabled:false,noticeVersion:'communications-reminders-v1'},owner));
   const device2=randomUUID(),endpoint2='https://fcm.googleapis.com/fcm/send/fixture-'+device2;insertDevice(device2,endpoint2);
   await data(post('reminders',{...req,endpoint:endpoint2,operation:'set',enabled:true,noticeVersion:'communications-reminders-v1'},owner));
   rotateOnRead=true;const stale=await active.runReminders();
