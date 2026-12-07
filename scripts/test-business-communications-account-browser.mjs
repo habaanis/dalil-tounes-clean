@@ -70,7 +70,7 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.BS_CHROME||undefined,args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),external=[],errors=[];
  await ctx.route('**/*',route=>{if(route.request().url().startsWith(origin+'/'))return route.continue();external.push(route.request().url());return route.abort()});
- const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));
+ const page=await ctx.newPage();page.on('pageerror',e=>errors.push(String(e)));const duplicateKeys=[];page.on('console',m=>{if(/Encountered two children with the same key/i.test(m.text()))duplicateKeys.push(m.text());});
  await page.goto(url);await page.waitForFunction(()=>!!window.fixture);
  const api=async(fn,arg)=>page.evaluate(([f,a])=>window.fixture[f](a),[fn,arg]);
  const visible=page.locator('#fixture'),state=()=>page.evaluate(()=>window.fixture.state);
@@ -144,6 +144,18 @@ try{
  await boutique.getByText('Demandes de devis reçues',{exact:true}).waitFor();assert.equal(await boutique.locator('.bcc-stats > div').filter({hasText:'Demandes de devis reçues'}).locator('strong').innerText(),'0');pass('store results measured zero shown separately from unknown conversions');
  await api('setOrderResultsMode','data');await boutique.getByRole('button',{name:'Actualiser les résultats boutique'}).click();await boutique.locator('.bcc-stats > div').filter({hasText:'Demandes de commande reçues'}).locator('strong').filter({hasText:/^7$/}).waitFor();assert.equal(await boutique.locator('.bcc-stats > div').filter({hasText:'Commandes marquées terminées'}).locator('strong').innerText(),'3');pass('actual store counts displayed without attributing sales');
  await api('setOrderResultsMode','denied');await boutique.getByRole('button',{name:'Actualiser les résultats boutique'}).click();await boutique.getByText('Données boutique indisponibles.',{exact:true}).waitFor();assert.equal(await boutique.locator('.bcc-stats').count(),0);pass('denied results never retain stale numbers or invent zero');
+ // Refresh the actual account without remounting its owner: siblings must have distinct React keys.
+ await api('setDelay',200);
+ for(let i=0;i<3;i++){
+  await visible.getByRole('button',{name:'Actualiser',exact:true}).click();
+  await waitText('Vérification de vos relances…');await waitText('Ma journée commerciale');
+  assert.equal(await permission.count(),1);assert.equal(await persistent.count(),1);
+  assert.equal(await visible.getByText('Contenus à partager',{exact:true}).count(),1);
+  await permission.locator('summary').click();
+  await permission.getByText('Rappels non autorisés sur cet appareil.',{exact:true}).waitFor();
+  assert.equal(await api('reminderWrites'),3);
+ }
+ await api('setDelay',0);assert.deepEqual(duplicateKeys,[]);pass('repeated account refresh keeps unique panels and current reminder consent');
  await api('setOwner','fixture-other');await persistent.waitFor({state:'detached'});await waitText('Impossible de vérifier les relances.');assert.equal(await persistent.count(),0);assert.doesNotMatch(await visible.innerText(),/Brouillon conserve|Projet conserve/);pass('lost identity removes stored workspace');
  await noSecret();assert.equal((await state()).writes,0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);pass('no writes to contact store, external requests or JS errors');
  console.log(checks+' account browser assertions passed');
