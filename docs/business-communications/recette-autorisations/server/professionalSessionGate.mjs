@@ -20,7 +20,7 @@ export function createProfessionalSessionGate({brand,issuer,getUser,readSession,
    if(!session||session.id!==claims.session_id||session.userId!==user.id||session.active!==true)return null;
    const access=await readAccess({ownerId:user.id,scopeId,accessToken});
    if(!access||access.brand!==brand||access.ownerId!==user.id||access.scopeId!==scopeId||access.enabled!==true||access.connectEnabled!==true)return null;
-   return Object.freeze({brand,ownerId:user.id,scopeId,sessionVerified:true,anonymous:false,enabled:true,connectEnabled:true});
+   return Object.freeze({brand,ownerId:user.id,scopeId,sessionId:claims.session_id,sessionVerified:true,anonymous:false,enabled:true,connectEnabled:true});
   }catch{return null;}
  };
 }

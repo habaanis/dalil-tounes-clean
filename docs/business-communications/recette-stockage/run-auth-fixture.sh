@@ -47,4 +47,6 @@ psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/10-camp
 # The disposable contact fixture has a minimal schema; mirror the existing Business Connect follow_up column.
 psql -X -v ON_ERROR_STOP=1 -c "alter table public.dalil_business_connect_contacts add column follow_up date"
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/10-daily-reminders.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/20-device-fixture.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/30-device-optin.sql
 node scripts/test-business-communications-auth.mjs

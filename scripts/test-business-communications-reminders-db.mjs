@@ -15,7 +15,11 @@ export async function runDailyReminderDatabase({brand,scope,owner,store,sql}){
  const session=JSON.parse(Buffer.from(owner.token.split('.')[1],'base64url')).session_id;
  assert.match(session,/^[a-f0-9-]{36}$/);
  const device=randomUUID(),device2=randomUUID(),device3=randomUUID(),device4=randomUUID();
- const opt=(id,on=true,sessionId=session)=>sql('insert into '+schema+'.reminder_optins(scope_id,owner_id,device_id,session_id,enabled) values('+[scope,owner.id,id,sessionId].map(lit).join(',')+','+(on?'true':'false')+');');
+ const opt=(id,on=true,sessionId=session)=>{
+  const agenda=prefix==='dalil'?'business_agenda_private':'lienora_agenda_private',scopeColumn=prefix==='dalil'?'entreprise_id':'profile_id',endpoint='https://fcm.googleapis.com/fcm/send/fixture-'+id,key='A'.repeat(87),secret='B'.repeat(22);
+  sql('insert into '+agenda+'.agenda_push_devices(id,'+scopeColumn+',user_id,endpoint,p256dh,auth) values('+[id,scope,owner.id,endpoint,key,secret].map(lit).join(',')+');');
+  sql('insert into '+schema+'.reminder_optins(scope_id,owner_id,device_id,session_id,enabled,registration_hash,notice_version) values('+[scope,owner.id,id,sessionId].map(lit).join(',')+','+(on?'true':'false')+','+schema+'.reminder_registration_hash('+[endpoint,key,secret].map(lit).join(',')+'),'+lit('communications-reminders-v1')+');');
+ };
  const setOpt=(id,on)=>sql('update '+schema+'.reminder_optins set enabled='+(on?'true':'false')+' where device_id='+lit(id));
  let n=0;const ok=(v,label)=>{assert.ok(v,label);n++;console.log('PASS '+label)};
  const draft={id:randomUUID(),contactIds:[contact],title:'Rappel fictif',body:'Ne rien envoyer.',channel:'email',purpose:'marketing',reminderDate:day};
