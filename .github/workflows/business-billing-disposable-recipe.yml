@@ -12,7 +12,11 @@ jobs:
   disposable-db:
     if: github.repository == 'habaanis/dalil-tounes-clean'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [tn, eur]
     services:
       postgres:
         image: postgres:17.6
@@ -25,22 +29,35 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: ${{ job.services.postgres.ports[5432] }}
+      PGUSER: postgres
+      PGPASSWORD: recipe-only
+      PGDATABASE: postgres
+      MODE: ${{ matrix.mode }}
+    defaults:
+      run:
+        working-directory: docs/business-billing/recette-supabase
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Test SQL permissions and draft registry in disposable PostgreSQL
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: ${{ job.services.postgres.ports[5432] }}
-          PGUSER: postgres
-          PGPASSWORD: recipe-only
-          PGDATABASE: postgres
-        working-directory: docs/business-billing/recette-supabase
         run: |
           set -eu
+          fixture=.
+          if [ "$MODE" = eur ]; then
+            fixture="$RUNNER_TEMP/billing-uuid-eur"
+            python3 derive-uuid-fixture.py . "$fixture"
+          fi
           psql --version
-          psql -v ON_ERROR_STOP=1 -f 00_fixture.sql -f 10_candidate.sql -f 20_tests.sql
+          psql -X -v ON_ERROR_STOP=1 -f "$fixture/00_fixture.sql" -f "$fixture/10_candidate.sql" -f "$fixture/20_tests.sql"
       - name: Test server gateway with simulated Auth and RPC
-        working-directory: docs/business-billing/recette-supabase
+        if: matrix.mode == 'tn'
         run: node --test supabase-draft-gateway.test.mjs
+      - name: Real Auth and PostgREST with disposable business data
+        run: |
+          fixture=.
+          if [ "$MODE" = eur ]; then fixture="$RUNNER_TEMP/billing-uuid-eur"; fi
+          bash run-real-auth.sh "$MODE" "$fixture"
