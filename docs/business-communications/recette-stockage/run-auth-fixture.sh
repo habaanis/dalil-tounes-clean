@@ -44,5 +44,7 @@ done
 test "$status" = 200 || test "$status" = 401 || test "$status" = 403 || test "$status" = 404
 psql -X -v ON_ERROR_STOP=1 -c "grant select on public.professional_profile_access,public.dalil_business_connect_pilots,public.dalil_communications_pilots to service_role"
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/10-campaign-links.sql
+# The disposable contact fixture has a minimal schema; mirror the existing Business Connect follow_up column.
+psql -X -v ON_ERROR_STOP=1 -c "alter table public.dalil_business_connect_contacts add column follow_up date"
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/10-daily-reminders.sql
 node scripts/test-business-communications-auth.mjs

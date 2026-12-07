@@ -1,6 +1,7 @@
 // Real Auth + SQL fixture. No push endpoint, real device, customer, or network transport.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {dispatchDailyReminder,buildReminderPush} from '../docs/business-communications/recette-rappels/server/reminderWorker.mjs';
 export async function runDailyReminderDatabase({brand,scope,owner,store,sql}){
  const prefix=brand==='Dalil Tounes'?'dalil':'lienora',schema=prefix+'_communications_internal',contact='10000000-0000-4000-8000-000000000001';
  const lit=v=>"'"+String(v).replaceAll("'","''")+"'";
@@ -43,5 +44,37 @@ export async function runDailyReminderDatabase({brand,scope,owner,store,sql}){
  ok(deny('authenticated','select * from '+schema+'.reminder_daily_claims;')&&deny('anon','select * from '+schema+'.reminder_optins;'),'client cannot inspect private reminder data');
  ok(deny('authenticated','select '+schema+'.claim_daily_reminder('+[scope,owner.id,device4].map(lit).join(',')+');'),'client cannot claim reminder directly');
  ok(deny('service_role','update '+schema+'.reminder_optins set enabled=true;'),'transport service cannot grant itself consent');
+ // Reuse the persisted follow-up date from Mes contacts, scoped to the existing business.
+ const follow=(id,date)=>sql('update public.'+prefix+'_business_connect_contacts set follow_up='+ (date===null?'null':lit(date))+' where id='+lit(id));
+ const outside='10000000-0000-4000-8000-000000000003';
+ follow(outside,day);ok(count()===0,'other business follow-up excluded');
+ follow(contact,tomorrow);ok(count()===0,'future contact follow-up excluded');
+ follow(contact,day);ok(count()===1,'existing due contact follow-up included');
+ const realDevice=randomUUID(),otherDevice=randomUUID(),failedDevice=randomUUID(),staleDevice=randomUUID();
+ for(const x of [realDevice,otherDevice,failedDevice,staleDevice])opt(x);
+ const binding={brand,scopeId:scope,ownerId:owner.id,deviceId:realDevice,sessionId:session};
+ const begin=(id,b)=>invoke('begin_daily_reminder_delivery',id,b.scopeId,b.ownerId,b.deviceId,b.sessionId)==='t';
+ const repository={claim:async b=>invoke('claim_daily_reminder',b.scopeId,b.ownerId,b.deviceId)||null,begin:async(id,b)=>begin(id,b),ack:async(id,outcome)=>ack(id,outcome)};
+ const device={...binding,active:true,endpoint:'https://fcm.googleapis.com/fcm/send/fixture',p256dh:'A'.repeat(87),auth:'B'.repeat(22),contactName:'private-contact-never-in-push'};
+ let sends=[];
+ const dispatch=(options={})=>dispatchDailyReminder({enabled:true,binding,repository,readDevice:async b=>({...device,deviceId:b.deviceId}),send:async payload=>{sends.push(payload)},...options});
+ ok((await dispatch({enabled:false})).status==='disabled'&&sends.length===0,'worker disabled by default');
+ ok(buildReminderPush(binding,{...device,ownerId:randomUUID()},randomUUID())===null,'foreign device binding rejected');
+ ok(buildReminderPush(binding,{...device,endpoint:'https://fcm.googleapis.com.evil.test/x'},randomUUID())===null,'unsafe push endpoint rejected');
+ const concurrent=await Promise.all([dispatch(),dispatch()]);
+ ok(concurrent.some(x=>x.status==='accepted')&&concurrent.some(x=>x.status==='none')&&sends.length===1,'concurrent workers generate one provider attempt');
+ ok(!JSON.stringify(sends[0].notification).includes(device.contactName)&&!JSON.stringify(sends[0].notification).includes(contact)&&sends[0].notification.url.startsWith(brand==='Dalil Tounes'?'https://app.dalil-tounes.com/':'https://app.lienora.fr/'),'generic private reminder and correct brand');
+ ok((await dispatch()).status==='none'&&sends.length===1,'same day no duplicate after acceptance');
+ const b2={...binding,deviceId:otherDevice},id2=claim(otherDevice);
+ ok(!!id2&&!begin(id2,{...b2,sessionId:randomUUID()})&&!ack(id2,'accepted'),'wrong session and unstarted provider acceptance rejected');
+ ok(begin(id2,b2)&&!begin(id2,b2)&&ack(id2,'unknown')&&!ack(id2,'accepted'),'atomic attempt transition and terminal acknowledgement');
+ const b3={...binding,deviceId:failedDevice};
+ const failure=await dispatch({binding:b3,send:async()=>{throw Error('ambiguous fixture transport')}});
+ ok(failure.status==='unknown'&&(await dispatch({binding:b3})).status==='none','ambiguous provider response never retried');
+ const b4={...binding,deviceId:staleDevice};
+ const stale=await dispatch({binding:b4,readDevice:async()=>{follow(contact,null);return {...device,deviceId:staleDevice}}});
+ ok(stale.status==='blocked'&&count()===0&&sends.length===1,'completed follow-up before delivery prevents notification');
+ ok(deny('authenticated','select '+schema+'.begin_daily_reminder_delivery('+[id2,scope,owner.id,otherDevice,session].map(lit).join(',')+');'),'client cannot begin delivery directly');
+ follow(outside,null);
  console.log(n+' daily reminder database assertions passed');
 }
