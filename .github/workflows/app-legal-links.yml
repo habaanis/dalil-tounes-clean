@@ -16,6 +16,9 @@ on:
       - 'src/pages/ClientSpacePage.tsx'
       - 'scripts/test-app-legal-links-browser.mjs'
       - '.github/workflows/app-legal-links.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
