@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BoutiquePushFollow } from './BoutiquePushFollow';
 import { useLanguage } from '../../context/LanguageContext';
+import PublicDistributionOutlets from '../business-distribution/PublicDistributionOutlets';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabaseClient';
 
 export type BoutiqueProduct = {
@@ -90,6 +91,8 @@ const readLocalRequests=(profileId:string):LocalRequest[]=>{
   }catch{return [];}
 };
 const iconButton = { background: 'var(--boutique-button, #063b30)', border: '1px solid var(--boutique-accent, #d7c7ae)', borderRadius: 24, height: 34, minWidth: 34, cursor: 'pointer', color: 'var(--boutique-button-ink, #fff)', fontSize: 20 } as const;
+
+const getDistributionPublicClient=()=>supabase;
 
 export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = 'Boutique', triggerIcon }: { config: BoutiqueConfig; triggerClassName?: string; triggerLabel?: string; triggerIcon?: ReactNode }) {
   const {language}=useLanguage();
@@ -501,6 +504,7 @@ export function BoutiqueInteractive({ config, triggerClassName, triggerLabel = '
           {selected.category?.trim().toLowerCase()==='packs cadeaux' && <p style={{fontSize:11,color:'var(--boutique-accent, #e8bd43)',margin:'7px 0 0',fontWeight:700}}>🎁 {t('Pack cadeau · prix fixé par le commerçant','باقة هدايا · السعر يحدده التاجر')}</p>}
           {selected.category?.trim().toLowerCase()==='cartes cadeaux' && <p style={{fontSize:11,color:'var(--boutique-accent, #e8bd43)',margin:'7px 0 0',fontWeight:700}}>🎟️ {t('Carte cadeau · activée par le commerçant après vérification du paiement','بطاقة هدية · تُفعّل بعد التحقق من الدفع')}</p>}
           {selected.description && <p style={{ fontSize: 12, lineHeight: 1.5, margin: '6px 0 12px', color: 'var(--boutique-muted, #d0ddd5)' }}>{descriptionFor(selected.description)}</p>}
+          {!config.demoMode && !requestOpen && config.catalogueKind!=='service' && config.profileId && <PublicDistributionOutlets market="TN" scopeId={config.profileId} productId={selected.id} locale={ar?"ar":"fr"} getClient={getDistributionPublicClient}/> }
           {!requestOpen ? (orderAvailability==='available'||config.demoMode) ? <button type="button" onClick={() => setRequestOpen(true)}
             style={{ border: '1px solid var(--boutique-accent, #d4af37)', borderRadius: 10, background: 'var(--boutique-button, #063b30)', color: 'var(--boutique-button-ink, #fff)', fontSize: 13, fontWeight: 600, padding: '11px 14px', width: '100%', cursor: 'pointer' }}>
             {selected.mode === 'quote'&&!(config.catalogueKind!=='service'&&isUnpricedCustomerOrder(config.profileId,selected.title)) ? t('Demander un devis','طلب عرض سعر') : t('Commander','اطلب الآن')}

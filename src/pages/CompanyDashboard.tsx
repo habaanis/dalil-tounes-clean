@@ -1,3 +1,4 @@
+import ConnectedDistribution from '../components/business-distribution/ConnectedDistribution';
 import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
@@ -352,6 +353,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
               </button>
               </>}
             </nav>
+            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>}
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">

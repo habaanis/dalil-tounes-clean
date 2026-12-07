@@ -1,0 +1,68 @@
+name: Distribution native integration (isolated)
+on:
+  push:
+    branches: [recette/distribution-auth-20261207]
+    paths:
+      - 'src/components/business-distribution/**'
+      - 'src/pages/CompanyDashboard.tsx'
+      - 'src/components/boutique/BoutiqueInteractive.tsx'
+      - 'docs/business-distribution/recette-lot16/**'
+      - '.github/workflows/distribution-native-isolated.yml'
+permissions:
+  contents: read
+concurrency:
+  group: distribution-native-recipe
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_BUSINESS_DISTRIBUTION_PILOT: 'true'
+      VITE_BUSINESS_DISTRIBUTION_PUBLIC_PILOT: 'true'
+      VITE_SUPABASE_URL: https://fixture.invalid
+      VITE_SUPABASE_ANON_KEY: isolated-fixture-no-credentials
+      VERCEL_ENV: development
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install existing locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Type check native integration, preserve historical diagnostics
+        shell: bash
+        run: |
+          set +e
+          npm run typecheck > /tmp/distribution-typecheck.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            grep -q 'error TS' /tmp/distribution-typecheck.log || { cat /tmp/distribution-typecheck.log; exit "$rc"; }
+            echo "Existing project diagnostics: $(grep -c 'error TS' /tmp/distribution-typecheck.log)"
+          fi
+          if grep '^src/components/business-distribution/.*error TS' /tmp/distribution-typecheck.log; then exit 1; fi
+          node docs/business-distribution/recette-lot16/check-host-diagnostics.cjs /tmp/distribution-typecheck.log
+          echo 'NATIVE TYPECHECK PASS (other project errors are not waived for release)'
+      - name: Compile real application frontend (no SEO data generation or deployment)
+        run: npm exec -- vite build --mode distribution-recipe
+      - name: Compile separate native preview (fictional data only)
+        run: npm exec -- vite build --config docs/business-distribution/recette-lot16/vite.preview.config.ts
+      - name: Browser controls against exact native component fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory dist-distribution-native-preview >/tmp/distribution-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8765/docs/business-distribution/recette-lot16/preview.html
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS "$url" >/dev/null
+          google-chrome --headless --disable-gpu --no-sandbox --disable-dev-shm-usage --virtual-time-budget=20000 --window-size=390,844 --dump-dom "$url?test=1" > /tmp/distribution-dom.html 2>/tmp/distribution-chrome.log
+          grep -o 'data-result="[^"]*"' /tmp/distribution-dom.html | head -1
+          grep -q 'data-result="PASS ' /tmp/distribution-dom.html
+          google-chrome --headless --disable-gpu --no-sandbox --disable-dev-shm-usage --virtual-time-budget=3000 --window-size=390,844 --screenshot=dist-distribution-native-preview/mobile.png "$url" >/dev/null 2>&1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: distribution-native-preview-tn
+          path: dist-distribution-native-preview
+          retention-days: 7
+          if-no-files-found: error
