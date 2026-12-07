@@ -1,3 +1,5 @@
+import BusinessBillingPreview from '../components/business-billing/BusinessBillingPreview';
+import { previewAllowed } from '../components/business-billing/billing-preview-session.mjs';
 import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
@@ -547,6 +549,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     : stats.length===0 ? <p className="rounded-xl bg-[#fbf8f0] p-4 text-sm text-[#684d47]">{tr("Aucun établissement encore associé à ce compte. L’accès aux commandes nécessite une attribution vérifiée.", "لا توجد مؤسسة مرتبطة بهذا الحساب بعد. يتطلب الوصول إلى الطلبات إثبات الارتباط بالمؤسسة.")}</p>
                     : <div className="space-y-4">
                         {stats.map(record => <BoutiqueMerchantOrderAlerts key={record.entreprise_id} profileId={record.entreprise_id}/>)}
+                        {user && pilotScope && previewAllowed({flag:import.meta.env.VITE_BUSINESS_BILLING_PREVIEW,existingOwnerVerified:connectAvailable===true,individualAccount:clientAppMode===true,correctPilot:accountId===pilotScope&&pilotScope===businessConnectPilotScopeId,allowedMarket:true}) && <BusinessBillingPreview key={user.id+':'+pilotScope} brand="tn" locale={ar?'ar':language==='en'?'en':'fr'}/>}
                         <BoutiqueCustomerOrders entrepriseIds={stats.map(record=>record.entreprise_id)} />
                       </div>}
                 </section>

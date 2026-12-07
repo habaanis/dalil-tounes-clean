@@ -1,0 +1,13 @@
+export type BrandScope = Readonly<{brand:'fr'|'tn';ownerId:string;profileId:string}>;
+export type VerifiedAccess = BrandScope & {authenticated:boolean;anonymous:boolean;billingPilotEnabled:boolean};
+export type Currency = 'EUR'|'TND';
+export type ContactStoreSnapshot = {available:boolean;writable:boolean;contacts:ReadonlyArray<{id:string;name:string;company?:string}>;incoming?:readonly unknown[]};
+export type MerchantRequest = {id:string;kind:string;status:string;product_title:string;quantity:number;currency:string;archived_at?:string|null;merchant_removed_at?:string|null;profile_id?:string;entreprise_id?:string};
+export type MerchantRequestPage = {profileId:string;orders:readonly MerchantRequest[];archived?:boolean;hasMore?:boolean};
+export type QuoteSourceSnapshot = Readonly<{scope:BrandScope;currency:Currency;contacts:readonly Readonly<{id:string;label:string;company:string}>[];requests:readonly Readonly<{id:string;title:string;quantity:string;currency:Currency}>[];complete:boolean|null}>;
+export type QuoteSourceSelection = {requestId?:string|null;contactId:string;confirmed:boolean};
+export type QuotePreparation = Readonly<{kind:'quote_preparation';scope:BrandScope;currency:Currency;contactId:string;sourceRequestId:string|null;title:string;quantity:string|null;unitPrice:null;canIssue:false;canTransmit:false}>;
+export type BillingSourceReader = Readonly<{list():Promise<QuoteSourceSnapshot>;confirmSelection(selection:QuoteSourceSelection):Promise<QuotePreparation>}>;
+export function createBillingSourceReader(args:{scope:BrandScope;verifyAccess:(scope:BrandScope)=>Promise<VerifiedAccess>;loadContacts:(scope:BrandScope)=>Promise<ContactStoreSnapshot>;loadCurrentRequests:(scope:BrandScope)=>Promise<MerchantRequestPage>}):BillingSourceReader;
+export type DemoQuoteFields = {title:string;expiresAt:number;lines:readonly {description:string;quantity:string;unitPrice:string}[];discountPercent?:string;contactId?:string};
+export function prepareDemoQuote<T>(args:{reader:BillingSourceReader;book:{create(scope:BrandScope,fields:DemoQuoteFields & {contactId:string;sourceRequestId:string|null},now:number):T};selection:QuoteSourceSelection;fields:DemoQuoteFields;now:number}):Promise<T>;
