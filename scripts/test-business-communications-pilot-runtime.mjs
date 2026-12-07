@@ -100,9 +100,15 @@ export async function runPilotRuntime({brand,scope,otherScope,owner,other,gate,s
   const ownerTransport=clientFor(owner,scope),permission={scopeId:scope,command:ownerTransport.reminderCommand,readSubscription:async()=>({endpoint,p256dh:key,auth:secret})};
   ok(await readReminderPermission(permission)===false,'HTTP registration does not imply consent');
   ok(await saveReminderPermission({...permission,enabled:true})===true,'HTTP consent reaches distinct registrar role with browser readback');
-  const tick=await active.runReminders();
-  ok(tick.selected===1&&tick.accepted===1&&sends===1,'bounded worker reads due device, reserves and calls simulated provider once');
-  ok((await active.runReminders()).selected===0&&sends===1,'new worker tick does not duplicate daily claim');
+  // Schedule is tested on this real SQL/Auth fixture, with the same worker and simulated provider.
+  const window={enabled:true,start:'08:00',end:'10:00',clock:()=>Date.parse('2026-12-07T07:30:00Z')};
+  ok((await disabled.reminderSchedule(window).tick()).status==='disabled','schedule cannot override disabled runtime');
+  ok((await active.reminderSchedule({...window,clock:()=>Date.parse('2026-12-07T06:59:59Z')}).tick()).status==='outside-window'&&sends===0,'scheduler outside Tunis window does not dispatch');
+  const scheduled=active.reminderSchedule(window);
+  const tick=await scheduled.tick();
+  ok(tick.status==='ran'&&tick.totals.selected===1&&tick.totals.accepted===1&&sends===1,'scheduled worker reads due device, reserves and calls simulated provider once');
+  const again=await scheduled.tick();
+  ok(again.status==='ran'&&again.totals.selected===0&&sends===1,'new scheduler tick does not duplicate daily claim');
   ok((await post('reminders',{...req,operation:'set',enabled:true,noticeVersion:'communications-reminders-v1'},other)).status===403,'another owner cannot enable reminders');
   ok(await saveReminderPermission({...permission,enabled:false})===false,'withdrawal confirmed over actual HTTP');
   const device2=randomUUID(),endpoint2='https://fcm.googleapis.com/fcm/send/fixture-'+device2;insertDevice(device2,endpoint2);

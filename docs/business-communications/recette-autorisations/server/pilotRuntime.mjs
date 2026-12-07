@@ -8,6 +8,7 @@ import {createCampaignPublicationRepository} from '../../recette-liens/server/pu
 import {createReminderOptin} from '../../recette-rappels/server/reminderOptin.mjs';
 import {createReminderOptinHttp} from '../../recette-rappels/server/reminderOptinHttp.mjs';
 import {dispatchDailyReminder} from '../../recette-rappels/server/reminderWorker.mjs';
+import {createReminderSchedule} from '../../recette-rappels/server/reminderSchedule.mjs';
 import {createOrderResults} from '../../recette-resultats/server/orderResults.mjs';
 import {createManualPilotRuntime} from './manualPilotRuntime.mjs';
 const domains={'Dalil Tounes':'https://dalil-tounes.com','Lienora France':'https://lienora.fr'};
@@ -83,5 +84,10 @@ export function createPilotRuntime({brand,scopeId,apiOrigin,origins,verifySessio
   }
   return totals;
  }
- return Object.freeze({handle,runReminders});
+ // Private process/cron integration only. Neither schedule nor worker is exposed by handle().
+ // The caller must explicitly enable this scheduler, the pilot and the worker.
+ function reminderSchedule(config={}){
+  return createReminderSchedule({...config,runReminders,enabled:brand==='Dalil Tounes'&&enabled===true&&workerEnabled===true&&config.enabled===true});
+ }
+ return Object.freeze({handle,runReminders,reminderSchedule});
 }

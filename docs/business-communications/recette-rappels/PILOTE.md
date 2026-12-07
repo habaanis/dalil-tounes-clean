@@ -16,3 +16,19 @@
 - Voie gratuite retenue : préparer un environnement local indépendant sur l'ordinateur du propriétaire, vérifier la disponibilité du moteur Docker (docker version), l'espace/RAM, puis adapter l'installation avec des ports locaux, des comptes fictifs, un vrai serveur HTTP, des clés VAPID de test et un appareil volontaire. Documentation officielle : https://supabase.com/docs/guides/local-development . Pour l'essai Android, vérifier les outils USB/ADB et la compatibilité du navigateur, sans exposer la base. Il faut encore adapter les origines de recette et les gardes de navigation ; ne pas remplacer les contrôles de production par des exceptions générales.
 - Conditions BLOQUANTES : installation indépendante et driver/pools réels, droits et migrations, acquisition positive du consentement initiée et vérifiée par le destinataire, retrait durable, routes réellement installées, programmation serveur, réception sur téléphone, validation propriétaire. Les réponses transactionnelles et les SMS/envois groupés restent fermés. Une recette simulée, un preview frontend ou un statut HTTP 2xx ne valent pas une livraison physique. La validation réelle et le déploiement ne sont PAS acquis.
 - Aucun projet, abonnement, secret, règle de production ou plafond de dépenses modifié. Ne pas fusionner avant satisfaction des conditions et accord du propriétaire.
+
+## Déclenchement automatique — candidat Dalil
+La recette Android locale a réussi (réception réelle et ouverture au clic confirmées par le propriétaire le 7 décembre). Ne pas refaire ce contrôle sans changement significatif. Le runtime possède désormais un ordonnanceur privé :
+
+```js
+// Exemple de configuration de recette seulement, non activé au démarrage.
+const schedule = runtime.reminderSchedule({
+  enabled: true, start: '08:00', end: '10:00', intervalMs: 300000
+});
+// Processus privé persistant : schedule.start(), puis schedule.stop() à l'arrêt.
+// Un ordonnanceur durable externe peut appeler schedule.tick() directement.
+```
+
+Le créneau est exprimé en heure de Tunis (début inclus, fin exclue). La plage est à valider avant production ; 08:00–10:00 n'est qu'un exemple. Pilot, worker et scheduler doivent tous être explicitement activés. Un tick traite au plus cinq appareils ; les appels suivants reprennent les seuls appareils encore éligibles grâce au verrou SQL quotidien. Aucune réémission d'une tentative ambiguë, aucun envoi client. Le timer ne garantit pas la persistance du processus hôte et n'est pas à utiliser dans une fonction serverless éphémère. Aucun cron hébergé ni route publique n'est installé par ce changement. Les compteurs ne prouvent pas l'affichage.
+ 
+Avant activation : installer le runtime et l'ordonnanceur durable isolés, valider le créneau et l'exécution sans commande manuelle, tester le refus de tiers et l'arrêt/retrait, inspecter les artefacts compilés et nettoyer les ressources fictives après conservation des preuves. Ne jamais exposer le worker ni ses clés, ne pas effacer l'historique anti-doublon ou les données réelles. Aucun changement de coût.
