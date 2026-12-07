@@ -1,3 +1,4 @@
+import {runCommunicationsRequestLimits} from './test-business-communications-request-limits-db.mjs';
 import {runCampaignPublicationDatabase} from './test-business-communications-publication-db.mjs';
 import {runOrderResultsDatabase} from './test-business-communications-order-results-db.mjs';
 import {runReminderOptinDatabase} from './test-business-communications-reminder-optin-db.mjs';
@@ -100,3 +101,5 @@ await runReminderOptinDatabase({brand,scope,owner:{id:a.id,token:signed.session.
 await runOrderResultsDatabase({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
 
 await runCampaignPublicationDatabase({brand,scope:otherScope,owner:c,third:{id:a.id,token:signed.session.access_token},gate,sql});
+
+await runCommunicationsRequestLimits({brand,sql});

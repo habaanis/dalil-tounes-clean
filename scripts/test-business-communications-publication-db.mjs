@@ -32,7 +32,7 @@ export async function runCampaignPublicationDatabase({brand,scope,owner,third,ga
  ok((await create('service:'+serviceId)).status==='blocked','service not enabled by allowlist cannot be shared');
  sql('insert into business_services_private.'+prefix+'_pilot_allowlist(scope_id) values('+lit(scope)+')');
  const svc=await create('service:'+serviceId);
- ok(svc.status==='created'&&(await resolve(svc.link.code)).status===302,'existing public services reader authorizes allowlisted service without image');
+ ok(svc.status==='created'&&(await resolve(svc.link.code)).status===302,'scoped public-only publication reader authorizes allowlisted service without image');
  sql('update public.'+business+' set business_services_enabled=false where id='+lit(scope));
  ok((await resolve(svc.link.code)).status===404&&(await find(svc.link.code)).redirectCount===1,'disabled service stops redirects and counters');
  sql('update public.'+business+' set business_services_enabled=true where id='+lit(scope));
@@ -51,5 +51,10 @@ export async function runCampaignPublicationDatabase({brand,scope,owner,third,ga
  const current=await snapshot();ok(await adapter.recordRedirect({...binding,code:showcase.link.code,targetId:'showcase',publication:{...current,profile:{...current.profile,identifier:'falsified'}}})===false,'altered snapshot rejected by SQL');
  const deny=(role,q)=>{try{sql('set role '+role+'; '+q);return false}catch{return true}};
  ok(deny('authenticated','select '+schema+'.read_campaign_publication('+[scope,owner.id].map(lit).join(',')+');')&&deny('anon','select * from public.'+productTable+';'),'private candidate and fixture cannot be read directly by clients');
+ const allowlist='business_services_private.'+prefix+'_pilot_allowlist',inner='business_services_private.'+prefix+'_read_services';
+ ok(deny('service_role','select * from '+inner+'('+lit(scope)+',100,false);')&&deny('service_role','select * from public.'+prefix+'_public_services('+lit(scope)+',100);'),'existing private services reader stays inaccessible to service role');
+ ok(deny('authenticated','select scope_id from '+allowlist+';')&&deny('anon','select scope_id from '+allowlist+';')&&deny('service_role','delete from '+allowlist+';'),'only narrow server read allowed; no browser read or server write');
+ sql('delete from '+allowlist+' where scope_id='+lit(scope));
+ ok((await resolve(svc.link.code)).status===404&&(await find(svc.link.code)).redirectCount===1,'allowlist removal immediately disables service QR');
  console.log(n+' campaign publication database assertions passed');
 }

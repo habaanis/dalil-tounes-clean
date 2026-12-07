@@ -1,5 +1,7 @@
 -- Private candidate; not a production migration. Reuse observed published-profile and catalogue rules.
 begin;
+-- Proposed, NOT applied in production. Read only the single scope_id column; do not grant EXECUTE on the existing private service reader or change its ACL.
+grant select(scope_id) on business_services_private.dalil_pilot_allowlist to service_role;
 create function dalil_communications_internal.read_campaign_publication(p_scope text,p_owner uuid) returns jsonb
 language plpgsql stable security invoker set search_path='' as $f$
 declare v_identifier text;v_products jsonb;v_services jsonb;
@@ -18,7 +20,14 @@ begin
  where char_length(btrim(p.title)) between 1 and 200 and char_length(p.title)<=200 and p.currency='TND'
  and p.image_url like 'https://%' and (p.mode='quote' or (p.mode='order' and p.price>0 and p.price::text not in ('NaN','Infinity','-Infinity')));
  select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'currency',p.currency,'approvedAt',p.approved_at) order by p."position",p.id),'[]'::jsonb)
- into v_services from public.dalil_public_services(p_scope,100) p
+ into v_services from (
+ select p.id,p.title,p.currency,p.approved_at,p.mode,p.price,p.image_url,p."position"
+ from public.dalil_boutique_products p join public.entreprise b on b.id=p.entreprise_id
+ join business_services_private.dalil_pilot_allowlist a on a.scope_id=b.id
+ where p.entreprise_id=p_scope and p.catalogue_kind='service' and p.status='approved' and p.approved_at<=statement_timestamp()
+ and b.approved is true and b.statut_publication='Publié' and b.statut_validation='publie'
+ and b.business_services_available is true and b.business_services_enabled is true
+ order by p."position",p.id limit 100) p
  where char_length(btrim(p.title)) between 1 and 200 and char_length(p.title)<=200 and p.currency='TND'
  and (p.image_url is null or p.image_url like 'https://%') and p.approved_at<=statement_timestamp()
  and (p.mode='quote' or (p.mode='order' and p.price>0 and p.price::text not in ('NaN','Infinity','-Infinity')));
