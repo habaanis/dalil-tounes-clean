@@ -1,3 +1,4 @@
+import {runDailyReminderDatabase} from './test-business-communications-reminders-db.mjs';
 // True local Supabase Auth + PostgREST + existing candidate RLS. No hosted credentials.
 import assert from 'node:assert/strict';
 import {createHmac,randomUUID,randomBytes} from 'node:crypto';
@@ -88,3 +89,5 @@ check((await verify({...a,token:signed.session.access_token}))?.ownerId===a.id&&
 console.log(n+' real Auth session assertions passed');
 
 await runCampaignLinksDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},peer:b,other:c,gate,sql});
+
+await runDailyReminderDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},store:store({...a,client:again}),sql});
