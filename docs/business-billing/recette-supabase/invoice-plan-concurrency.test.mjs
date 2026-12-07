@@ -1,0 +1,38 @@
+// Actual parallel transactions, disposable GitHub runner only; no hosted credentials.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFile,execFileSync} from 'node:child_process';
+import {promisify} from 'node:util';
+import {randomUUID,randomBytes} from 'node:crypto';
+const run=promisify(execFile);
+const {PGHOST,PGDATABASE,PGUSER,PGPORT,MODE,CI}=process.env;
+assert.equal(CI,'true');assert.equal(PGHOST,'127.0.0.1');assert.equal(PGDATABASE,'postgres');assert.equal(PGUSER,'postgres');assert.match(PGPORT??'',/^\d{1,5}$/);assert.ok(['tn','eur'].includes(MODE));
+const prefix=MODE==='tn'?'dalil':'sample',currency=MODE==='tn'?'TND':'EUR',scale=MODE==='tn'?1000:100;
+const scope='30000000-0000-4000-8000-000000000001',actor='10000000-0000-4000-8000-000000000001',sess='20000000-0000-4000-8000-000000000001',contact='40000000-0000-4000-8000-000000000001';
+const lit=v=>"'"+String(v).replaceAll("'","''")+"'";
+const args=q=>['-X','-qAt','-v','ON_ERROR_STOP=1','-c',q];
+const sql=q=>execFileSync('psql',args(q),{encoding:'utf8',timeout:15000}).trim();
+const ownerCall=(name,action,input)=>`SELECT public.${prefix}_billing_${name}_recipe(${lit(actor)},${lit(sess)},${lit(scope)},${lit(action)},${lit(JSON.stringify(input))}::jsonb);`;
+const call=q=>JSON.parse(sql('SET ROLE service_role;'+q));
+const recipient=(action,input)=>call(`SELECT public.${prefix}_billing_share_recipient_recipe(${lit(action)},${lit(JSON.stringify(input))}::jsonb);`);
+const schema=`${prefix}_billing_recipe_private`,table=MODE==='tn'?'dalil_boutique_customer_orders':'sample_boutique_customer_requests';
+test('parallel plan edits cannot create two revisions or overallocate',async()=>{
+ const draft=call(ownerCall('draft','create',{operationId:randomUUID(),selection:{contactId:contact,requestId:null,confirmed:true},fields:{title:'Fictitious service',expiresAt:Date.now()+86400000,discountPercent:'0',lines:[{description:'Service A',quantity:'1.5',unitPrice:'10.50'},{description:'Service B',quantity:'2',unitPrice:'2.25'}]}}));
+ assert.equal(draft.amounts.netMinor,20.25*scale);
+ const tokenHash=randomBytes(32).toString('hex'),proofHash=randomBytes(32).toString('hex');
+ const prepared=call(ownerCall('share_owner','prepare',{draftId:draft.id,expectedRevision:1,tokenHash,proofHash}));
+ call(ownerCall('share_owner','mark_shared',{draftId:draft.id,shareId:prepared.shareId}));
+ assert.equal(recipient('respond',{tokenHash,proofHash,confirmed:true,decision:'accepted',revision:1}).status,'accepted');
+ const order=call(ownerCall('order','convert',{draftId:draft.id,expectedRevision:1,confirmed:true}));
+ const payload={draftId:draft.id,orderId:order.orderId,expectedPlanRevision:0,operationId:randomUUID(),depositsMinor:[scale],confirmed:true};
+ const a=run('psql',args(`BEGIN; SET ROLE service_role; ${ownerCall('invoice_plan','save',payload)} SELECT pg_sleep(0.5); COMMIT;`),{encoding:'utf8',timeout:15000});
+ const b=run('psql',args('SET ROLE service_role;'+ownerCall('invoice_plan','save',{...payload,operationId:randomUUID(),depositsMinor:[2*scale]})),{encoding:'utf8',timeout:15000});
+ const results=await Promise.allSettled([a,b]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ assert.match(results.find(x=>x.status==='rejected').reason.stderr,/plan revision conflict/);
+ const plan=call(ownerCall('invoice_plan','read',{draftId:draft.id}));
+ assert.equal(plan.planRevision,1);assert.equal(plan.netMinor,order.netMinor);assert.equal(plan.allocatedMinor+plan.balanceMinor,order.netMinor);assert.ok([scale,2*scale].includes(plan.allocatedMinor));
+ assert.equal(sql(`SELECT count(*) FROM ${schema}.invoice_plans WHERE draft_id=${lit(draft.id)}`),'1');
+ assert.deepEqual(call(ownerCall('order','read',{draftId:draft.id})),order);
+ assert.equal(plan.paymentStatus,'not_recorded');assert.equal(plan.officialNumber,null);assert.equal(plan.canIssue,false);
+});
