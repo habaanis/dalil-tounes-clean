@@ -103,6 +103,45 @@ await check('updated price does not change order snapshot',async()=>{assert.equa
 await check('shipment decrements physical and reserved stock',async()=>{assert.equal(ok(await tc(A.token,transition(loser.id,'shipped',2))).stage,'shipped');const i=await inv();assert.equal(i.onHand,3);assert.equal(i.reserved,0);assert.equal(i.available,3);});
 await check('cannot ship twice',async()=>denied(await tc(A.token,transition(loser.id,'shipped',3))));
 await check('new order still allowed before withdrawal',async()=>{order3=ok(await tc(B.token,request(req3,12,3),b));assert.equal(order3.unitPriceMinor,990);});
+
+// Consignment shares the order inventory but has its own explicit agreement and auditable movements.
+let depSeq=0;
+const depRequest=()=> '70000000-0000-4000-8000-'+(++depSeq).toString().padStart(12,'0');
+const dc=(token,command,s=a)=>rpc('deposit_command',token,{p_scope:s,p_command:{...command,linkId:link}});
+const dr=(token,id=null,s=a)=>rpc('deposit_read',token,{p_scope:s,p_link:link,p_deposit:id});
+const propose=(quantity=24,price=1001,bps=3333)=>({kind:'propose',requestId:depRequest(),linkVersion:3,quantity,unitPriceMinor:price,commissionBps:bps,lotRef:'FIXTURE-LOT-01'});
+const move=(kind,d,extra={})=>({kind,requestId:depRequest(),depositId:d.id,expectedVersion:d.version,...extra});
+const reason='Private fixture reconciliation';
+let d1,d2,activeDeposit,otherDeposit;
+await check('deposit scope isolation',async()=>{denied(await dr(B.token));denied(await dr(null));});
+await check('inventory counted for deposit tests',async()=>{const i=await inv();ok(await cmd(A.token,stock(i.version,30)));assert.equal((await inv()).onHand,30);});
+await check('invalid deposit amount and commission denied',async()=>{denied(await dc(A.token,propose(24,1.5)));denied(await dc(A.token,propose(24,1001,10001)));denied(await dc(A.token,propose(0)));});
+await check('recipient cannot propose for producer',async()=>denied(await dc(B.token,propose(),b)));
+await check('stale link version blocks deposit proposal',async()=>denied(await dc(A.token,{...propose(),linkVersion:2})));
+await check('proposal snapshots immutable terms without reducing inventory',async()=>{const request=propose();d1=ok(await dc(A.token,request));assert.equal(d1.state,'proposed');assert.equal(d1.currency,currency);assert.equal(d1.quantity,24);assert.equal(d1.unitPriceMinor,1001);assert.equal(d1.commissionBps,3333);assert.equal((await inv()).onHand,30);assert.deepEqual(ok(await dc(A.token,request)),d1);denied(await dc(A.token,{...request,quantity:23}));});
+await check('recipient sees proposed terms',async()=>assert.deepEqual(ok(await dr(B.token,d1.id,b)).deposit,d1));
+await check('producer cannot self-accept deposit',async()=>denied(await dc(A.token,move('accept',d1))));
+await check('dispatch before deposit agreement denied',async()=>denied(await dc(A.token,move('dispatch',d1))));
+await check('consignee explicitly agrees',async()=>{d1=ok(await dc(B.token,move('accept',d1),b));assert.equal(d1.state,'accepted');assert.equal((await inv()).onHand,30);});
+await check('second accepted deposit has no reservation',async()=>{d2=ok(await dc(A.token,propose()));d2=ok(await dc(B.token,move('accept',d2),b));assert.equal((await inv()).reserved,0);});
+await check('recipient cannot declare physical dispatch',async()=>denied(await dc(B.token,move('dispatch',d1),b)));
+await check('two concurrent deposits cannot oversell',async()=>{const rr=await Promise.all([dc(A.token,move('dispatch',d1)),dc(A.token,move('dispatch',d2))]);assert.equal(rr.filter(x=>x.status===200).length,1);rr.filter(x=>x.status!==200).forEach(denied);activeDeposit=rr.find(x=>x.status===200).data;otherDeposit=activeDeposit.id===d1.id?d2:d1;assert.equal(activeDeposit.state,'deposited');assert.equal(activeDeposit.remaining,24);const i=await inv();assert.equal(i.onHand,6);assert.equal(i.reserved,0);});
+await check('ordinary orders cannot consume entrusted stock',async()=>{denied(await tc(A.token,transition(order3.id,'confirmed')));assert.equal((await inv()).onHand,6);});
+await check('unshipped deposit cancellation never changes stock',async()=>{otherDeposit=ok(await dc(B.token,move('cancel',otherDeposit),b));assert.equal(otherDeposit.state,'cancelled');assert.equal((await inv()).onHand,6);});
+await check('repeat dispatch and cancellation after handover denied',async()=>{denied(await dc(A.token,move('dispatch',activeDeposit)));denied(await dc(A.token,move('cancel',activeDeposit)));});
+await check('recipient cannot declare sale or settlement',async()=>{denied(await dc(B.token,move('sale',activeDeposit,{quantity:1,reason}),b));denied(await dc(B.token,move('settle',activeDeposit,{amountMinor:1,reason}),b));});
+await check('invalid movement quantities and actor fields denied',async()=>{denied(await dc(A.token,move('sale',activeDeposit,{quantity:25,reason})));denied(await dc(A.token,move('sale',activeDeposit,{quantity:0,reason})));denied(await dc(A.token,move('sale',activeDeposit,{quantity:1,reason,ownerId:B.id})));});
+await check('first sale changes only deposit balance',async()=>{activeDeposit=ok(await dc(A.token,move('sale',activeDeposit,{quantity:1,reason})));assert.equal(activeDeposit.grossMinor,1001);assert.equal(activeDeposit.commissionMinor,334);assert.equal(activeDeposit.dueMinor,667);assert.equal((await inv()).onHand,6);});
+await check('cumulative commission rounding and exact replay',async()=>{const request=move('sale',activeDeposit,{quantity:2,reason});activeDeposit=ok(await dc(A.token,request));assert.equal(activeDeposit.sold,3);assert.equal(activeDeposit.grossMinor,3003);assert.equal(activeDeposit.commissionMinor,1001);assert.equal(activeDeposit.dueMinor,2002);assert.deepEqual(ok(await dc(A.token,request)),activeDeposit);denied(await dc(A.token,{...request,quantity:1}));});
+await check('invalid resellable quantity denied',async()=>denied(await dc(A.token,move('return',activeDeposit,{quantity:4,resellable:5,reason}))));
+await check('only resellable returns restore physical stock',async()=>{activeDeposit=ok(await dc(A.token,move('return',activeDeposit,{quantity:4,resellable:2,reason})));assert.equal(activeDeposit.returned,4);assert.equal(activeDeposit.resellable,2);assert.equal((await inv()).onHand,8);});
+await check('loss is accounted without restocking',async()=>{activeDeposit=ok(await dc(A.token,move('loss',activeDeposit,{quantity:2,reason})));assert.equal(activeDeposit.remaining,15);assert.equal((await inv()).onHand,8);});
+await check('physical count is observation not stock adjustment',async()=>{activeDeposit=ok(await dc(A.token,move('count',activeDeposit,{quantity:14,reason})));assert.equal(activeDeposit.discrepancy,true);assert.equal(activeDeposit.remaining,15);assert.equal((await inv()).onHand,8);});
+await check('overpayment denied and partial settlement persisted',async()=>{denied(await dc(A.token,move('settle',activeDeposit,{amountMinor:2003,reason})));activeDeposit=ok(await dc(A.token,move('settle',activeDeposit,{amountMinor:1000,reason})));assert.equal(activeDeposit.paidMinor,1000);assert.equal(activeDeposit.dueMinor,1002);});
+await check('closure blocked by unresolved deposit',async()=>denied(await dc(A.token,move('close',activeDeposit))));
+await check('recipient journal contains no private reasons',async()=>{const x=ok(await dr(B.token,activeDeposit.id,b)),y=ok(await dr(A.token,activeDeposit.id));assert(!JSON.stringify(x).includes(reason));assert(JSON.stringify(y).includes(reason));assert.equal(x.deposit.dueMinor,1002);assert.equal(x.truncated,false);});
+await check('private deposit tables and projection helper not granted',()=>{assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.deposits','SELECT,INSERT,UPDATE,DELETE')"),'f');assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.deposit_events','SELECT,INSERT,UPDATE,DELETE')"),'f');assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.deposit_json(distribution_private.deposits)','EXECUTE')"),'f');});
+
 await check('recipient withdraws consent',async()=>{assert.equal(ok(await tc(B.token,cons('revoke',3),b)).state,'revoked');assert.equal(ok(await tr(B.token,b)).terms,null);});
 await check('withdrawal prevents new requests and confirmations',async()=>{denied(await tc(B.token,request(req3,12,3),b));denied(await tc(A.token,transition(order3.id,'confirmed')));});
 await check('historical order remains visible to participant after withdrawal',async()=>assert.equal(ok(await tr(B.token,b)).orders.length,3));
@@ -111,9 +150,21 @@ await check('consent cannot silently reactivate',async()=>denied(await tc(A.toke
 await check('no direct order table grants',()=>assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.trade_orders','SELECT,INSERT,UPDATE,DELETE')"),'f'));
 await check('trade helpers are not executable',()=>assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.trade_eligible("+ scopeType +",uuid)','EXECUTE')"),'f'));
 
+
+await check('withdrawal prevents new deposit proposals',async()=>denied(await dc(A.token,{...propose(),linkVersion:4})));
+await check('consignee keeps participant-only historical deposit record',async()=>{const x=ok(await dr(B.token,activeDeposit.id,b));assert.equal(x.deposit.state,'deposited');assert.equal(x.deposit.dueMinor,1002);});
+await check('producer can reconcile existing goods after withdrawal',async()=>{activeDeposit=ok(await dc(A.token,move('return',activeDeposit,{quantity:15,resellable:10,reason})));assert.equal(activeDeposit.remaining,0);assert.equal(activeDeposit.discrepancy,true);assert.equal((await inv()).onHand,18);});
+await check('remaining declared balance blocks closure',async()=>denied(await dc(A.token,move('close',activeDeposit))));
+await check('final declared settlement leaves zero balance',async()=>{activeDeposit=ok(await dc(A.token,move('settle',activeDeposit,{amountMinor:1002,reason})));assert.equal(activeDeposit.dueMinor,0);assert.equal(activeDeposit.paidMinor,2002);});
+await check('known counting discrepancy still blocks closure',async()=>denied(await dc(A.token,move('close',activeDeposit))));
+await check('confirmed zero count resolves discrepancy',async()=>{activeDeposit=ok(await dc(A.token,move('count',activeDeposit,{quantity:0,reason})));assert.equal(activeDeposit.discrepancy,false);assert.equal(activeDeposit.lastCount,0);});
+await check('deposit closes only when quantities and balance reconciled',async()=>{activeDeposit=ok(await dc(A.token,move('close',activeDeposit)));assert.equal(activeDeposit.state,'closed');assert.equal(activeDeposit.remaining,0);assert.equal(activeDeposit.dueMinor,0);});
+await check('closed deposit cannot be changed',async()=>{denied(await dc(A.token,move('sale',activeDeposit,{quantity:1,reason})));denied(await dc(A.token,move('settle',activeDeposit,{amountMinor:1,reason})));});
+await check('deposit history persists for both participants',async()=>{const x=ok(await dr(A.token)),y=ok(await dr(B.token,null,b));assert.equal(x.deposits.length,2);assert.deepEqual(x.deposits,y.deposits);assert.equal(x.deposits.filter(d=>d.state==='closed').length,1);});
+
 await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,3)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
 await check('pilot disabled rejects same JWT',async()=>{sql('-c',`update distribution_private.pilots set enabled=false where owner_id='${A.id}'`);denied(await access(A.token));denied(await cmd(A.token,stock(1)));sql('-c',`update distribution_private.pilots set enabled=true where owner_id='${A.id}'`);});
 await check('professional grant revoked rejects same JWT',async()=>{sql('-c',`delete from public.${grantTable} where user_id='${A.id}' and ${scopeCol}='${a}'`);denied(await access(A.token));sql('-c',`insert into public.${grantTable}(user_id,${scopeCol}) values('${A.id}','${a}')`);});
-await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));});
+await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));denied(await dr(A.token,activeDeposit.id));});
 await check('actual GoTrue logout revokes access',async()=>{assert.equal((await auth('/logout?scope=global',B.token,{})).status,204);denied(await access(B.token));});
 console.log('TOTAL '+market+' '+count);
