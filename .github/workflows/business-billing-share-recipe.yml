@@ -12,7 +12,7 @@ jobs:
   sharing:
     if: github.repository == 'habaanis/dalil-tounes-clean'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -42,14 +42,29 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Test baseline and sharing in disposable PostgreSQL
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install existing pinned project dependencies for isolated browser fixture
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.0
+          CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME"
+          echo "BS_CHROME=$CHROME" >> "$GITHUB_ENV"
+      - name: Check recipe component and adapter types
+        working-directory: .
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx docs/business-billing/recette-supabase/browser/BusinessBillingPreview.tsx docs/business-billing/recette-supabase/browser/browser-entry.tsx
+      - name: Test SQL permissions and draft registry in disposable PostgreSQL
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: |
           set -eu
           fixture=.
           if [ "$MODE" = eur ]; then
-            fixture="$RUNNER_TEMP/billing-share-uuid-eur"
+            fixture="$RUNNER_TEMP/billing-uuid-eur"
             python3 derive-uuid-fixture.py . "$fixture"
             PYTHONDONTWRITEBYTECODE=1 python3 - "$fixture" <<'PY'
           import sys
@@ -64,7 +79,15 @@ jobs:
               (Path(sys.argv[1])/name).write_text(mod.derive(Path(name).read_text()), encoding='utf-8')
           PY
           fi
+          psql --version
           psql -X -v ON_ERROR_STOP=1 -f "$fixture/00_fixture.sql" -f "$fixture/10_candidate.sql" -f "$fixture/20_tests.sql" -f "$fixture/30_share_candidate.sql" -f "$fixture/40_share_tests.sql"
-      - name: Test HTTP sharing gateway with simulated Auth and RPC
+      - name: Test server gateway with simulated Auth and RPC
         if: matrix.mode == 'tn'
         run: node --test supabase-draft-gateway.test.mjs supabase-share-recipe-gateway.test.mjs
+      - name: Real Auth and PostgREST with disposable business data
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          fixture=.
+          if [ "$MODE" = eur ]; then fixture="$RUNNER_TEMP/billing-uuid-eur"; fi
+          bash run-real-auth.sh "$MODE" "$fixture"
