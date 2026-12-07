@@ -106,7 +106,7 @@ BEGIN
  ELSIF p_action='list' THEN
   IF NOT dalil_billing_recipe_private.exact_keys(p_input,ARRAY['contactId']) THEN RAISE EXCEPTION 'invalid input' USING ERRCODE='22023'; END IF;
   cid:=dalil_billing_recipe_private.uuid_value(p_input->'contactId');
-  RETURN (SELECT coalesce(jsonb_agg(x.snapshot ORDER BY x.updated_at DESC,x.id),'[]'::jsonb) FROM (SELECT r.snapshot,d.updated_at,d.id FROM dalil_billing_recipe_private.drafts d JOIN dalil_billing_recipe_private.revisions r ON r.scope_id=d.scope_id AND r.draft_id=d.id AND r.revision=d.revision WHERE d.scope_id=p_scope AND d.owner_id=p_actor AND d.contact_id=cid ORDER BY d.updated_at DESC,d.id LIMIT 100) x);
+  RETURN (SELECT coalesce(jsonb_agg(x.snapshot ORDER BY x.updated_at DESC,x.id),'[]'::jsonb) FROM (SELECT r.snapshot,qrow.updated_at,qrow.id FROM dalil_billing_recipe_private.drafts qrow JOIN dalil_billing_recipe_private.revisions r ON r.scope_id=qrow.scope_id AND r.draft_id=qrow.id AND r.revision=qrow.revision WHERE qrow.scope_id=p_scope AND qrow.owner_id=p_actor AND qrow.contact_id=cid ORDER BY qrow.updated_at DESC,qrow.id LIMIT 100) x);
  ELSE RAISE EXCEPTION 'invalid action' USING ERRCODE='22023'; END IF;
  op:=dalil_billing_recipe_private.uuid_value(p_input->'operationId');
  SELECT * INTO o FROM dalil_billing_recipe_private.operations WHERE scope_id=p_scope AND owner_id=p_actor AND operation_id=op;
