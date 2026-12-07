@@ -49,4 +49,6 @@ psql -X -v ON_ERROR_STOP=1 -c "alter table public.dalil_business_connect_contact
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/10-daily-reminders.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/20-device-fixture.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/30-device-optin.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-resultats/00-boutique-fixture.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-resultats/10-boutique-results.sql
 node scripts/test-business-communications-auth.mjs

@@ -1,3 +1,4 @@
+import {runOrderResultsDatabase} from './test-business-communications-order-results-db.mjs';
 import {runReminderOptinDatabase} from './test-business-communications-reminder-optin-db.mjs';
 import {runDailyReminderDatabase} from './test-business-communications-reminders-db.mjs';
 // True local Supabase Auth + PostgREST + existing candidate RLS. No hosted credentials.
@@ -94,3 +95,5 @@ await runCampaignLinksDatabase({brand,scope,owner:{id:a.id,token:signed.session.
 await runDailyReminderDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},store:store({...a,client:again}),sql});
 
 await runReminderOptinDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
+
+await runOrderResultsDatabase({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});

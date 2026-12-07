@@ -1,3 +1,5 @@
+import BusinessCommunicationsOrderResults from './BusinessCommunicationsOrderResults';
+import type {OrderResultsCommand} from '../../lib/businessCommunicationsOrderResults.mjs';
 import BusinessCommunicationsManualPanel,{type ManualPrepare,type ManualOpen} from './BusinessCommunicationsManualPanel';
 import { useEffect, useId, useState } from 'react';
 import { commercialResults, draftAudience, groups, stages, workspaceDay, workspaceSummary, type Channel, type Command, type Group, type Purpose, type Stage } from '../../lib/businessCommunicationsWorkspace.mjs';
@@ -27,7 +29,7 @@ const resultsCopy={
  ar:{heading:'نتائجي',notice:'البيانات المعروضة فقط. مراحل الفرص المعلنة ليست مبيعات مؤكدة.',drafts:'المسودات الصالحة',email:'مسودات البريد الإلكتروني',whatsapp:'مسودات واتساب',quote:'الفرص في مرحلة عرض السعر',customer:'الفرص في مرحلة الحريف',actions:'الإجراءات الظاهرة في السجل',visits:'زيارات الروابط',orders:'الطلبات المؤكدة',delivered:'الرسائل المستلمة',unknown:'غير مقاس',schedule:'مراسلاتي المبرمجة',scheduleNotice:'برمجة مهام يدوية. لا إرسال تلقائي ولا إشعار في الخلفية.',planned:'المهام المبرمجة',due:'مستحقة',upcoming:'قادمة',date:'تاريخ المعالجة',program:'برمجة المهمة',scheduled:'تمت برمجة المهمة',empty:'لا توجد مسودة للبرمجة.',active:'لا توجد مهمة مبرمجة.'}
 } as const;
 type Template=keyof typeof templates.fr|'custom';
-export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence,prepareManual,openComposer}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>;prepareManual?:ManualPrepare;openComposer?:ManualOpen}){
+export default function BusinessCommunicationsWorkspace({brand,scope,contacts,language,loadPersistence,prepareManual,openComposer,orderResultsScopeId,orderResultsCommand}:{brand:CommunicationsBrand;scope:string;contacts:CommunicationsContact[];language:Locale;loadPersistence?:()=>Promise<PersistenceStore>;prepareManual?:ManualPrepare;openComposer?:ManualOpen;orderResultsScopeId?:string;orderResultsCommand?:OrderResultsCommand}){
  const t=copy[language],prefix=useId();
  const [today,setToday]=useState(()=>workspaceDay(brand,new Date().toISOString()));
  useEffect(()=>{
@@ -86,6 +88,7 @@ export default function BusinessCommunicationsWorkspace({brand,scope,contacts,la
   <details className="bcc-workspace-section" data-communications-results><summary>{rt.heading}</summary>
    <p className="bcc-eyebrow">{rt.notice}</p>
    <div className="bcc-stats">{([[rt.drafts,results.drafts],[rt.email,results.email],[rt.whatsapp,results.whatsapp],[rt.quote,results.quote],[rt.customer,results.customer],[rt.actions,results.actions],[rt.visits,rt.unknown],[rt.orders,rt.unknown],[rt.delivered,rt.unknown]] as const).map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+   <BusinessCommunicationsOrderResults brand={brand} scopeId={orderResultsScopeId} language={language} command={orderResultsCommand}/>
   </details>
   <details className="bcc-workspace-section" data-communications-schedule><summary>{rt.schedule}</summary>
    <p className="bcc-eyebrow">{rt.scheduleNotice}</p>
