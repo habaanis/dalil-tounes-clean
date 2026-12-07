@@ -31,3 +31,31 @@ export async function saveReminderPermission({scopeId,command,readSubscription,e
  if(final===null||!same(sub,subscription(final)))throw Error('subscription-changed');
  return enabled;
 }
+
+ // The real browser reader is used only when a verified gateway is supplied.
+ // It never asks for permission, registers a service worker, creates or removes a subscription.
+export async function readExistingReminderSubscription(env=globalThis){
+ if(env.isSecureContext!==true||env.Notification?.permission!=='granted'||typeof env.navigator?.serviceWorker?.getRegistration!=='function'||typeof env.location?.href!=='string')return null;
+ const reg=await env.navigator.serviceWorker.getRegistration();
+ if(!reg?.active||typeof reg.pushManager?.getSubscription!=='function'||typeof reg.scope!=='string')return null;
+ const here=new URL(env.location.href),scope=new URL(reg.scope);
+ if(scope.origin!==here.origin||!here.pathname.startsWith(scope.pathname))return null;
+ const sub=await reg.pushManager.getSubscription();
+ if(!sub||typeof sub.toJSON!=='function')return null;
+ const data=sub.toJSON();
+ return subscription({endpoint:data.endpoint,p256dh:data.keys?.p256dh,auth:data.keys?.auth});
+}
+const functions={'Dalil Tounes':'dalil-business-communications-reminders','Lienora France':'lienora-business-communications-reminders'};
+export function createReminderPermissionCommand({brand,scopeId,ownerId,getClient,enabled=false}){
+ if(!Object.hasOwn(functions,brand)||!validScope(scopeId)||!validScope(ownerId)||typeof getClient!=='function')throw Error('invalid-context');
+ return async request=>{
+  if(enabled!==true||request?.scopeId!==scopeId||!['status','set'].includes(request.operation))throw Error('unavailable');
+  const client=await getClient(),session=await client.auth.getSession(),token=session.data?.session?.access_token;
+  if(session.error||typeof token!=='string'||!token)throw Error('unauthorized');
+  const verified=await client.auth.getUser(token),user=verified.data?.user;
+  if(verified.error||user?.id!==ownerId||user.is_anonymous!==false)throw Error('unauthorized');
+  const result=await client.functions.invoke(functions[brand],{body:request,headers:{Authorization:'Bearer '+token}});
+  if(result.error||!result.data||!Object.hasOwn(result.data,'data'))throw Error('unavailable');
+  return result.data.data;
+ };
+}

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createReminderOptin} from '../docs/business-communications/recette-rappels/server/reminderOptin.mjs';
+import {createReminderOptinHttp} from '../docs/business-communications/recette-rappels/server/reminderOptinHttp.mjs';
+import {createReminderPermissionCommand,readExistingReminderSubscription,readReminderPermission,saveReminderPermission} from '../src/lib/businessCommunicationsReminderClient.mjs';
 import {dispatchDailyReminder} from '../docs/business-communications/recette-rappels/server/reminderWorker.mjs';
 export async function runReminderOptinDatabase({brand,scope,owner,other,gate,sql}){
  const prefix=brand==='Dalil Tounes'?'dalil':'lienora',schema=prefix+'_communications_internal',agenda=prefix==='dalil'?'business_agenda_private':'lienora_agenda_private',scopeColumn=prefix==='dalil'?'entreprise_id':'profile_id',role=prefix+'_reminder_registrar';
@@ -15,10 +17,20 @@ export async function runReminderOptinDatabase({brand,scope,owner,other,gate,sql
  const repository={set:async(i,enabled,notice)=>registrar('set_reminder_optin',...args(i),enabled,notice)==='t',status:async i=>registrar('reminder_optin_status',...args(i))==='t'};
  const manage=createReminderOptin({brand,verifySession:gate,repository,allowRequest:async()=>allow});
  const base={scopeId:scope,endpoint,p256dh:key,auth};
- const run=(op,extra={},user=owner)=>manage({operation:op,...base,...extra},{authorization:'Bearer '+user.token});
+ const origin='http://127.0.0.1:3210',url=origin+'/reminders';
+ const http=createReminderOptinHttp({enabled:true,origins:[origin],manage,allowLoopback:true});
+ const request=(body,token=owner.token,options={})=>new Request(options.url||url,{method:options.method||'POST',headers:{Origin:options.origin??origin,'Content-Type':options.contentType??'application/json',...(token?{Authorization:'Bearer '+token}:{})},...((options.method==='GET'||options.method==='OPTIONS')?{}:{body:typeof body==='string'?body:JSON.stringify(body)})});
+ const run=async(op,extra={},user=owner)=>{const res=await http(request({operation:op,...base,...extra},user.token));return res.ok?(await res.json()).data:{status:'blocked'};};
  const set=(enabled,extra={},user=owner)=>run('set',{enabled,noticeVersion:'communications-reminders-v1',...extra},user);
  const ok=(v,label)=>{assert.ok(v,label);n++;console.log('PASS '+label)};
  const deny=(role,q)=>{try{sql('set role '+role+'; '+q);return false}catch{return true}};
+ const disabled=createReminderOptinHttp({enabled:false,origins:[origin],manage,allowLoopback:true});
+ ok((await disabled(request({operation:'status',...base}))).status===503,'HTTP gateway disabled unless explicitly enabled');
+ const cors=await http(request({},owner.token,{method:'OPTIONS'}));ok(cors.status===204&&cors.headers.get('access-control-allow-origin')===origin&&cors.headers.get('cache-control')==='no-store','exact allowed origin preflight and no cache');
+ const foreignOrigin=await http(request({operation:'status',...base},owner.token,{origin:'https://foreign.example.test'}));ok(foreignOrigin.status===403&&!foreignOrigin.headers.has('access-control-allow-origin'),'foreign origin denied');
+ ok((await http(request({},'',{}))).status===401&&(await http(request({},owner.token,{method:'GET'}))).status===405,'authorization and method required');
+ ok((await http(request({},owner.token,{contentType:'text/plain'}))).status===415&&(await http(request('x'.repeat(9000)))).status===400&&(await http(request({},owner.token,{url:url+'?ignored=1'}))).status===400,'content type, size and query guarded');
+ const response=await http(request({operation:'status',...base})),body=await response.json();ok(response.status===200&&response.headers.get('cache-control')==='no-store'&&body.data.enabled===false&&!JSON.stringify(body).includes(endpoint),'private response does not return subscription secrets');
  ok((await run('status')).enabled===false,'existing Agenda device does not imply communications permission');
  ok((await set(true,{noticeVersion:'other'})).status==='blocked','explicit correct notice required');
  ok((await set(true,{ownerId:other.id})).status==='blocked','browser cannot choose owner');
@@ -38,6 +50,23 @@ export async function runReminderOptinDatabase({brand,scope,owner,other,gate,sql
  ok((await dispatch()).status==='accepted'&&calls===1,'SQL device reader reaches simulated provider with approved private subscription');
  ok((await dispatch()).status==='none'&&calls===1,'daily duplicate remains blocked');
  ok((await set(false)).status==='saved'&&(await run('status')).enabled===false&&read()===null,'explicit withdrawal stops private reader immediately');
+ // The real browser reader and SDK-shaped command are exercised against the same HTTP and Auth/SQL fixture.
+ let registeredReads=0,unexpected=0;
+ const env={isSecureContext:true,Notification:{permission:'granted',requestPermission:()=>{unexpected++;throw Error('not allowed')}},location:{href:origin+'/professional'},navigator:{serviceWorker:{getRegistration:async()=>({active:{},scope:origin+'/',pushManager:{getSubscription:async()=>{registeredReads++;return {toJSON:()=>({endpoint,keys:{p256dh:key,auth}})};},subscribe:()=>{unexpected++;throw Error('not allowed')}}}),register:()=>{unexpected++;throw Error('not allowed')}}}};
+ const reader=()=>readExistingReminderSubscription(env);
+ ok((await reader())?.endpoint===endpoint&&await readExistingReminderSubscription({...env,isSecureContext:false})===null&&await readExistingReminderSubscription({...env,Notification:{permission:'denied'}})===null&&unexpected===0,'real reader only inspects an existing permitted secure registration');
+ const expectedFunction=prefix+'-business-communications-reminders';
+ let invoked=0;
+ const client={auth:{getSession:async()=>({data:{session:{access_token:owner.token}}}),getUser:async token=>{const c=await gate({authorization:'Bearer '+token,scopeId:scope});return c?{data:{user:{id:c.ownerId,is_anonymous:false}}}:{error:true};}},functions:{invoke:async(name,options)=>{assert.equal(name,expectedFunction);invoked++;const res=await http(request(options.body,options.headers.Authorization.slice(7)));return res.ok?{data:await res.json()}:{error:true};}}};
+ const disabledCommand=createReminderPermissionCommand({brand,scopeId:scope,ownerId:owner.id,getClient:async()=>client});
+ await assert.rejects(()=>disabledCommand({operation:'status',...base}));ok(invoked===0,'browser transport disabled unless explicitly enabled');
+ const command=createReminderPermissionCommand({brand,scopeId:scope,ownerId:owner.id,getClient:async()=>client,enabled:true});
+ const input={scopeId:scope,command,readSubscription:reader};
+ ok(await readReminderPermission(input)===false,'browser reads current permission through authenticated HTTP gateway');
+ ok(await saveReminderPermission({...input,enabled:true})===true&&await readReminderPermission(input)===true&&unexpected===0&&registeredReads>=5,'browser reader, explicit action, verified Auth, SQL write and HTTP readback connected');
+ const wrong=createReminderPermissionCommand({brand,scopeId:scope,ownerId:other.id,getClient:async()=>client,enabled:true});
+ const before=invoked;await assert.rejects(()=>wrong({operation:'status',...base}));ok(invoked===before,'browser rejects incorrect verified owner before network call');
+ await assert.rejects(()=>command({operation:'status',...base,scopeId:randomUUID()}));ok(invoked===before,'browser command cannot change business');
  ok((await set(true)).enabled===true,'explicit new opt-in permitted');
  sql('update '+agenda+'.agenda_push_devices set auth='+lit('F'.repeat(22))+' where id='+lit(id));
  ok(read()===null&&(await run('status')).enabled===false,'rotated subscription keys invalidate old consent');

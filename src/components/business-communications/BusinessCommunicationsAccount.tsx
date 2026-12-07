@@ -1,4 +1,5 @@
 import BusinessCommunicationsReminderPanel from './BusinessCommunicationsReminderPanel';
+import {readExistingReminderSubscription} from '../../lib/businessCommunicationsReminderClient.mjs';
 import type {ReminderPermissionCommand,ReminderSubscriptionReader} from '../../lib/businessCommunicationsReminderClient.mjs';
 import type {CampaignCommand} from './BusinessCommunicationsCampaignPanel';
 import type {ManualPrepare,ManualOpen} from './BusinessCommunicationsManualPanel';
@@ -72,7 +73,7 @@ function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,la
       {!rows.length?<p>{t.none}</p>:<ul className="bcc-list">{rows.map(a=>{const c=names.get(a.id);return <li key={a.id}><div><strong>{c?.name||c?.company||t.unknown}</strong>{c?.name&&c.company&&<small>{c.company}</small>}</div><div className="bcc-due" data-priority={a.priority}><strong>{t[a.priority]}</strong><small>{date(a.due)}</small></div></li>;})}</ul>}
       {data.actions.length>rows.length&&<p>{data.actions.length-rows.length} {t.more}</p>}
    </div>}
-   {data&&<BusinessCommunicationsReminderPanel key={key} scopeId={scopeId} language={language} command={reminderCommand} readSubscription={readReminderSubscription}/>}
+   {data&&<BusinessCommunicationsReminderPanel key={key} scopeId={scopeId} language={language} command={reminderCommand} readSubscription={readReminderSubscription??(reminderCommand?readExistingReminderSubscription:undefined)}/>}
    {data&&<BusinessCommunicationsWorkspace key={key} scope={key} brand={brand} contacts={data.contacts} language={language} loadPersistence={loadPersistence} prepareManual={prepareManual} openComposer={openComposer}/>}
    {data&&loadShares&&<BusinessCommunicationsSharePanel key={key} brand={brand} scopeId={scopeId} language={language} load={loadShares} onOpenAgenda={onOpenAgenda} campaignCommand={campaignCommand}/>}
    <p className="bcc-privacy">{t.privacy}</p>

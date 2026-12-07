@@ -5,3 +5,7 @@ export type ReminderPermissionCommand=(request:ReminderPermissionRequest)=>Promi
 type Input={scopeId:string;command:ReminderPermissionCommand;readSubscription:ReminderSubscriptionReader};
 export function readReminderPermission(input:Input):Promise<boolean|null>;
 export function saveReminderPermission(input:Input&{enabled:boolean}):Promise<boolean>;
+
+import type {SupabaseClient} from '@supabase/supabase-js';
+export function readExistingReminderSubscription(env?:typeof globalThis):Promise<ReminderSubscription|null>;
+export function createReminderPermissionCommand(input:{brand:'Dalil Tounes'|'Lienora France';scopeId:string;ownerId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;enabled?:boolean}):ReminderPermissionCommand;
