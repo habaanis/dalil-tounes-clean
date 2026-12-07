@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {randomBytes,createHmac} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {createCommercialPort,CommercialPortError,readPublicOutlets} from './commercial-port.mjs';
+import {runNativeBrowser} from '../browser/driver.mjs';
 const market=process.argv[2];
 assert.ok(['TN','UUID'].includes(market));
 const config=Object.freeze(market==='UUID'?{prefix:'sample',scopeCol:'profile_id',grantTable:'sample_profile_access',scopeType:'uuid',currency:'EUR'}:{prefix:'dalil',scopeCol:'entreprise_id',grantTable:'professional_profile_access',scopeType:'text',currency:'TND'});
@@ -236,6 +237,14 @@ await check('native adapter refuses another authenticated identity',async()=>{co
 await check('native adapter map uses public whitelisted projection',async()=>assert.deepEqual(await readPublicOutlets(realClient(null),market,a,p),ok(await pub())));
 await check('native adapter executes withdrawal and fresh consent via real server',async()=>{const row=(await portA.read('outlets'))[0];await portB.execute('outlet',{kind:'withdraw',outletId:outlet,expectedVersion:row.version});assert.deepEqual(await readPublicOutlets(realClient(null),market,a,p),[]);const x=(await portA.read('outlets'))[0];const y=await portB.execute('outlet',{kind:'approve',outletId:outlet,expectedVersion:x.version});const z=await portA.execute('outlet',{kind:'publish',outletId:outlet,expectedVersion:y.version});assert.equal(z.published,true);});
 
+
+const beforeBrowserRelations=sql('-c','select count(*) from distribution_private.relations');
+const account=x=>({id:x.id,email:x.email,password:x.password});
+const browser=await runNativeBrowser({market:market==='UUID'?'FR':'TN',anonKey:jwt('anon'),A:account(A),B:account(B),a,b,p,link});
+for(const label of browser.checks)await check('native browser '+label,()=>{});
+await check('browser writes confirmed by independent server read',async()=>{const w=ok(await read(A.token));assert.equal(w.products[0].b2b.priceMinor,991);assert.equal(w.products[0].b2b.version,4);assert.equal(sql('-c','select count(*) from distribution_private.relations'),beforeBrowserRelations);assert.equal(ok(await pub()).length,1);assert.equal((await ov()).published,true);});
+console.log('NATIVE_BROWSER_TRAFFIC '+market+' '+JSON.stringify(browser.requests));
+
 await check('recipient withdraws consent',async()=>{assert.equal(ok(await tc(B.token,cons('revoke',3),b)).state,'revoked');assert.equal(ok(await tr(B.token,b)).terms,null);});
 await check('withdrawal prevents new requests and confirmations',async()=>{denied(await tc(B.token,request(req3,12,3),b));denied(await tc(A.token,transition(order3.id,'confirmed')));});
 await check('historical order remains visible to participant after withdrawal',async()=>assert.equal(ok(await tr(B.token,b)).orders.length,3));
@@ -260,7 +269,7 @@ await check('deposit history persists for both participants',async()=>{const x=o
 await check('trade withdrawal removes the public point and resets consent',async()=>{assert.deepEqual(ok(await pub()),[]);const x=await ov();assert.equal(x.recipientApproved,false);assert.equal(x.producerApproved,false);denied(await op(A.token,'publish',x.version));});
 await check('agent logout blocks mandate and referral access immediately',async()=>{assert.equal((await auth('/logout?scope=global',C.token,{})).status,204);denied(await agency(C.token,agentScope));denied(await rr(C.token,agentScope));});
 
-await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,3)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
+await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,4)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
 await check('pilot disabled rejects same JWT',async()=>{sql('-c',`update distribution_private.pilots set enabled=false where owner_id='${A.id}'`);denied(await access(A.token));denied(await cmd(A.token,stock(1)));sql('-c',`update distribution_private.pilots set enabled=true where owner_id='${A.id}'`);});
 await check('professional grant revoked rejects same JWT',async()=>{sql('-c',`delete from public.${grantTable} where user_id='${A.id}' and ${scopeCol}='${a}'`);denied(await access(A.token));sql('-c',`insert into public.${grantTable}(user_id,${scopeCol}) values('${A.id}','${a}')`);});
 await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));denied(await dr(A.token,activeDeposit.id));await shouldReject(()=>portA.read('trades'));});

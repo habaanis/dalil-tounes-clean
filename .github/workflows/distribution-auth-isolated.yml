@@ -14,7 +14,7 @@ concurrency:
 jobs:
   disposable-auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +43,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install existing locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compile exact native components for browser fixture
+        env:
+          VITE_BUSINESS_DISTRIBUTION_PILOT: 'true'
+          VITE_BUSINESS_DISTRIBUTION_PUBLIC_PILOT: 'true'
+          VITE_SUPABASE_URL: https://fixture.invalid
+          VITE_SUPABASE_ANON_KEY: isolated-fixture-no-credentials
+        run: npm exec -- vite build --config docs/business-distribution/recette-lot12/browser/vite.config.ts
       - name: Run isolated Auth and REST checks (no real service credentials)
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
