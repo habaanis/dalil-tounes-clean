@@ -12,9 +12,9 @@ const rpcNames=new Set(['access','read','command','trade_list','trade_read','tra
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.svg':'image/svg+xml'};
 export async function runNativeBrowser(cfg){
  assert.equal(process.env.DISTRIBUTION_DISPOSABLE,'yes');assert.equal(process.env.PGHOST,'127.0.0.1');assert(['TN','FR'].includes(cfg.market));
- const requests={auth:0,rest:0,mutations:0};const errors=[];
+ const requests={auth:0,rest:0,mutations:0,maps:0};const errors=[];
  const server=createServer(async(req,res)=>{
-  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'self'");
   res.setHeader('Referrer-Policy','no-referrer');
   try{
    const url=new URL(req.url,'http://127.0.0.1:3210');
@@ -43,6 +43,10 @@ export async function runNativeBrowser(cfg){
     }
     res.end(bytes);return;
    }
+   if(url.pathname==='/__fixture/map'){
+    if(url.searchParams.get('marker')!=='1.5,2.5'||url.searchParams.get('layer')!=='mapnik'||!url.searchParams.get('bbox')){errors.push('unexpected map projection');res.writeHead(400).end();return;}
+    requests.maps++;res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><meta charset="utf-8"><p>Map provider fixture only — no external request</p>');return;
+   }
    if(url.pathname==='/favicon.ico'){res.writeHead(204).end();return;}
    const name=resolve(staticDir,'.'+decodeURIComponent(url.pathname));
    if(!name.startsWith(staticDir+sep)){res.writeHead(404).end();return;}
@@ -69,7 +73,7 @@ export async function runNativeBrowser(cfg){
   assert.equal(result?.result,'PASS','native browser failed at '+(result?.step??'timeout'));
   assert.deepEqual(errors,[],'browser errors or external requests');
   assert(result.width<=392,'mobile overflow');
-  assert(requests.auth>5&&requests.rest>10&&requests.mutations>=5,'insufficient real service calls');
+  assert(requests.auth>5&&requests.rest>10&&requests.mutations>=5,'insufficient real service calls');assert(requests.maps>=2,'embedded map fixture not requested');
   const checks=JSON.parse(result.checks);assert(checks.length>=15);
   return {checks:[...checks,'no external requests or JS exceptions','mobile width','actual Auth and RPC traffic'],requests};
  }finally{try{ws?.close()}catch{};chrome?.kill();await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true}).catch(()=>{});}

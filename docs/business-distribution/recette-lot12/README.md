@@ -15,3 +15,7 @@ Durcissement lot 15 : introduction retirée avant accord producteur invisible au
 ## Lot 17 — Interface native et Auth réel dans le même environnement
 
 Recette navigateur dédiée avec le SDK Supabase existant, sessions GoTrue fictives et RPC PostgREST/PostgreSQL réelles sur loopback. Aucun secret de service dans le navigateur, aucune connexion à une base hébergée. Le proxy de recette ne relaie que les RPC de distribution et les routes Auth requises. Pour EUR, adaptation de préfixe et code marché générique au proxy, et port de recette adapté à FR ; aucun transfert de source privée. Les huit composants communs sont identiques à ceux du candidat Lienora. Ne pas confondre avec compilation intégrale du dépôt privé. Pas d'artifact contenant les sessions. Contrôles sur téléphone simulé, pas appareil physique. Aucun déploiement.
+
+## Lot 18 — Carte et navigation native
+
+Recette réelle de navigateur complétée avec navigation explicite vers contacts/agenda (callbacks fictifs, droits réels de distribution), carte fermée par défaut, relecture des coordonnées publiées, fermeture et retrait, carte publique anonyme. L'iframe de l'intégrateur externe est remplacé par une réponse HTTP locale exclusivement dans le build de recette, pour ne jamais charger de tuiles dans les tests. Les URLs exactes de production sont contrôlées ; le fournisseur réel reste à vérifier manuellement. Aucun accès aux données hébergées, aucune publication ni envoi réel. Variante EUR générique, pas la compilation intégrale France.

@@ -15,9 +15,11 @@ const publicClient=createClient(location.origin,cfg.anonKey,{auth:{persistSessio
 const getClient=()=>client,getPublic=()=>publicClient;
 const identity=(acct:Account,scopeId:string):Identity=>({market:cfg.market,ownerId:acct.id,scopeId});
 let showIdentity:(i:Identity)=>void=()=>{},showLocale:(l:Locale)=>void=()=>{},refreshPublic:()=>void=()=>{};
+const navigation={contacts:0,agenda:0};
+const destinations={contacts:()=>{navigation.contacts++;},agenda:()=>{navigation.agenda++;}};
 function Harness(){const [id,setId]=useState(identity(cfg.A,cfg.a)),[locale,setLocale]=useState<Locale>('fr'),[rev,setRev]=useState(0);
  useEffect(()=>{showIdentity=setId;showLocale=setLocale;refreshPublic=()=>setRev(v=>v+1);},[]);
- return <main className={cfg.market==='FR'?'merchant-lienora merchant-main mx-auto max-w-xl p-3':'mx-auto max-w-xl p-3'}><h1>Recette navigateur — comptes fictifs</h1><section id="professional"><ConnectedDistribution identity={id} locale={locale} getClient={getClient}/></section><section id="public"><PublicDistributionOutlets key={rev} market={cfg.market} scopeId={cfg.a} productId={cfg.p} locale={locale} getClient={getPublic}/></section></main>;
+ return <main className={cfg.market==='FR'?'merchant-lienora merchant-main mx-auto max-w-xl p-3':'mx-auto max-w-xl p-3'}><h1>Recette navigateur — comptes fictifs</h1><section id="professional"><ConnectedDistribution identity={id} locale={locale} getClient={getClient} destinations={destinations}/></section><section id="public"><PublicDistributionOutlets key={rev} market={cfg.market} scopeId={cfg.a} productId={cfg.p} locale={locale} getClient={getPublic}/></section></main>;
 }
 createRoot(document.getElementById('root')!).render(<Harness/>);
 const checks:string[]=[];let step='setup';
@@ -40,6 +42,7 @@ const setInput=(el:HTMLInputElement,value:string)=>{const setter=Object.getOwnPr
 async function run(){
  await wait(()=>!!region()&&!!pub(),'mounted');
  await wait(()=>!!pub().querySelector('details'),'anonymous public projection');
+ check(!pub().querySelector('iframe')&&!pub().querySelector('a[href*="openstreetmap"]'),'public map is not preloaded');
  check(!contains(title),'private module hidden before real sign-in');
  check(pub().textContent?.includes('New fictitious business address')&&!pub().textContent.includes('PRIVATE-FIXTURE'),'anonymous public projection contains only authorized outlet');
  await login(cfg.A,cfg.a);check(contains(title),'real GoTrue login unlocks producer');
@@ -58,14 +61,24 @@ async function run(){
  await wait(()=>Array.from(region().querySelectorAll('select')).some(x=>Array.from(x.options).some(o=>o.value===cfg.link)),'real partnership list');
  const sel=Array.from(region().querySelectorAll('select')).find(x=>Array.from(x.options).some(o=>o.value===cfg.link))!;sel.value=cfg.link;sel.dispatchEvent(new Event('change',{bubbles:true}));
  await wait(()=>contains('FIXTURE-LOT-01'),'real consignment loaded');
+ await click('Ouvrir Mes contacts');await wait(()=>navigation.contacts===1,'existing contact destination');
+ await click('Ouvrir Mon agenda');await wait(()=>navigation.agenda===1,'existing calendar destination');
+ check(navigation.contacts===1&&navigation.agenda===1&&!contains('Ouvrir Mes communications'),'authorized native handoffs only to existing destinations');
  check(contains('Dépôts-vente')&&contains('Partenariats et commandes B2B')&&!contains('PRIVATE-FIXTURE'),'real orders and consignment projection');
  await back();await navigate('Trouver un commercial','Mandats commerciaux');await wait(()=>contains('TEST-01'),'real mandates');
  check(!contains('TEST-02')&&contains('Proposer un mandat'),'mandates restricted to producer scope');
  await back();await navigate('Mon activité','Stock disponible');await wait(()=>contains('Réservé'),'real stock projection');check(contains('Disponible'),'shared stock and reservations');
  await back();await navigate('Mes points de vente','New fictitious business address');
- check(contains('Publié avec autorisations')&&region().querySelectorAll('a[href*="openstreetmap"]').length===1,'authorized map link from real outlet');
+ check(contains('Publié avec autorisations')&&buttons('Afficher la carte').length===1&&!region().querySelector('iframe')&&!region().querySelector('a[href*="openstreetmap"]'),'authorized map is not preloaded');
+ await click('Afficher la carte');await wait(()=>!!region().querySelector('iframe[data-provider-url]'),'freshly authorized embedded map');
+ const frame=region().querySelector<HTMLIFrameElement>('iframe[data-provider-url]')!;
+ const provider=new URL(frame.dataset.providerUrl!);
+ check(provider.origin==='https://www.openstreetmap.org'&&provider.pathname==='/export/embed.html'&&provider.searchParams.get('marker')==='1.5,2.5'&&!provider.href.includes('fictitious')&&!!region().querySelector('a[href*="openstreetmap"]'),'embedded map URL derived from real published point, no private text');
+ await click('Fermer la carte');await wait(()=>!region().querySelector('iframe'),'map close');
+ check(!region().querySelector('a[href*="openstreetmap"]'),'closing map removes external link');
+ await click('Afficher la carte');await wait(()=>!!region().querySelector('iframe'),'reopen fresh map');
  await click('Retirer la publication');await wait(()=>contains('Non publié — données privées'),'withdrawal persisted');
- check(!region().querySelector('a[href*="openstreetmap"]'),'private point has no external map link');
+ check(!region().querySelector('a[href*="openstreetmap"]')&&!region().querySelector('iframe')&&buttons('Afficher la carte').length===0,'withdrawal removes embedded map and external link');
  refreshPublic();await wait(()=>!pub().querySelector('details'),'public withdrawal');await pause(150);
  check(!pub().querySelector('details'),'public projection disappears after withdrawal');
  await logout();check(!contains(title),'browser logout removes private data');
@@ -78,6 +91,9 @@ async function run(){
  await logout();await login(cfg.A,cfg.a);await open();await navigate('Mes points de vente','New fictitious business address');
  await click('Publier ce point de vente');await wait(()=>contains('Publié avec autorisations'),'producer publication persisted');
  refreshPublic();await wait(()=>!!pub().querySelector('details'),'public republished');check(true,'two real participants restore publication');
+ pub().querySelector('details')!.open=true;await click('Afficher la carte',pub());await wait(()=>!!pub().querySelector('iframe[data-provider-url]'),'public map revalidated');
+ check(new URL(pub().querySelector<HTMLIFrameElement>('iframe')!.dataset.providerUrl!).searchParams.get('marker')==='1.5,2.5','anonymous public map uses fresh authorized coordinates');
+ await click('Fermer la carte',pub());await wait(()=>!pub().querySelector('iframe'),'public map close');
  await back();showLocale(cfg.market==='FR'?'en':'ar');await wait(()=>contains(cfg.market==='FR'?'My distribution network':'شبكة التوزيع الخاصة بي'),'market translation');
  check(cfg.market==='FR'||!!region().querySelector('[dir=rtl]'),'native language and direction');
  await logout();const denied=await client.rpc((cfg.market==='FR'?'lienora':'dalil')+'_distribution_read',{p_scope:cfg.a,p_resource:'workspace'});check(!!denied.error&&!contains('Fixture product A'),'logged-out browser read denied by real server');
