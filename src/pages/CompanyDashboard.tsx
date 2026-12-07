@@ -57,6 +57,9 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
   const communicationsAvailable=Boolean(businessCommunicationsPilotEnabled && clientAppMode && window.location.hostname==='app.dalil-tounes.com' && user?.id && accountId && accountId===pilotScope && connectAvailable && !statsLoading && !statsError);
+  // A notification only requests a tab; it never grants access. Wait for the existing verified pilot.
+  const [communicationsLinkPending,setCommunicationsLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='communications');
+  useEffect(()=>{if(communicationsLinkPending&&communicationsAvailable){setCommunicationsLinkPending(false);setActiveTab('communications');}},[communicationsLinkPending,communicationsAvailable]);
   useEffect(()=>{if(activeTab==='communications'&&!communicationsAvailable)setActiveTab('showcase');},[activeTab,communicationsAvailable]);
   const [statsRetry, setStatsRetry] = useState(0);
   const [cvChoice, setCvChoice] = useState<'business'|'portfolio'>('portfolio');
@@ -241,6 +244,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
 
   const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications') => {
     setAgendaLinkPending(false);
+    setCommunicationsLinkPending(false);
     setActiveTab(tab);
     // Switching from a long Boutique/Fidelity panel can leave mobile scrolled
     // below the newly selected section, making existing orders appear missing.

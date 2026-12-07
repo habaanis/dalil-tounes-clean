@@ -4,8 +4,8 @@
 import {endpointAllowed,pushOutcome} from '../../../business-agenda/push-worker.mjs';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const brands={
- 'Dalil Tounes':{origin:'https://app.dalil-tounes.com',path:'/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte',tag:'dalil'},
- 'Lienora France':{origin:'https://app.lienora.fr',path:'/espace-client',tag:'lienora'}
+ 'Dalil Tounes':{origin:'https://app.dalil-tounes.com',path:'/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte?tab=communications',tag:'dalil'},
+ 'Lienora France':{origin:'https://app.lienora.fr',path:'/espace-client?tab=communications',tag:'lienora'}
 };
 const matches=(a,b)=>a&&['brand','scopeId','ownerId','deviceId','sessionId'].every(k=>a[k]===b[k]);
 export function buildReminderPush(binding,device,id){
