@@ -32,6 +32,11 @@ psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-stockage/10-s
 # The fixture-only API bootstrap has the original database guard, replaced only on this new disposable DB.
 sed "s/current_database()<>'communications_test'/current_database()<>'communications_auth_test'/" docs/business-communications/recette-stockage/30-fixture-api.sql > "$RUNNER_TEMP/communications-auth-api-fixture.sql"
 psql -X -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/communications-auth-api-fixture.sql"
+# Disposable Auth/REST fixture only: PostgREST must be able to SET ROLE from a verified server JWT.
+# Do not inherit service privileges or grant them to anon/authenticated. Never run on a hosted DB.
+psql -X -v ON_ERROR_STOP=1 -c "grant service_role to communications_fixture_authenticator with inherit false, set true"
+test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "select pg_has_role('communications_fixture_authenticator','service_role','SET') and not pg_has_role('communications_fixture_authenticator','service_role','USAGE') and not pg_has_role('anon','service_role','MEMBER') and not pg_has_role('authenticated','service_role','MEMBER')")" = t
+
 docker run --rm -d --name communications-auth-rest-fixture --network host \
   -e PGRST_DB_URI="postgres://communications_fixture_authenticator:rest-fixture-only@127.0.0.1:$PGPORT/communications_auth_test" \
   -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
