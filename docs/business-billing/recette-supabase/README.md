@@ -1,0 +1,3 @@
+# Recette Supabase — Business Devis & Facturation
+
+Lot 10, 7 décembre 2026. Candidat pour Dalil Tounes uniquement. Exécuter `00_fixture.sql`, `10_candidate.sql`, `20_tests.sql` uniquement sur un PostgreSQL jetable, jamais sur une base hébergée existante. Les fixtures simulent Auth et les sources existantes. Aucune migration, activation, envoi ni fiscalité réelle. `node --test supabase-draft-gateway.test.mjs` : 32/32 avec Auth et RPC simulés. Le serveur est limité à Supabase local. Vérifier la vraie Auth et les droits en recette avant toute mise en service. Les PR d'interface existantes restent intactes. Aucun secret ni donnée client. Les fichiers sont des candidats non déployables automatiquement.

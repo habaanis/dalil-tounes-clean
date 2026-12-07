@@ -678,5 +678,10 @@
       "destination": "/subscription#concept",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "recette/business-billing-storage-20261207": false
+    }
+  }
 }
