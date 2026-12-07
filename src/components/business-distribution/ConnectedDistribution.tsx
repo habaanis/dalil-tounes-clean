@@ -4,11 +4,13 @@ import type {ReactNode} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import BusinessDistributionAccount from './BusinessDistributionAccount';
 import CommercialPanels from './CommercialPanels';
+import DistributionTools from './DistributionTools';
+import type {ToolDestinations} from './distribution-tools.mjs';
 import {identityKey,getLocale,type Access,type Identity,type Locale,type Panel} from './distributionAccess';
 import {createDistributionGateway,DistributionError,rows,object,type Dict,type Resource,type DistributionGateway,type Command} from './distributionGateway';
 import {createSupabaseDistributionPort} from './distributionSupabasePort';
 
-type Props={identity:Identity|null;locale:Locale;getClient:()=>SupabaseClient|Promise<SupabaseClient>};
+type Props={identity:Identity|null;locale:Locale;getClient:()=>SupabaseClient|Promise<SupabaseClient>;destinations?:ToolDestinations};
 // Closed in all production builds by default; enabling a preview still requires server approval.
 export default function ConnectedDistribution(p:Props){
   if(import.meta.env.VITE_BUSINESS_DISTRIBUTION_PILOT!=='true'||!p.identity)return null;
@@ -24,7 +26,7 @@ const extra={
  en:{unconnected:'This feature is still closed in this PostgreSQL preview.',stockCount:'Counted stock',threshold:'Restock threshold',reason:'Reason / declaration evidence',stage:'Update relationship (professional declaration)',choose:'Select a stage',notCounted:'Stock not counted yet',ordersPending:'B2B orders are not connected to this storage.',depositsPending:'Consignments are not connected to this storage.'},
  ar:{unconnected:'هذه الوظيفة غير متصلة بعد بقاعدة البيانات التجريبية.',stockCount:'المخزون المحسوب',threshold:'حد إعادة التزويد',reason:'سبب التصريح أو إثباته',stage:'تحديث المتابعة (تصريح المهني)',choose:'اختر المرحلة',notCounted:'لم يتم جرد المخزون بعد',ordersPending:'الطلبات المهنية غير متصلة بهذا التخزين بعد.',depositsPending:'البضاعة المودعة للبيع غير متصلة بهذا التخزين بعد.'}
 } as const;
-function Connected({identity,locale,getClient}:Props&{identity:Identity}){
+function Connected({identity,locale,getClient,destinations}:Props&{identity:Identity}){
  const gateway=useMemo(()=>{const p=createSupabaseDistributionPort(identity,getClient);return createDistributionGateway(identity,{currentUser:p.currentUser,access:p.access,read:p.read,command:p.command});},[identity.market,identity.ownerId,identity.scopeId,getClient]);
  const [sharedRevision,setSharedRevision]=useState(0);
  const changed=()=>setSharedRevision(n=>n+1);
@@ -42,7 +44,7 @@ function Connected({identity,locale,getClient}:Props&{identity:Identity}){
   window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
   return ()=>{alive=false;++seq;subscription?.unsubscribe();window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
  },[gateway,getClient,identity.ownerId]);
- return <BusinessDistributionAccount identity={identity} access={access} locale={locale} renderPanel={(panel)=><div key={panel}>{panel!=='agents'&&panel!=='map'&&<NativePanel panel={panel} identity={identity} locale={locale} gateway={gateway} sharedRevision={sharedRevision} changed={changed} deny={()=>setAccess(null)}/>} {(['retailers','activity','agents','map'] as const).some(p=>p===panel)&&<CommercialPanels panel={panel} identity={identity} locale={getLocale(identity.market,locale)} getClient={getClient} gateway={gateway} sharedRevision={sharedRevision} changed={changed} deny={()=>setAccess(null)}/>}</div>}/>;
+ return <BusinessDistributionAccount identity={identity} access={access} locale={locale} renderPanel={(panel)=><div key={panel}>{panel!=='agents'&&panel!=='map'&&<NativePanel panel={panel} identity={identity} locale={locale} gateway={gateway} sharedRevision={sharedRevision} changed={changed} deny={()=>setAccess(null)}/>} {(['retailers','activity','agents','map'] as const).some(p=>p===panel)&&<CommercialPanels panel={panel} identity={identity} locale={getLocale(identity.market,locale)} getClient={getClient} gateway={gateway} sharedRevision={sharedRevision} changed={changed} deny={()=>setAccess(null)}/>} {panel==='retailers'&&destinations&&<DistributionTools identity={identity} locale={getLocale(identity.market,locale)} destinations={destinations} verify={gateway.verify} onDenied={()=>setAccess(null)}/>}</div>}/>;
 }
 const stringify=(v:unknown)=>typeof v==='string'||typeof v==='number'?String(v):'—';
 const statuses:Record<string,[string,string,string]>={identified:['Identifié','Identified','تم التعرف'],interested:['Intéressé','Interested','مهتم'],negotiating:['En négociation','Negotiating','قيد التفاوض'],active:['Actif','Active','نشط'],declined:['Refusé','Declined','مرفوض'],inactive:['Inactif','Inactive','غير نشط'],requested:['Demandé','Requested','مطلوب'],confirmed:['Confirmé','Confirmed','مؤكد'],dispatched:['Expédié','Dispatched','تم الإرسال'],cancelled:['Annulé','Cancelled','ملغى'],pending:['En attente','Pending','قيد الانتظار'],accepted:['Accepté','Accepted','مقبول'],approved:['Approuvé','Approved','مصادق عليه'],withdrawn:['Retiré','Withdrawn','مسحوب'],invalidated:['Invalidé','Invalidated','غير صالح'],published:['Publié','Published','منشور'],none:['Non publié','Unpublished','غير منشور'],expired:['Expiré','Expired','منتهي'],revoked:['Révoqué','Revoked','ملغى']};
