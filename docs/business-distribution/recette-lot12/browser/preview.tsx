@@ -8,6 +8,7 @@ import type {Identity,Locale} from '../../../../src/components/business-distribu
 import '../../../../src/index.css';
 type Account={id:string;email:string;password:string};
 type Fixture={market:'TN'|'FR';anonKey:string;A:Account;B:Account;a:string;b:string;p:string;link:string};
+async function main(){
 const cfg=await fetch('/__fixture/config',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('fixture configuration unavailable');return r.json() as Promise<Fixture>});
 const client=createClient(location.origin,cfg.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 const publicClient=createClient(location.origin,cfg.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'distribution-public-fixture'}});
@@ -33,7 +34,7 @@ const navigate=async(label:string,content:string)=>{await click(label);await wai
 const back=()=>click('Retour aux rubriques');
 const title='Mon réseau de distribution';
 const login=async(acct:Account,scope:string)=>{showIdentity(identity(acct,scope));const result=await client.auth.signInWithPassword({email:acct.email,password:acct.password});if(result.error||result.data.user?.id!==acct.id)throw Error('login failed');await wait(()=>contains(title),'native authorization');};
-const logout=async()=>{const r=await client.auth.signOut({scope:'local'});if(r.error)throw Error('logout failed');await wait(()=>!contains(title),'native logout');};
+const logout=async()=>{const r=await client.auth.signOut({scope:'local'});if(r.error)throw Error('logout failed');await wait(()=>region().querySelector('button')===null,'native logout');};
 const open=()=>click(title);
 const setInput=(el:HTMLInputElement,value:string)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;if(!setter)throw Error('setter unavailable');setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
 async function run(){
@@ -82,4 +83,6 @@ async function run(){
  await logout();const denied=await client.rpc((cfg.market==='FR'?'lienora':'dalil')+'_distribution_read',{p_scope:cfg.a,p_resource:'workspace'});check(!!denied.error&&!contains('Fixture product A'),'logged-out browser read denied by real server');
  document.body.dataset.result='PASS';document.body.dataset.checks=JSON.stringify(checks);
 }
-void run().catch(()=>{document.body.dataset.result='FAIL';document.body.dataset.step=step;});
+await run().catch(()=>{document.body.dataset.result='FAIL';document.body.dataset.step=step;});
+}
+void main().catch(()=>{document.body.dataset.result='FAIL';document.body.dataset.step='fixture initialization';});
