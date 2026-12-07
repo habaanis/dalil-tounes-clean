@@ -50,6 +50,8 @@ psql -X -v ON_ERROR_STOP=1 -f "$root/sql/fixture_$lower.sql"
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/schema_$lower.sql"
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/trade_$lower.sql"
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/deposit_$lower.sql"
+psql -X -v ON_ERROR_STOP=1 -f "$root/sql/agency_$lower.sql"
+psql -X -v ON_ERROR_STOP=1 -f "$root/sql/outlets_$lower.sql"
 docker run --rm -d --name "$rest" --network host \
  -e PGRST_DB_URI="postgres://distribution_authenticator:$restpw@127.0.0.1:$PGPORT/$PGDATABASE" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
