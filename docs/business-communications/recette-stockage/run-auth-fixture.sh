@@ -51,4 +51,6 @@ psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/20-de
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-rappels/30-device-optin.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-resultats/00-boutique-fixture.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-resultats/10-boutique-results.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/20-publication-fixture.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/30-publication-reader.sql
 node scripts/test-business-communications-auth.mjs

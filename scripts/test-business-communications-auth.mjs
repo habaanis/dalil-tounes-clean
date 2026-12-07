@@ -1,3 +1,4 @@
+import {runCampaignPublicationDatabase} from './test-business-communications-publication-db.mjs';
 import {runOrderResultsDatabase} from './test-business-communications-order-results-db.mjs';
 import {runReminderOptinDatabase} from './test-business-communications-reminder-optin-db.mjs';
 import {runDailyReminderDatabase} from './test-business-communications-reminders-db.mjs';
@@ -97,3 +98,5 @@ await runDailyReminderDatabase({brand,scope,owner:{id:a.id,token:signed.session.
 await runReminderOptinDatabase({brand,scope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
 
 await runOrderResultsDatabase({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
+
+await runCampaignPublicationDatabase({brand,scope:otherScope,owner:c,third:{id:a.id,token:signed.session.access_token},gate,sql});

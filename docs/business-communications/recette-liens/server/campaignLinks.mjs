@@ -20,7 +20,8 @@ export function createCampaignLinks({brand,verifySession,repository,readPublicat
   const snapshot=await readPublication({brand,scopeId:row.scopeId,ownerId:row.ownerId});
   if(!snapshot||snapshot.eligible!==true||snapshot.profile?.brand!==brand||snapshot.profile.scopeId!==row.scopeId||snapshot.profile.published!==true)return null;
   if(brand==='Lienora France'&&reserved.has(String(snapshot.profile.identifier).toLowerCase()))return null;
-  return publishedShareOptions({brand,scopeId:row.scopeId,profile:snapshot.profile,catalogue:snapshot.catalogue,instant:new Date(clock()).toISOString()}).find(o=>o.id===row.targetId)?.url||null;
+  const url=publishedShareOptions({brand,scopeId:row.scopeId,profile:snapshot.profile,catalogue:snapshot.catalogue,instant:new Date(clock()).toISOString()}).find(o=>o.id===row.targetId)?.url;
+  return url?{url,snapshot}:null;
  }
  const safeRow=r=>({code:r.code,label:r.label,targetId:r.targetId,active:r.active,url:r.active?origin+'/c/'+r.code:null,redirectCount:r.redirectCount});
  return Object.freeze({
@@ -60,8 +61,8 @@ export function createCampaignLinks({brand,verifySession,repository,readPublicat
     if(!current||current.active!==true||current.code!==row.code||current.brand!==brand||current.scopeId!==row.scopeId||current.ownerId!==row.ownerId||current.targetId!==row.targetId)return missing();
     // Atomic increment checks the active link and business rights again.
     // Count generated redirects, never unique visitors, arrivals or sales.
-    if(await repository.recordRedirect({brand,code:row.code,scopeId:row.scopeId,ownerId:row.ownerId,targetId:row.targetId})!==true)return missing();
-    return new Response(null,{status:302,headers:{...headers,Location:location}});
+    if(await repository.recordRedirect({brand,code:row.code,scopeId:row.scopeId,ownerId:row.ownerId,targetId:row.targetId,publication:location.snapshot})!==true)return missing();
+    return new Response(null,{status:302,headers:{...headers,Location:location.url}});
    }catch{return missing();}
   }
  });
