@@ -678,5 +678,10 @@
       "destination": "/subscription#concept",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "recette/distribution-auth-20261207": false
+    }
+  }
 }

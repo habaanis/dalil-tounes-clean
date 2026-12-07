@@ -1,0 +1,45 @@
+# Candidate for a dedicated branch only; do not install on main or active release branches.
+name: Distribution isolated PostgreSQL and Auth
+on:
+  push:
+    branches: [recette/distribution-auth-20261207]
+    paths:
+      - 'docs/business-distribution/recette-lot12/**'
+      - '.github/workflows/distribution-auth-isolated.yml'
+permissions:
+  contents: read
+concurrency:
+  group: distribution-auth-fixture-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  disposable-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: distribution_auth_test_tn
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d distribution_auth_test_tn"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGDATABASE: distribution_auth_test_tn
+      PGPASSWORD: local-fixture-only
+      DISTRIBUTION_DISPOSABLE: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run isolated Auth and REST checks (no real service credentials)
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: bash docs/business-distribution/recette-lot12/ci/run-auth.sh TN

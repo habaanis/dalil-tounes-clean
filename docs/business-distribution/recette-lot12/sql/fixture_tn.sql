@@ -1,0 +1,23 @@
+-- Only for disposable database AFTER GoTrue has initialized auth.users and auth.sessions.
+BEGIN;
+DO $$ BEGIN IF current_database() <> 'distribution_auth_test_tn' THEN RAISE EXCEPTION 'fixture database required'; END IF; END $$;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
+CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
+CREATE TABLE public.entreprise (id text PRIMARY KEY, status text NOT NULL DEFAULT 'published',published_at timestamptz NOT NULL DEFAULT now(),approved boolean NOT NULL DEFAULT true,statut_publication text NOT NULL DEFAULT U&'Publi\00e9',statut_validation text NOT NULL DEFAULT 'publie');
+CREATE TABLE public.professional_profile_access (user_id uuid NOT NULL REFERENCES auth.users(id), entreprise_id text NOT NULL REFERENCES public.entreprise(id),PRIMARY KEY(user_id,entreprise_id));
+CREATE TABLE public.dalil_business_connect_pilots (scope_id text PRIMARY KEY REFERENCES public.entreprise(id),enabled boolean NOT NULL DEFAULT false);
+CREATE TABLE public.dalil_boutique_products (id uuid PRIMARY KEY,entreprise_id text NOT NULL REFERENCES public.entreprise(id),title text NOT NULL,description text NOT NULL,status text NOT NULL DEFAULT 'approved',approved_at timestamptz DEFAULT now(),catalogue_kind text NOT NULL DEFAULT 'product',price numeric NOT NULL DEFAULT 9);
+CREATE TABLE public.dalil_business_connect_contacts (id uuid PRIMARY KEY,scope_id text NOT NULL REFERENCES public.entreprise(id),name text NOT NULL,company text NOT NULL,kind text NOT NULL DEFAULT 'partner',phone text NOT NULL DEFAULT 'PRIVATE-FIXTURE-PHONE',note text NOT NULL DEFAULT 'PRIVATE-FIXTURE-NOTE');
+ALTER TABLE public.professional_profile_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dalil_business_connect_pilots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dalil_business_connect_contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dalil_boutique_products ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_grants ON public.professional_profile_access FOR SELECT TO authenticated USING(user_id=auth.uid());
+CREATE POLICY own_pilot ON public.dalil_business_connect_pilots FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.professional_profile_access g WHERE g.entreprise_id=scope_id AND g.user_id=auth.uid()));
+CREATE POLICY own_contacts ON public.dalil_business_connect_contacts FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.professional_profile_access g WHERE g.entreprise_id=scope_id AND g.user_id=auth.uid()));
+CREATE POLICY public_products ON public.dalil_boutique_products FOR SELECT TO authenticated,anon USING(status='approved' AND catalogue_kind='product' AND approved_at<=now());
+GRANT SELECT ON public.professional_profile_access,public.dalil_business_connect_pilots,public.dalil_business_connect_contacts TO authenticated;
+GRANT SELECT ON public.dalil_boutique_products TO authenticated,anon;
+GRANT USAGE ON SCHEMA public,auth TO authenticated,anon;
+GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt() TO authenticated,anon;
+COMMIT;
