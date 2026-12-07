@@ -3,8 +3,9 @@ import {execFileSync} from 'node:child_process';
 import {randomBytes,createHmac} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const market=process.argv[2];
-assert.equal(market,'TN');
-const lower=market.toLowerCase(),prefix='dalil',scopeCol='entreprise_id',grantTable='professional_profile_access';
+assert.ok(['TN','UUID'].includes(market));
+const config=Object.freeze(market==='UUID'?{prefix:'sample',scopeCol:'profile_id',grantTable:'sample_profile_access',scopeType:'uuid',currency:'EUR'}:{prefix:'dalil',scopeCol:'entreprise_id',grantTable:'professional_profile_access',scopeType:'text',currency:'TND'});
+const lower=market.toLowerCase(),{prefix,scopeCol,grantTable,scopeType,currency}=config;
 assert.equal(process.env.PGHOST,'127.0.0.1');assert.equal(process.env.PGDATABASE,'distribution_auth_test_'+lower);assert.equal(process.env.DISTRIBUTION_DISPOSABLE,'yes');
 const a='10000000-0000-4000-8000-000000000001',b='10000000-0000-4000-8000-000000000002',p='20000000-0000-4000-8000-000000000001',p2='20000000-0000-4000-8000-000000000002',arch='20000000-0000-4000-8000-000000000003',service='20000000-0000-4000-8000-000000000004',c='40000000-0000-4000-8000-000000000001',expired='40000000-0000-4000-8000-000000000002',foreign='40000000-0000-4000-8000-000000000003';
 const uuid=s=>{assert.match(s,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);return s};
@@ -33,10 +34,10 @@ await check('wrong password denied by GoTrue',async()=>denied(await auth('/token
 await check('anonymous Auth session denied despite assigned scope',async()=>{const r=await auth('/signup',null,{});assert([200,201].includes(r.status));assert.equal(r.data.user.is_anonymous,true);const id=uuid(r.data.user.id);sql('-c',`insert into public.${grantTable}(user_id,${scopeCol}) values('${id}','${a}'); insert into distribution_private.pilots values('${a}','${id}',true)`);denied(await access(r.data.access_token));});
 await check('private schema absent from REST',async()=>denied(await query('http://127.0.0.1:3100','/offers',A.token)));
 await check('no direct private table grants',()=>assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.offers','SELECT,INSERT,UPDATE,DELETE')"),'f'));
-await check('helpers not executable',()=>assert.equal(sql('-c',`select has_function_privilege('authenticated','distribution_private.require_owner(${'text'},boolean)','EXECUTE')`),'f'));
+await check('helpers not executable',()=>assert.equal(sql('-c',`select has_function_privilege('authenticated','distribution_private.require_owner(${scopeType},boolean)','EXECUTE')`),'f'));
 await check('source projection no secret',async()=>{const r=ok(await read(A.token));assert.deepEqual(r.products.map(x=>x.id),[p]);assert.equal(r.contacts.length,1);assert(!JSON.stringify(r).includes('PRIVATE-FIXTURE'));assert(!('price' in r.products[0]));});
 await check('offer stored',async()=>assert.equal(ok(await cmd(A.token,offer())).version,1));
-await check('market currency and minimum',async()=>{const x=ok(await read(A.token)).products[0].b2b;assert.deepEqual(x,{priceMinor:550,minimumUnits:12,version:1,currency:'TND'});});
+await check('market currency and minimum',async()=>{const x=ok(await read(A.token)).products[0].b2b;assert.deepEqual(x,{priceMinor:550,minimumUnits:12,version:1,currency});});
 await check('same-scope other owner sees no private offer',async()=>assert.equal(ok(await read(B.token)).products[0].b2b,undefined));
 await check('other market product inaccessible',async()=>denied(await cmd(A.token,offer(p2))));
 await check('archived product refused',async()=>denied(await cmd(A.token,offer(arch))));
@@ -83,7 +84,7 @@ await check('producer cannot accept for recipient',async()=>denied(await tc(A.to
 await check('order before consent denied',async()=>denied(await tc(B.token,request(req1),b)));
 await check('recipient explicitly accepts',async()=>assert.equal(ok(await tc(B.token,cons('accept',2),b)).state,'accepted'));
 const agreed=ok(await tr(B.token,b)).terms;
-await check('authorized recipient sees exact B2B terms',async()=>{assert.equal(agreed.productId,p);assert.equal(agreed.version,2);assert.equal(agreed.currency,market==='UUID'?'EUR':'TND');assert.equal(agreed.minimumUnits,12);});
+await check('authorized recipient sees exact B2B terms',async()=>{assert.equal(agreed.productId,p);assert.equal(agreed.version,2);assert.equal(agreed.currency,currency);assert.equal(agreed.minimumUnits,12);});
 await check('producer cannot create request for recipient',async()=>denied(await tc(A.token,request(req1))));
 await check('minimum quantity enforced',async()=>denied(await tc(B.token,request(req1,11),b)));
 await check('stale price rejected',async()=>denied(await tc(B.token,request(req1,12,1),b)));
@@ -108,7 +109,7 @@ await check('historical order remains visible to participant after withdrawal',a
 await check('pending order can be cancelled after withdrawal',async()=>assert.equal(ok(await tc(A.token,transition(order3.id,'cancelled'))).stage,'cancelled'));
 await check('consent cannot silently reactivate',async()=>denied(await tc(A.token,cons('invite',4))));
 await check('no direct order table grants',()=>assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.trade_orders','SELECT,INSERT,UPDATE,DELETE')"),'f'));
-await check('trade helpers are not executable',()=>assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.trade_eligible("+ (market==='UUID'?'uuid':'text') +",uuid)','EXECUTE')"),'f'));
+await check('trade helpers are not executable',()=>assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.trade_eligible("+ scopeType +",uuid)','EXECUTE')"),'f'));
 
 await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,3)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
 await check('pilot disabled rejects same JWT',async()=>{sql('-c',`update distribution_private.pilots set enabled=false where owner_id='${A.id}'`);denied(await access(A.token));denied(await cmd(A.token,stock(1)));sql('-c',`update distribution_private.pilots set enabled=true where owner_id='${A.id}'`);});
