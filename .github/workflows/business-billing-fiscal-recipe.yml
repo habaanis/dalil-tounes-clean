@@ -1,0 +1,72 @@
+name: Business billing isolated fiscal rehearsal
+on:
+  push:
+    branches:
+      - recette/business-billing-fiscal-20261207
+permissions:
+  contents: read
+concurrency:
+  group: business-billing-fiscal-recipe
+  cancel-in-progress: true
+jobs:
+  fiscal-rehearsal:
+    if: github.repository == 'habaanis/dalil-tounes-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [tn, eur]
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: recipe-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: recipe-only
+      PGDATABASE: postgres
+      MODE: ${{ matrix.mode }}
+    defaults:
+      run:
+        working-directory: docs/business-billing/recette-supabase
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test SQL permissions and draft registry in disposable PostgreSQL
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -eu
+          fixture=.
+          if [ "$MODE" = eur ]; then
+            fixture="$RUNNER_TEMP/billing-uuid-eur"
+            python3 derive-uuid-fixture.py . "$fixture"
+            PYTHONDONTWRITEBYTECODE=1 python3 - "$fixture" <<'PY'
+          import sys
+          from pathlib import Path
+          from importlib.machinery import SourceFileLoader
+          from importlib.util import spec_from_loader, module_from_spec
+          loader = SourceFileLoader('derive', 'derive-uuid-fixture.py')
+          spec = spec_from_loader(loader.name, loader)
+          mod = module_from_spec(spec)
+          loader.exec_module(mod)
+          for name in ('30_share_candidate.sql', '40_share_tests.sql', '50_order_candidate.sql', '60_order_tests.sql', '70_invoice_plan_candidate.sql', '80_invoice_plan_tests.sql', '90_fiscal_candidate.sql', '100_fiscal_tests.sql'):
+              (Path(sys.argv[1])/name).write_text(mod.derive(Path(name).read_text()), encoding='utf-8')
+          PY
+          fi
+          psql --version
+          psql -X -v ON_ERROR_STOP=1 -f "$fixture/00_fixture.sql" -f "$fixture/10_candidate.sql" -f "$fixture/20_tests.sql" -f "$fixture/30_share_candidate.sql" -f "$fixture/40_share_tests.sql" -f "$fixture/50_order_candidate.sql" -f "$fixture/60_order_tests.sql" -f "$fixture/70_invoice_plan_candidate.sql" -f "$fixture/80_invoice_plan_tests.sql" -f "$fixture/90_fiscal_candidate.sql" -f "$fixture/100_fiscal_tests.sql"
+      - name: Validate actual parallel transactions and fiscal credit limits
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: node --test --test-concurrency=1 order-concurrency.test.mjs invoice-plan-concurrency.test.mjs fiscal-concurrency.test.mjs
