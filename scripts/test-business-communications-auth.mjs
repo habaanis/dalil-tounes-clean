@@ -105,4 +105,4 @@ await runCampaignPublicationDatabase({brand,scope:otherScope,owner:c,third:{id:a
 
 await runCommunicationsRequestLimits({brand,sql});
 
-await runPilotRuntime({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
+await runPilotRuntime({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token,client:again},other:c,gate,sql});

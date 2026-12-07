@@ -4,7 +4,8 @@ import {readExistingReminderSubscription} from '../../lib/businessCommunications
 import type {ReminderPermissionCommand,ReminderSubscriptionReader} from '../../lib/businessCommunicationsReminderClient.mjs';
 import type {CampaignCommand} from './BusinessCommunicationsCampaignPanel';
 import type {ManualPrepare,ManualOpen} from './BusinessCommunicationsManualPanel';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import {createCommunicationsPilotClient} from '../../lib/businessCommunicationsPilotClient.mjs';
 import { createCommunicationsPersistence } from '../../lib/businessCommunicationsPersistence.mjs';
 import type { PersistenceStore } from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -27,6 +28,8 @@ const copy={
 // This switch is not an authorization boundary; the existing store verifies identity and RLS.
 export const businessCommunicationsPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PILOT === 'true';
 export const businessCommunicationsPersistenceEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PERSISTENCE === 'true';
+// Separate gate for the HTTP routes; keep disabled until an authorized hosted pilot is verified.
+export const businessCommunicationsHttpPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_HTTP_PILOT === 'true';
 type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
 
 // Key the entire private view even when embedded directly in a test or another owner screen.
@@ -82,6 +85,10 @@ function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,la
 }
 export default function BusinessCommunicationsAccount(props:Props){
  const {getClient,brand,ownerId,scopeId}=props;
+ const transport=useMemo(()=>{
+  if(!businessCommunicationsPilotEnabled||!businessCommunicationsPersistenceEnabled||!businessCommunicationsHttpPilotEnabled||typeof window==='undefined')return undefined;
+  try{return createCommunicationsPilotClient({brand,scopeId,ownerId,apiOrigin:window.location.origin,browserOrigin:window.location.origin,getClient,enabled:true});}catch{return undefined;}
+ },[brand,scopeId,ownerId,getClient]);
  const loadPersistence=useCallback(async()=>createCommunicationsPersistence({client:await getClient(),brand,ownerId,scopeId,enabled:businessCommunicationsPersistenceEnabled}),[getClient,brand,ownerId,scopeId]);
- return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} prepareManual={undefined} openComposer={undefined} campaignCommand={undefined} reminderCommand={undefined} readReminderSubscription={undefined} orderResultsCommand={undefined} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
+ return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} prepareManual={undefined} openComposer={undefined} campaignCommand={transport?.campaignCommand} reminderCommand={transport?.reminderCommand} readReminderSubscription={undefined} orderResultsCommand={transport?.orderResultsCommand} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
 }
