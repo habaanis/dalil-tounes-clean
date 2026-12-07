@@ -51,3 +51,5 @@ for i in $(seq 1 40); do
 done
 [[ "$status" == 200 || "$status" == 401 || "$status" == 403 || "$status" == 404 ]]
 node real-auth.test.mjs
+node --test browser/supabase-draft-recipe-client.test.mjs
+node browser/browser-auth.test.mjs

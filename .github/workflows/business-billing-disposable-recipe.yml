@@ -12,7 +12,7 @@ jobs:
   disposable-db:
     if: github.repository == 'habaanis/dalil-tounes-clean'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +42,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install existing pinned project dependencies for isolated browser fixture
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.58.0
+          CHROME="$(command -v google-chrome || command -v chromium)"
+          test -n "$CHROME"
+          echo "BS_CHROME=$CHROME" >> "$GITHUB_ENV"
+      - name: Check recipe component and adapter types
+        working-directory: .
+        run: ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --jsx react-jsx docs/business-billing/recette-supabase/browser/BusinessBillingPreview.tsx docs/business-billing/recette-supabase/browser/browser-entry.tsx
       - name: Test SQL permissions and draft registry in disposable PostgreSQL
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}

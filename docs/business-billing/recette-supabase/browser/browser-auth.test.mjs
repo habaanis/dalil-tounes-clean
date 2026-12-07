@@ -1,0 +1,62 @@
+// Run only after disposable GoTrue/PostgREST fixture. All accounts and data invented for testing.
+import assert from 'node:assert/strict';
+import {createHmac,randomBytes} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+import {createSupabaseDraftRecipeGateway} from '../supabase-draft-gateway.mjs';
+const {PGHOST,PGDATABASE,PGUSER,BILLING_FIXTURE_MODE:mode,BILLING_FIXTURE_JWT_SECRET:secret,BS_CHROME}=process.env;
+assert.equal(PGHOST,'127.0.0.1');assert.equal(PGDATABASE,'billing_auth_test');assert.equal(PGUSER,'postgres');assert.match(secret??'',/^[a-f0-9]{64}$/);assert.ok(['tn','eur'].includes(mode));assert.ok(BS_CHROME);
+const brand=mode==='tn'?'tn':'fr',prefix=mode==='tn'?'dalil':'sample',currency=mode==='tn'?'TND':'EUR',scale=mode==='tn'?1000:100;
+const access=mode==='tn'?'professional_profile_access':'sample_profile_access',scopeColumn=mode==='tn'?'entreprise_id':'profile_id';
+const scopeId='30000000-0000-4000-8000-000000000001',contact='40000000-0000-4000-8000-000000000001';
+const authOrigin='http://127.0.0.1:9999',restOrigin='http://127.0.0.1:3100',origin='http://127.0.0.1:3210';
+const enc=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+function fixtureToken(role){const h=enc({alg:'HS256',typ:'JWT'}),p=enc({role,iss:'supabase',exp:Math.floor(Date.now()/1000)+600});return h+'.'+p+'.'+createHmac('sha256',secret).update(h+'.'+p).digest('base64url')}
+const anonKey=fixtureToken('anon'),serviceKey=fixtureToken('service_role');
+const sql=q=>execFileSync('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',q],{encoding:'utf8'}).trim();
+const lit=v=>{assert.match(v,/^[a-f0-9-]{36}$/);return "'"+v+"'"};
+const http=(base,path,{method='POST',token=anonKey,body}={})=>fetch(base+path,{method,headers:{apikey:anonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error'});
+async function read(r,label){assert.ok(r.ok,label+' HTTP '+r.status);return r.json()}
+async function signIn(email,password){return read(await http(authOrigin,'/token?grant_type=password',{body:{email,password}}),'sign in')}
+async function user(tag){const email=tag+'@example.com',password=randomBytes(24).toString('base64url')+'!aA9';const a=await read(await http(authOrigin,'/admin/users',{token:serviceKey,body:{email,password,email_confirm:true}}),'create fixture user');assert.match(a.id,/^[a-f0-9-]{36}$/);sql(`INSERT INTO public.${access}(user_id,${scopeColumn}) VALUES(${lit(a.id)},${lit(scopeId)})`);return {id:a.id,email,password,token:(await signIn(email,password)).access_token};}
+const fetcher=async(input,init)=>{const u=new URL(input);assert.equal(u.origin,origin);if(u.pathname==='/auth/v1/user')return fetch(authOrigin+'/user',init);if(u.pathname==='/rest/v1/rpc/'+(brand==='tn'?'dalil':'lienora')+'_billing_draft_recipe')return fetch(restOrigin+'/rpc/'+prefix+'_billing_draft_recipe',init);throw Error('unexpected fixture route')};
+const gateway=createSupabaseDraftRecipeGateway({brand,localUrl:origin,anonKey,serviceKey,enabled:true,fetcher,allowedOrigin:origin});
+let count=0;const check=(v,label)=>{assert.ok(v,label);count++;console.log('PASS BROWSER '+label)};
+const out=await mkdtemp(join(tmpdir(),'billing-browser-'));let browser,server;
+const a=await user('browser-owner'),b=await user('browser-peer');
+// Add a second source so the earlier RPC tests and this test do not share the same unique request.
+const source='50000000-0000-4000-8000-000000000004';
+const orders=mode==='tn'?'dalil_boutique_customer_orders':'sample_boutique_customer_requests';
+sql(`INSERT INTO public.${orders}(id,${scopeColumn},kind,status,currency,product_title,quantity) VALUES(${lit(source)},${lit(scopeId)},'quote','received','${currency}','Browser buffet',2)`);
+const ui={fr:{create:'Créer le brouillon',edit:'Mettre à jour le brouillon',load:'Retrouver les brouillons',restore:'Reprendre',prepare:'Préparer le devis (simulation)',refresh:'Brouillon enregistré. Historique non actualisé : réessayez.'},en:{create:'Create draft',edit:'Update draft',load:'Retrieve drafts',restore:'Open',prepare:'Prepare quote (simulation)',refresh:'Draft saved. History not refreshed: try again.'},ar:{create:'إنشاء مسودة',edit:'تحديث المسودة',load:'استرجاع المسودات',restore:'فتح',prepare:'إعداد العرض (محاكاة)',refresh:'تم حفظ المسودة. تعذر تحديث السجل، أعد المحاولة.'}};
+try{
+ await build({entryPoints:[join(dirname(fileURLToPath(import.meta.url)),'browser-entry.tsx')],bundle:true,format:'iife',platform:'browser',outfile:join(out,'bundle.js'),define:{'process.env.NODE_ENV':'"production"'}});
+ const assets={'/bundle.js':['text/javascript',await readFile(join(out,'bundle.js'))],'/bundle.css':['text/css',await readFile(join(out,'bundle.css'))],'/':['text/html','<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/bundle.css"><style>body{margin:0;padding:16px;font-family:Arial,sans-serif}main{max-width:760px;margin:auto}</style></head><body><main><h1>Compte professionnel - recette fictive</h1><div id="root"></div></main><script src="/bundle.js"></script></body></html>']};
+ server=createServer(async(req,res)=>{try{res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');if(req.headers.host!=='127.0.0.1:3210'){res.writeHead(403).end();return;}if(req.method==='GET'&&assets[req.url]){const [type,data]=assets[req.url];res.writeHead(200,{'Content-Type':type});res.end(data);return;}if(req.method!=='POST'||req.url!=='/api/recette/devis'){res.writeHead(404).end();return;}let n=0,parts=[];for await(const chunk of req){n+=chunk.length;if(n>32768){res.writeHead(413).end();return;}parts.push(chunk);}const response=await gateway(new Request(origin+req.url,{method:'POST',headers:req.headers,body:Buffer.concat(parts)}));res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));}catch{res.writeHead(503).end();}});
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(3210,'127.0.0.1',resolve)});
+ browser=await chromium.launch({executablePath:BS_CHROME,headless:true,args:['--disable-dev-shm-usage']});
+ const errors=[],external=[];
+ async function open(user,locale,width){const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});await ctx.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();external.push('unexpected external request');return route.abort()});const page=await ctx.newPage();page.on('pageerror',()=>errors.push('browser error'));await page.goto(origin+'/');await page.evaluate(([scope,locale,token])=>window.billingFixture.mount(scope,locale,token),[{brand,ownerId:user.id,profileId:scopeId},locale,user.token]);const toggle=page.locator('.bb-preview-toggle');await toggle.waitFor();check(await toggle.getAttribute('aria-expanded')==='false','collapsed initially');await toggle.click();await page.locator('.bb-preview select').nth(1).locator(`option[value="${contact}"]`).waitFor({state:'attached'});check(await page.locator('.bb-preview-content').getAttribute('dir')===(locale==='ar'?'rtl':'ltr'),'locale direction');return {ctx,page,t:ui[locale]};}
+ const mobileLocale=mode==='tn'?'ar':'fr';
+ const m=await open(a,mobileLocale,390),p=m.page;
+ check(await p.locator('.bb-preview-line input').nth(2).inputValue()==='','no assumed price');
+ await p.locator('.bb-preview select').first().selectOption(source);check(await p.locator('.bb-preview-line input').nth(0).inputValue()==='Browser buffet','existing request imported');check(await p.locator('.bb-preview-line input').nth(1).inputValue()==='2','request quantity reused');check(await p.locator('.bb-preview-line input').nth(1).isDisabled(),'request quantity locked');check(await p.locator('.bb-preview-line input').nth(2).inputValue()==='','request price remains blank');
+ await p.locator('.bb-preview select').nth(1).selectOption(contact);const create=p.getByRole('button',{name:m.t.create,exact:true});check(await create.isDisabled(),'explicit contact confirmation required');await p.locator('.bb-preview input[type=checkbox]').first().check();await p.locator('.bb-preview-line input').nth(2).fill('12.50');
+ // A failed list refresh must not cause another draft creation.
+ let listFailed=false;await p.route('**/api/recette/devis',async route=>{const body=route.request().postDataJSON();if(body.action==='list'&&!listFailed){listFailed=true;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'UNAVAILABLE'})});return;}return route.continue()});
+ await create.click();await p.getByRole('button',{name:m.t.edit,exact:true}).waitFor();await p.getByText(m.t.refresh,{exact:true}).waitFor();check(listFailed,'confirmed draft survives failed list refresh');const id=(await p.locator('.bb-preview p[role=status]').first().innerText()).split(' · ').at(-1);assert.match(id,/^[a-f0-9-]{36}$/);check(sql(`SELECT count(*) FROM ${prefix}_billing_recipe_private.drafts WHERE id=${lit(id)} AND owner_id=${lit(a.id)}`)==='1','exactly one real draft saved');
+ check(sql(`SELECT fields->'amounts'->>'netMinor' FROM ${prefix}_billing_recipe_private.drafts WHERE id=${lit(id)}`)===String(25*scale),'server amount in correct minor units');check(await p.getByRole('button',{name:m.t.prepare,exact:true}).count()===0,'no issuance action');check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile no horizontal overflow');
+ await m.ctx.close();
+ const logout=await http(authOrigin,'/logout?scope=global',{token:a.token});check(logout.ok,'old session revoked');
+ a.token=(await signIn(a.email,a.password)).access_token;
+ const d=await open(a,'en',1280),q=d.page;await q.locator('.bb-preview select').nth(1).selectOption(contact);await q.getByRole('button',{name:d.t.load,exact:true}).click();await q.locator('.bb-preview li button').first().waitFor();await q.locator('.bb-preview li button').first().click();await q.getByRole('button',{name:d.t.edit,exact:true}).waitFor();check((await q.locator('.bb-preview p[role=status]').first().innerText()).endsWith(id),'new session and desktop restore same draft');check(await q.locator('.bb-preview-line input').nth(2).inputValue()==='12.50','price restored');await q.locator('.bb-preview fieldset').nth(1).locator('input').last().fill('20');await q.getByRole('button',{name:d.t.edit,exact:true}).click();await q.getByText('v2',{exact:false}).first().waitFor();check(sql(`SELECT revision FROM ${prefix}_billing_recipe_private.drafts WHERE id=${lit(id)}`)==='2','edit increments revision');check(sql(`SELECT fields->'amounts'->>'netMinor' FROM ${prefix}_billing_recipe_private.drafts WHERE id=${lit(id)}`)===String(20*scale),'discount persisted');check(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'desktop no horizontal overflow');
+ const other=await open(b,'fr',390);await other.page.locator('.bb-preview select').nth(1).selectOption(contact);const listResponse=other.page.waitForResponse(r=>r.url().endsWith('/api/recette/devis')&&r.request().postDataJSON().action==='list');await other.page.getByRole('button',{name:other.t.load,exact:true}).click();const data=await (await listResponse).json();check(data.ok===true&&data.result.length===0,'separate professional cannot list private draft');await other.ctx.close();
+ const out2=await http(authOrigin,'/logout?scope=global',{token:a.token});assert.ok(out2.ok);await q.locator('.bb-preview fieldset').nth(1).locator('input').last().fill('30');await q.getByRole('button',{name:d.t.edit,exact:true}).click();await q.getByRole('alert').waitFor();check(sql(`SELECT revision FROM ${prefix}_billing_recipe_private.drafts WHERE id=${lit(id)}`)==='2','revoked session cannot edit');await d.ctx.close();
+ check(errors.length===0,'no browser JS errors');check(external.length===0,'no external browser request');console.log(count+' real browser assertions passed for '+mode);
+}finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));await rm(out,{recursive:true,force:true});}
