@@ -11,13 +11,13 @@ begin
  into v_identifier from public.entreprise b where b.id=p_scope and b.approved is true
  and b.statut_publication='Publié' and b.statut_validation='publie' and b.cv_business_status='published';
  if v_identifier is null or v_identifier !~* '^[a-z0-9][a-z0-9-]{0,159}$' then return null; end if;
- select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'currency',p.currency,'approvedAt',p.approved_at) order by p.position,p.id),'[]'::jsonb)
- into v_products from (select id,title,currency,approved_at,mode,price,image_url,position from public.dalil_boutique_products
+ select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'currency',p.currency,'approvedAt',p.approved_at) order by p."position",p.id),'[]'::jsonb)
+ into v_products from (select id,title,currency,approved_at,mode,price,image_url,"position" from public.dalil_boutique_products
  where entreprise_id=p_scope and catalogue_kind='product' and status='approved' and approved_at<=statement_timestamp()
- order by position,id limit 100) p
+ order by "position",id limit 100) p
  where char_length(btrim(p.title)) between 1 and 200 and char_length(p.title)<=200 and p.currency='TND'
  and p.image_url like 'https://%' and (p.mode='quote' or (p.mode='order' and p.price>0 and p.price::text not in ('NaN','Infinity','-Infinity')));
- select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'currency',p.currency,'approvedAt',p.approved_at) order by p.position,p.id),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'title',p.title,'currency',p.currency,'approvedAt',p.approved_at) order by p."position",p.id),'[]'::jsonb)
  into v_services from public.dalil_public_services(p_scope,100) p
  where char_length(btrim(p.title)) between 1 and 200 and char_length(p.title)<=200 and p.currency='TND'
  and (p.image_url is null or p.image_url like 'https://%') and p.approved_at<=statement_timestamp()
