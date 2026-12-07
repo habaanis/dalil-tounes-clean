@@ -9,6 +9,9 @@ on:
       - 'src/pages/CompanyDashboard.tsx'
       - 'scripts/test-business-agenda*.mjs'
       - '.github/workflows/business-agenda-isolated.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:

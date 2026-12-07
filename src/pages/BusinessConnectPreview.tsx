@@ -362,7 +362,7 @@ export default function BusinessConnectPreview({ brand = 'Dalil Tounes', live, i
         {(['name', 'company', 'phone', 'email', 'followUp'] as const).map(key => <label key={key}>{t[key]}<input maxLength={key === 'email' ? 254 : 150} type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : key === 'followUp' ? 'date' : 'text'} value={draft[key]} onChange={e => change(key, e.target.value)} /></label>)}
         <label>{t.kind}<select value={draft.kind} onChange={e => change('kind', e.target.value as Kind)}>{kinds.map(k => <option key={k} value={k}>{t[k]}</option>)}</select></label>
       </div>
-      <label>{t.note}<textarea maxLength={2000} value={draft.note} onChange={e => change('note', e.target.value)} /></label>
+      <label>{t.note}<textarea aria-label={t.note} maxLength={2000} value={draft.note} onChange={e => change('note', e.target.value)} /></label>
       {error && <p role="alert" className="bc-error">{error}</p>}
       <div className="bc-row"><button className="bc-primary" type="submit">{duplicate ? t.proceed : t.save}</button><button type="button" onClick={() => { setDraft(null); setReviewing(null);setScanMessage(''); }}>{t.cancel}</button></div>
     </form>}

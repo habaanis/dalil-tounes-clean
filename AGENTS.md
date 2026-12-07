@@ -32,3 +32,14 @@ Ce fichier sert de guide permanent pour toute future intervention sur le projet 
 ## Communication de fin de réponse — règle permanente (2026-12-04)
 
 - Pour chaque réponse de suivi de chantier, bilan, intervention technique et compte rendu d'automatisation, terminer obligatoirement par deux rubriques distinctes : « Ce que je dois faire » (actions restantes de l'assistant, limites et blocages) puis « Ce que tu dois faire » (uniquement les actions réellement nécessaires du propriétaire). Si aucune action du propriétaire n'est nécessaire, écrire explicitement « Rien pour le moment ». Ne pas promettre une exécution future non programmée. Cette règle s'applique à Dalil Tounes, Lienora France et Lienora World, y compris lors de la reprise dans un nouveau chat.
+
+## Sobriété GitHub Actions — règles permanentes (2026-12-05)
+
+- Regrouper les modifications cohérentes avant de les envoyer sur GitHub ; éviter les séries de micro-commits déclenchant la CI.
+- Effectuer autant que possible les premiers tests localement (typecheck, lint, build et tests ciblés), sans supprimer les vérifications obligatoires.
+- Annuler les tests devenus obsolètes pour une même PR ; préserver le dernier commit et les exécutions de production, de sécurité et planifiées qui doivent aboutir.
+- Éviter les compilations répétitives ; mutualiser les artefacts uniquement pour un même commit et environnement compatible, conserver les tests spécifiques et les vérifications de sécurité.
+- Relancer uniquement les jobs échoués lorsque pertinent ; ne pas relancer mécaniquement toute la CI.
+- Conserver impérativement les contrôles de sécurité, de confidentialité, de paiement, de base de données et de non-régression requis. Ne jamais contourner un contrôle requis ni le plafond de facturation.
+- Surveiller la consommation chaque semaine ; seuils 50 %, 75 %, 90 % ; à 100 %, signaler le blocage et ne pas augmenter le budget sans accord explicite. Plafond Actions initial de 5 USD atteint le 5 décembre 2026 ; augmentation temporaire à 15 USD pour décembre autorisée par le propriétaire, blocage automatique à conserver. Ne pas augmenter davantage sans accord ; réévaluer le budget au renouvellement.
+- Appliquer ces règles aux chantiers Dalil Tounes, Lienora France et Lienora World, quel que soit le chat ou l'agent ; vérifier les workflows existants avant d'en créer de nouveaux.
