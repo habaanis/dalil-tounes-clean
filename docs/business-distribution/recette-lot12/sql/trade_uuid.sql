@@ -175,7 +175,7 @@ REVOKE ALL ON FUNCTION public.sample_distribution_trade_read(uuid,uuid),public.s
 GRANT EXECUTE ON FUNCTION distribution_private.trade_read(uuid,uuid),distribution_private.trade_command(uuid,jsonb),public.sample_distribution_trade_read(uuid,uuid),public.sample_distribution_trade_command(uuid,jsonb) TO authenticated;
 -- Minimal participant-only list for account navigation. No contact details or private prices.
 CREATE FUNCTION distribution_private.trade_list(p_scope uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE u uuid; data jsonb;
 BEGIN
  u:=distribution_private.require_owner(p_scope,false);
@@ -189,8 +189,8 @@ BEGIN
  ORDER BY l.id LIMIT 201) x;
  IF jsonb_array_length(data)>200 THEN RAISE EXCEPTION 'pilot result limit reached' USING ERRCODE='54000'; END IF;
  RETURN data;
-END $;
-CREATE FUNCTION public.sample_distribution_trade_list(p_scope uuid) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $ SELECT distribution_private.trade_list(p_scope) $;
+END $$;
+CREATE FUNCTION public.sample_distribution_trade_list(p_scope uuid) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT distribution_private.trade_list(p_scope) $$;
 REVOKE ALL ON FUNCTION distribution_private.trade_list(uuid),public.sample_distribution_trade_list(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION distribution_private.trade_list(uuid),public.sample_distribution_trade_list(uuid) TO authenticated;
 COMMIT;
