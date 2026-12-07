@@ -54,4 +54,5 @@ psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-resultats/10-
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/20-publication-fixture.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/30-publication-reader.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/50-request-limits.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/60-pilot-runtime.sql
 node scripts/test-business-communications-auth.mjs

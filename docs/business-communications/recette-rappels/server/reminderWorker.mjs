@@ -28,7 +28,7 @@ export async function dispatchDailyReminder({enabled,binding,repository,readDevi
   if(!payload)return finish('skipped');
   // A stale task, withdrawal, lost rights or concurrent delivery must fail here.
   // Do NOT acknowledge a failed transition: a concurrent worker may own the attempt.
-  if(await repository.begin(id,binding)!==true)return {status:'blocked'};
+  if(await repository.begin(id,binding,payload.subscription)!==true)return {status:'blocked'};
  }catch{return {status:'unavailable'};}
  let outcome='accepted';
  try{await send(payload);}catch(e){outcome=pushOutcome(e);}

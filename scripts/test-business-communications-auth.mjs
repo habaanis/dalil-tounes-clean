@@ -1,3 +1,4 @@
+import {runPilotRuntime} from './test-business-communications-pilot-runtime.mjs';
 import {runCommunicationsRequestLimits} from './test-business-communications-request-limits-db.mjs';
 import {runCampaignPublicationDatabase} from './test-business-communications-publication-db.mjs';
 import {runOrderResultsDatabase} from './test-business-communications-order-results-db.mjs';
@@ -103,3 +104,5 @@ await runOrderResultsDatabase({brand,scope,otherScope,owner:{id:a.id,token:signe
 await runCampaignPublicationDatabase({brand,scope:otherScope,owner:c,third:{id:a.id,token:signed.session.access_token},gate,sql});
 
 await runCommunicationsRequestLimits({brand,sql});
+
+await runPilotRuntime({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},other:c,gate,sql});
