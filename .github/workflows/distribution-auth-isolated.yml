@@ -15,24 +15,28 @@ jobs:
   disposable-auth:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        market: [tn, uuid]
     services:
       postgres:
         image: postgres:17.12
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: local-fixture-only
-          POSTGRES_DB: distribution_auth_test_tn
+          POSTGRES_DB: distribution_auth_test_${{ matrix.market }}
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd "pg_isready -U postgres -d distribution_auth_test_tn"
+          --health-cmd "pg_isready -U postgres -d distribution_auth_test_${{ matrix.market }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
       PGHOST: 127.0.0.1
       PGUSER: postgres
-      PGDATABASE: distribution_auth_test_tn
+      PGDATABASE: distribution_auth_test_${{ matrix.market }}
       PGPASSWORD: local-fixture-only
       DISTRIBUTION_DISPOSABLE: 'yes'
     steps:
@@ -42,4 +46,5 @@ jobs:
       - name: Run isolated Auth and REST checks (no real service credentials)
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
-        run: bash docs/business-distribution/recette-lot12/ci/run-auth.sh TN
+          MARKET: ${{ matrix.market }}
+        run: bash docs/business-distribution/recette-lot12/ci/run-auth.sh "${MARKET^^}"

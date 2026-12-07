@@ -2,7 +2,7 @@
 # Disposable PostgreSQL + real GoTrue + PostgREST fixture. Never hosted Supabase.
 set -euo pipefail
 market=${1:?market FR or TN}
-case "$market" in FR|TN) ;; *) exit 2;; esac
+case "$market" in UUID|TN) ;; *) exit 2;; esac
 lower=${market,,}
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ "${PGHOST:-}" == 127.0.0.1 && "${PGUSER:-}" == postgres && "${PGDATABASE:-}" == "distribution_auth_test_$lower" ]]
@@ -48,6 +48,7 @@ for i in $(seq 1 60); do curl -fsS --max-time 2 http://127.0.0.1:9999/health >/d
 curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/fixture_$lower.sql"
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/schema_$lower.sql"
+psql -X -v ON_ERROR_STOP=1 -f "$root/sql/trade_$lower.sql"
 docker run --rm -d --name "$rest" --network host \
  -e PGRST_DB_URI="postgres://distribution_authenticator:$restpw@127.0.0.1:$PGPORT/$PGDATABASE" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \

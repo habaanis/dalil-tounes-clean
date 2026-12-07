@@ -37,6 +37,7 @@ CREATE TABLE distribution_private.relations (
 CREATE TABLE distribution_private.inventory (
  scope_id text NOT NULL, owner_id uuid NOT NULL, product_id uuid NOT NULL,
  on_hand integer NOT NULL CHECK(on_hand BETWEEN 0 AND 1000000),
+ reserved integer NOT NULL DEFAULT 0 CHECK(reserved BETWEEN 0 AND on_hand),
  threshold integer NOT NULL CHECK(threshold BETWEEN 0 AND 1000000),
  version integer NOT NULL CHECK(version BETWEEN 1 AND 2147483647),
  PRIMARY KEY(scope_id,owner_id,product_id),
@@ -136,7 +137,7 @@ BEGIN
    RETURN jsonb_build_object('market','TN','currency','TND','products',a,'contacts',b,'candidates',c,'relations',d,'drafts','[]'::jsonb);
  ELSIF p_resource='network' THEN
    SELECT coalesce(jsonb_agg(jsonb_build_object('id',r.id::text,'candidate',r.candidate_id::text,'contact',ct.id::text,'stage',r.stage,'version',r.version) ORDER BY r.id),'[]') INTO a FROM distribution_private.relations r LEFT JOIN public.dalil_business_connect_contacts ct ON ct.scope_id=p_scope AND ct.id=r.contact_id WHERE r.scope_id=p_scope AND r.owner_id=u;
-   SELECT coalesce(jsonb_agg(jsonb_build_object('productId',p.id::text,'product',p.title,'onHand',coalesce(i.on_hand,0),'available',coalesce(i.on_hand,0),'reserved',0,'threshold',coalesce(i.threshold,0),'version',coalesce(i.version,0),'replenishUnits',greatest(0,coalesce(i.threshold,0)-coalesce(i.on_hand,0))) ORDER BY p.id),'[]') INTO b FROM public.dalil_boutique_products p LEFT JOIN distribution_private.inventory i ON i.scope_id=p_scope AND i.owner_id=u AND i.product_id=p.id WHERE p.entreprise_id=p_scope AND p.status='approved' AND p.approved_at<=statement_timestamp() AND p.catalogue_kind='product';
+   SELECT coalesce(jsonb_agg(jsonb_build_object('productId',p.id::text,'product',p.title,'onHand',coalesce(i.on_hand,0),'available',coalesce(i.on_hand,0)-coalesce(i.reserved,0),'reserved',coalesce(i.reserved,0),'threshold',coalesce(i.threshold,0),'version',coalesce(i.version,0),'replenishUnits',greatest(0,coalesce(i.threshold,0)-coalesce(i.on_hand,0)+coalesce(i.reserved,0))) ORDER BY p.id),'[]') INTO b FROM public.dalil_boutique_products p LEFT JOIN distribution_private.inventory i ON i.scope_id=p_scope AND i.owner_id=u AND i.product_id=p.id WHERE p.entreprise_id=p_scope AND p.status='approved' AND p.approved_at<=statement_timestamp() AND p.catalogue_kind='product';
    IF greatest(jsonb_array_length(a),jsonb_array_length(b))>1000 THEN RAISE EXCEPTION 'pilot result limit reached' USING ERRCODE='54000'; END IF;
    -- No fabricated order statistics. Stock count pilot is not commercial ordering.
    RETURN jsonb_build_object('market','TN','currency','TND','relations',a,'inventory',b,'orders','[]'::jsonb,'stats','{}'::jsonb,'capabilities',jsonb_build_object('orders',false,'stock',true,'stages',true));

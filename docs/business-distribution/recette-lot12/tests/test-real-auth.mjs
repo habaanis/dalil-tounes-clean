@@ -60,7 +60,57 @@ await check('unconnected commercial orders explicitly disabled',async()=>assert.
 await check('unconnected consignments explicitly disabled',async()=>assert.equal(ok(await read(A.token,'consignments')).capabilities.consignments,false));
 await check('unconnected map rejected',async()=>{const r=await read(A.token,'private-map');assert(r.status>=400);});
 await check('unrecognized command rejected',async()=>assert((await cmd(A.token,{kind:'send'})).status>=400));
-await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,2)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
+
+// New transactional commerce tests. The administrator fixture establishes the contact-to-account
+// match; no client or unverified contact can create this mapping.
+const link='50000000-0000-4000-8000-000000000001';
+const req1='60000000-0000-4000-8000-000000000001',req2='60000000-0000-4000-8000-000000000002',req3='60000000-0000-4000-8000-000000000003';
+const tc=(token,command,s=a)=>rpc('trade_command',token,{p_scope:s,p_command:{...command,linkId:link}});
+const tr=(token,s=a)=>rpc('trade_read',token,{p_scope:s,p_link:link});
+const cons=(kind,expectedVersion)=>({kind,expectedVersion});
+const request=(requestId,quantity=12,offerVersion=2)=>({kind:'order-request',requestId,quantity,offerVersion});
+const transition=(orderId,stage,expectedVersion=1)=>({kind:'order-transition',orderId,stage,expectedVersion});
+const inv=async()=>ok(await read(A.token,'network')).inventory[0];
+let order1,order2,order3;
+await check('trade requires verified contact mapping',async()=>denied(await tr(A.token)));
+await check('advance negotiation with explicit evidence',async()=>{assert.equal(ok(await cmd(A.token,{kind:'relation-stage',relationId:relation,stage:'negotiating',expectedVersion:2,reason:'Fixture negotiation'})).version,3);});
+sql('-c',"insert into distribution_private.trade_producers values('"+a+"','"+A.id+"'); insert into distribution_private.trade_links(id,producer_scope,producer_owner,recipient_scope,recipient_owner,relation_id,product_id,valid_until) values('"+link+"','"+a+"','"+A.id+"','"+b+"','"+B.id+"','"+relation+"','"+p+"',now()+interval '1 day')");
+await check('same-scope peer denied trade',async()=>denied(await tr(B.token,a)));
+await check('recipient cannot read unoffered link',async()=>denied(await tr(B.token,b)));
+await check('anonymous trade access denied',async()=>denied(await tr(null,a)));
+await check('producer offers without leaking terms',async()=>{assert.equal(ok(await tc(A.token,cons('invite',1))).state,'offered');assert.equal(ok(await tr(B.token,b)).terms,null);});
+await check('producer cannot accept for recipient',async()=>denied(await tc(A.token,cons('accept',2))));
+await check('order before consent denied',async()=>denied(await tc(B.token,request(req1),b)));
+await check('recipient explicitly accepts',async()=>assert.equal(ok(await tc(B.token,cons('accept',2),b)).state,'accepted'));
+const agreed=ok(await tr(B.token,b)).terms;
+await check('authorized recipient sees exact B2B terms',async()=>{assert.equal(agreed.productId,p);assert.equal(agreed.version,2);assert.equal(agreed.currency,market==='UUID'?'EUR':'TND');assert.equal(agreed.minimumUnits,12);});
+await check('producer cannot create request for recipient',async()=>denied(await tc(A.token,request(req1))));
+await check('minimum quantity enforced',async()=>denied(await tc(B.token,request(req1,11),b)));
+await check('stale price rejected',async()=>denied(await tc(B.token,request(req1,12,1),b)));
+await check('order request snapshots price',async()=>{order1=ok(await tc(B.token,request(req1),b));assert.equal(order1.stage,'requested');assert.equal(order1.totalMinor,agreed.priceMinor*12);});
+await check('same request id is idempotent',async()=>assert.deepEqual(ok(await tc(B.token,request(req1),b)),order1));
+await check('request id reused with different quantity rejected',async()=>denied(await tc(B.token,request(req1,13),b)));
+await check('second request creates no reservation',async()=>{order2=ok(await tc(B.token,request(req2),b));assert.notEqual(order1.id,order2.id);assert.equal((await inv()).reserved,0);});
+await check('recipient cannot confirm',async()=>denied(await tc(B.token,transition(order1.id,'confirmed'),b)));
+let winner,loser;
+await check('concurrent confirmations cannot oversell',async()=>{const rr=await Promise.all([tc(A.token,transition(order1.id,'confirmed')),tc(A.token,transition(order2.id,'confirmed'))]);assert.equal(rr.filter(x=>x.status===200).length,1);rr.filter(x=>x.status!==200).forEach(denied);winner=rr[0].status===200?order1:order2;loser=rr[0].status===200?order2:order1;const i=await inv();assert.equal(i.onHand,15);assert.equal(i.reserved,12);assert.equal(i.available,3);});
+await check('stock cannot be reduced below reservations',async()=>{const i=await inv();denied(await cmd(A.token,stock(i.version,11)));assert.equal((await inv()).reserved,12);});
+await check('stale order transition denied',async()=>denied(await tc(A.token,transition(winner.id,'shipped',1))));
+await check('cancel frees reservation',async()=>{assert.equal(ok(await tc(A.token,transition(winner.id,'cancelled',2))).stage,'cancelled');assert.equal((await inv()).reserved,0);assert.equal((await inv()).onHand,15);});
+await check('second confirmation can now reserve',async()=>{assert.equal(ok(await tc(A.token,transition(loser.id,'confirmed'))).stage,'confirmed');assert.equal((await inv()).reserved,12);});
+await check('updated price does not change order snapshot',async()=>{assert.equal(ok(await cmd(A.token,offer(p,990,2))).version,3);const x=ok(await tr(B.token,b));assert.equal(x.terms.priceMinor,990);assert.equal(x.orders.find(y=>y.id===loser.id).unitPriceMinor,agreed.priceMinor);});
+await check('shipment decrements physical and reserved stock',async()=>{assert.equal(ok(await tc(A.token,transition(loser.id,'shipped',2))).stage,'shipped');const i=await inv();assert.equal(i.onHand,3);assert.equal(i.reserved,0);assert.equal(i.available,3);});
+await check('cannot ship twice',async()=>denied(await tc(A.token,transition(loser.id,'shipped',3))));
+await check('new order still allowed before withdrawal',async()=>{order3=ok(await tc(B.token,request(req3,12,3),b));assert.equal(order3.unitPriceMinor,990);});
+await check('recipient withdraws consent',async()=>{assert.equal(ok(await tc(B.token,cons('revoke',3),b)).state,'revoked');assert.equal(ok(await tr(B.token,b)).terms,null);});
+await check('withdrawal prevents new requests and confirmations',async()=>{denied(await tc(B.token,request(req3,12,3),b));denied(await tc(A.token,transition(order3.id,'confirmed')));});
+await check('historical order remains visible to participant after withdrawal',async()=>assert.equal(ok(await tr(B.token,b)).orders.length,3));
+await check('pending order can be cancelled after withdrawal',async()=>assert.equal(ok(await tc(A.token,transition(order3.id,'cancelled'))).stage,'cancelled'));
+await check('consent cannot silently reactivate',async()=>denied(await tc(A.token,cons('invite',4))));
+await check('no direct order table grants',()=>assert.equal(sql('-c',"select has_table_privilege('authenticated','distribution_private.trade_orders','SELECT,INSERT,UPDATE,DELETE')"),'f'));
+await check('trade helpers are not executable',()=>assert.equal(sql('-c',"select has_function_privilege('authenticated','distribution_private.trade_eligible("+ (market==='UUID'?'uuid':'text') +",uuid)','EXECUTE')"),'f'));
+
+await check('source archive hides offer',async()=>{sql('-c',`update public.${prefix}_boutique_products set status='archived' where id='${p}'`);assert.equal(ok(await read(A.token)).products.length,0);denied(await cmd(A.token,offer(p,900,3)));sql('-c',`update public.${prefix}_boutique_products set status='approved' where id='${p}'`);});
 await check('pilot disabled rejects same JWT',async()=>{sql('-c',`update distribution_private.pilots set enabled=false where owner_id='${A.id}'`);denied(await access(A.token));denied(await cmd(A.token,stock(1)));sql('-c',`update distribution_private.pilots set enabled=true where owner_id='${A.id}'`);});
 await check('professional grant revoked rejects same JWT',async()=>{sql('-c',`delete from public.${grantTable} where user_id='${A.id}' and ${scopeCol}='${a}'`);denied(await access(A.token));sql('-c',`insert into public.${grantTable}(user_id,${scopeCol}) values('${A.id}','${a}')`);});
 await check('real Auth session removed rejects old JWT',async()=>{sql('-c',`delete from auth.sessions where id='${uuid(claims.session_id)}' and user_id='${A.id}'`);denied(await read(A.token));denied(await cmd(A.token,stock(1)));});
