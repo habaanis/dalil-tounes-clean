@@ -1,3 +1,4 @@
+import './test-business-communications-reminder-transport.mjs';
 import './test-business-communications-reminder-route.mjs';
 import assert from 'node:assert/strict';
 import {recipientPlan,dailyActions,localMarketDay,preparationRecord} from '../src/lib/businessCommunications.mjs';
