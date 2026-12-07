@@ -6,7 +6,7 @@ export async function runCampaignLinksDatabase({brand,scope,owner,peer,other,gat
  const literal=v=>"'"+String(v).replaceAll("'","''")+"'";
  const privateSql=q=>sql('set role service_role; '+q).split('\n').at(-1);
  const call=(name,...args)=>privateSql('select '+schema+'.'+name+'('+args.map(literal).join(',')+');')==='t';
- const rows=where=>JSON.parse(privateSql("select coalesce(json_agg(q),'[]'::json) from (select code,scope_id::text as \"scopeId\",owner_id::text as \"ownerId\",target_id as \"targetId\",label,revoked_at is null as active from "+schema+".campaign_links where "+where+" order by created_at desc) q;")).map(r=>({...r,brand}));
+ const rows=where=>JSON.parse(privateSql("select coalesce(jsonb_agg(to_jsonb(q)),'[]'::jsonb) from (select code,scope_id::text as \"scopeId\",owner_id::text as \"ownerId\",target_id as \"targetId\",label,revoked_at is null as active from "+schema+".campaign_links where "+where+" order by created_at desc) q;")).map(r=>({...r,brand}));
  const find=async code=>rows('code='+literal(code))[0]||null;
  const repository={find,list:async c=>rows('owner_id='+literal(c.ownerId)+' and scope_id='+literal(c.scopeId)),create:async(c,r)=>call('create_campaign_link',r.code,c.scopeId,c.ownerId,r.targetId,r.label)?find(r.code):null,revoke:async(c,code)=>call('revoke_campaign_link',code,c.scopeId,c.ownerId)?find(code):null};
  let published=true,eligible=true,allow=true,identifier='exemple-fictif',product=true,n=0;
@@ -35,6 +35,8 @@ export async function runCampaignLinksDatabase({brand,scope,owner,peer,other,gat
  published=false;ok((await resolve(code)).status===404,'withdrawn publication cannot redirect');published=true;
  identifier='nouvelle-vitrine-fictive';ok((await resolve(code)).headers.get('location')===expected(),'same verified business route follows current publication');
  const p=await create({targetId:'product:'+productId,label:'Produit fictif'});ok(p.status==='created','approved product can have its own campaign');
+ const both=await manage('list');
+ ok(both.status==='ready'&&both.links.length===2&&both.links.some(x=>x.code===code)&&both.links.some(x=>x.code===p.link.code),'multiple private campaigns restored together');
  ok((await resolve(p.link.code)).headers.get('location')===(brand==='Dalil Tounes'?expected():expected()+'?boutiqueProduct='+productId),'uses existing brand product sharing semantics');
  product=false;ok((await resolve(p.link.code)).status===404,'removed product invalidates its campaign');product=true;
  eligible=false;ok((await resolve(code)).status===404,'removed business rights deny public link');eligible=true;
