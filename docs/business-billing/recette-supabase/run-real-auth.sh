@@ -40,7 +40,7 @@ done
 curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null
 # Reuse business fixtures. Real Auth exclusively owns its users and sessions.
 sed -E '/^CREATE ROLE /d; /^CREATE SCHEMA auth;/d; /^CREATE TABLE auth\./d; /^INSERT INTO auth\./d; /^INSERT INTO public\.(professional_profile_access|sample_profile_access) /d' "$fixture/00_fixture.sql" > "$RUNNER_TEMP/billing-auth-business-fixture.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/billing-auth-business-fixture.sql" -f "$fixture/10_candidate.sql" -f "$fixture/30_share_candidate.sql"
+psql -X -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/billing-auth-business-fixture.sql" -f "$fixture/10_candidate.sql" -f "$fixture/30_share_candidate.sql" -f "$fixture/50_order_candidate.sql" -f "$fixture/70_invoice_plan_candidate.sql"
 docker run --rm -d --name billing-rest-fixture --network host \
  -e PGRST_DB_URI="postgres://billing_fixture_authenticator:rest-fixture-only@127.0.0.1:$PGPORT/billing_auth_test" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \

@@ -1,4 +1,5 @@
 // Isolated recipe only. Reuses the verified draft gateway. No delivery, signing or fiscal API.
+import {planId,planRevision,validDeposits,calculateAllocation,validatePlan} from './billing-plan-contract.mjs';
 import { createSupabaseDraftRecipeGateway } from './supabase-draft-gateway.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id=v=>typeof v==='string'&&uuid.test(v);
@@ -26,13 +27,17 @@ const viewKeys=['title','lines','discountPercent','amounts','currency','revision
 const safe=x=>x.environment==='simulation'&&x.canIssue===false&&x.canTransmit===false&&revision(x.revision)&&Number.isSafeInteger(x.expiresAt);
 function validateSummary(x){return exact(x,summaryKeys)&&safe(x)&&id(x.shareId)&&['prepared','shared','accepted','refused','revoked','superseded','expired'].includes(x.status);}
 function validateView(x,currency){return exact(x,viewKeys)&&safe(x)&&x.currency===currency&&['shared','accepted','refused'].includes(x.status)&&typeof x.title==='string'&&x.title.length<=180&&typeof x.discountPercent==='string'&&Array.isArray(x.lines)&&x.lines.length<=100&&x.lines.every(l=>exact(l,['description','quantity','unitPrice'])&&typeof l.description==='string'&&typeof l.quantity==='string'&&typeof l.unitPrice==='string')&&exact(x.amounts,['lines','subtotalMinor','discountMinor','netMinor'])&&['subtotalMinor','discountMinor','netMinor'].every(k=>Number.isSafeInteger(x.amounts[k])&&x.amounts[k]>=0)&&Array.isArray(x.amounts.lines)&&x.amounts.lines.every(l=>exact(l,['description','quantity','unitPriceMinor','grossMinor'])&&typeof l.description==='string'&&typeof l.quantity==='string'&&Number.isSafeInteger(l.unitPriceMinor)&&Number.isSafeInteger(l.grossMinor));}
+const orderKeys=['orderId','quoteId','quoteRevision','ownerId','profileId','brand','currency','contactId','sourceRequestId','netMinor','acceptedAt','confirmedAt','status','environment','boutiqueOrderId','officialNumber','paymentStatus','canIssue','canTransmit'];
+function validateOrder(x,draft){
+ return exact(x,orderKeys)&&id(x.orderId)&&x.quoteId===draft.id&&x.quoteRevision===draft.revision&&x.ownerId===draft.ownerId&&x.profileId===draft.profileId&&x.brand===draft.brand&&x.currency===draft.currency&&id(x.contactId)&&x.contactId===draft.contactId&&(x.sourceRequestId===null||id(x.sourceRequestId))&&x.sourceRequestId===draft.sourceRequestId&&Number.isSafeInteger(x.netMinor)&&x.netMinor>=0&&x.netMinor===draft.amounts?.netMinor&&Number.isSafeInteger(x.acceptedAt)&&x.acceptedAt>0&&Number.isSafeInteger(x.confirmedAt)&&x.confirmedAt>=x.acceptedAt&&x.status==='confirmed_in_recipe'&&x.environment==='simulation'&&x.boutiqueOrderId===null&&x.officialNumber===null&&x.paymentStatus==='not_requested'&&x.canIssue===false&&x.canTransmit===false;
+}
 export function createSupabaseShareRecipeGateway(options={}){
  const {brand,localUrl,serviceKey,enabled=false,fetcher=globalThis.fetch,allowedOrigin}=options;
  // Constructor enforces loopback Supabase and separate keys, even when disabled.
  const draftGateway=createSupabaseDraftRecipeGateway(options);
  const prefix=brand==='fr'?'lienora':'dalil',currency=brand==='fr'?'EUR':'TND';
  async function rpc(kind,args){
-  let response,data;try{response=await fetcher(localUrl+'/rest/v1/rpc/'+prefix+'_billing_share_'+kind+'_recipe',{method:'POST',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',redirect:'error'});data=await response.json();}catch{fail(503,'UNAVAILABLE');}
+  let response,data;try{response=await fetcher(localUrl+'/rest/v1/rpc/'+prefix+'_billing_'+(['order','invoice_plan'].includes(kind)?kind:'share_'+kind)+'_recipe',{method:'POST',headers:{apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',redirect:'error'});data=await response.json();}catch{fail(503,'UNAVAILABLE');}
   if(!response.ok){const m={'42501':[403,'ACCESS_DENIED'],'22023':[422,'INVALID_REQUEST'],'23505':[409,'CONFLICT'],'P0002':[404,'UNAVAILABLE_LINK']};fail(...(m[data?.code]??[503,'UNAVAILABLE']));}
   return data;
  }
@@ -43,12 +48,38 @@ export function createSupabaseShareRecipeGateway(options={}){
   // The same JWT has just been checked by Auth and the draft RPC checked its live session.
   let claims;try{const b=authorization.slice(7).split('.')[1];claims=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(b.length/4)*4,'=')),c=>c.charCodeAt(0))));}catch{fail(401,'SESSION_REQUIRED');}
   if(!id(claims?.session_id)||envelope.scope?.ownerId!==claims.sub||envelope.scope?.brand!==brand||envelope.scope?.profileId!==p.profileId||envelope.result?.id!==p.draftId)fail(503,'UNAVAILABLE');
-  return {actor:claims.sub,session:claims.session_id};
+  return {actor:claims.sub,session:claims.session_id,draft:envelope.result};
  }
  return async function handle(req){try{
   if(enabled!==true)fail(404,'NOT_FOUND');if(req.method!=='POST')fail(405,'METHOD_NOT_ALLOWED');
   const origin=req.headers.get('origin');if((origin&&origin!==allowedOrigin)||req.headers.get('sec-fetch-site')==='cross-site')fail(403,'ACCESS_DENIED');
   const p=await body(req);let result;
+  if(p?.kind==='owner'&&['plan_status','save_plan'].includes(p.action)){
+   const save=p.action==='save_plan';const keys=['kind','action','profileId','draftId',...(save?['orderId','expectedPlanRevision','operationId','depositsMinor','confirmed']:[])];
+   if(!exact(p,keys)||!id(p.draftId)||(save&&(!planId(p.orderId)||!planId(p.operationId)||!planRevision(p.expectedPlanRevision)||p.expectedPlanRevision===1000||!validDeposits(p.depositsMinor)||p.confirmed!==true)))fail(400,'INVALID_REQUEST');
+   const identity=await verified(req,p);const args={p_actor:identity.actor,p_session:identity.session,p_scope:p.profileId};
+   const order=await rpc('order',{...args,p_action:'read',p_input:{draftId:p.draftId}});
+   if(order===null)fail(409,'CONFLICT');if(!validateOrder(order,identity.draft))fail(503,'UNAVAILABLE');
+   if(save){if(order.orderId!==p.orderId)fail(409,'CONFLICT');try{calculateAllocation(order.netMinor,p.depositsMinor);}catch{fail(422,'INVALID_REQUEST');}}
+   const input={draftId:p.draftId,...(save?{orderId:p.orderId,expectedPlanRevision:p.expectedPlanRevision,operationId:p.operationId,depositsMinor:p.depositsMinor,confirmed:true}:{})};
+   result=await rpc('invoice_plan',{...args,p_action:save?'save':'read',p_input:input});
+   if(!(result===null&&!save)&&!validatePlan(result,order,save?p:undefined))fail(503,'UNAVAILABLE');
+   const after=await verified(req,p);if(after.actor!==identity.actor||after.session!==identity.session||!validateOrder(order,after.draft))fail(403,'ACCESS_DENIED');
+   return reply(200,{ok:true,environment:'simulation',result});
+  }
+  if(p?.kind==='owner'&&['convert_order','order_status'].includes(p.action)){
+   const convert=p.action==='convert_order';const keys=['kind','action','profileId','draftId',...(convert?['expectedRevision','confirmed']:[])];
+   if(!exact(p,keys)||!id(p.draftId)||(convert&&(!revision(p.expectedRevision)||p.confirmed!==true)))fail(400,'INVALID_REQUEST');
+   const identity=await verified(req,p);
+   if(convert&&identity.draft.revision!==p.expectedRevision)fail(409,'CONFLICT');
+   const input={draftId:p.draftId,...(convert?{expectedRevision:p.expectedRevision,confirmed:true}:{})};
+   result=await rpc('order',{p_actor:identity.actor,p_session:identity.session,p_scope:p.profileId,p_action:convert?'convert':'read',p_input:input});
+   if(!(result===null&&!convert)&&!validateOrder(result,identity.draft))fail(503,'UNAVAILABLE');
+   const after=await verified(req,p);
+   if(after.actor!==identity.actor||after.session!==identity.session||after.draft.revision!==identity.draft.revision)fail(403,'ACCESS_DENIED');
+   if(result!==null&&!validateOrder(result,after.draft))fail(503,'UNAVAILABLE');
+   return reply(200,{ok:true,environment:'simulation',result});
+  }
   if(p?.kind==='owner'){
    const keys=['kind','action','profileId','draftId'];
    if(p.action==='prepare')keys.push('expectedRevision');else if(p.action==='mark_shared')keys.push('shareId','confirmed');else if(p.action==='revoke')keys.push('shareId');else if(p.action!=='status')fail(400,'INVALID_REQUEST');
