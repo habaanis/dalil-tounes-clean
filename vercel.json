@@ -683,7 +683,8 @@
     "deploymentEnabled": {
       "recette/business-billing-storage-20261207": false,
       "recette/business-billing-share-20261207": false,
-      "recette/business-billing-order-20261207": false
+      "recette/business-billing-order-20261207": false,
+      "recette/business-billing-fiscal-20261207": false
     }
   }
 }
