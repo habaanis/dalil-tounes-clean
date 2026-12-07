@@ -55,4 +55,8 @@ psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/20-publ
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-liens/30-publication-reader.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/50-request-limits.sql
 psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/60-pilot-runtime.sql
+# Mirror only the observed columns needed for manual preparation, using fictitious records.
+psql -X -v ON_ERROR_STOP=1 -c "alter table public.dalil_business_connect_contacts add column email text,add column phone text; alter table public.entreprise add column nom text"
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/10-cycle-consentement.sql
+psql -X -v ON_ERROR_STOP=1 -f docs/business-communications/recette-autorisations/70-manual-runtime.sql
 node scripts/test-business-communications-auth.mjs

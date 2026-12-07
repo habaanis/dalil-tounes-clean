@@ -1,7 +1,9 @@
 // Real loopback HTTP, real fixture Auth/SQL. No external push provider or live deployment.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {destinationKey} from '../docs/business-communications/recette-autorisations/server/individualPreparation.mjs';
+import {consentTokenHash} from '../docs/business-communications/recette-autorisations/server/consentLifecycle.mjs';
 import {createPilotRuntime} from '../docs/business-communications/recette-autorisations/server/pilotRuntime.mjs';
 import {createPilotSqlQueries} from '../docs/business-communications/recette-autorisations/server/pilotSqlAdapter.mjs';
 import {createCommunicationsPilotClient} from '../src/lib/businessCommunicationsPilotClient.mjs';
@@ -109,8 +111,53 @@ export async function runPilotRuntime({brand,scope,otherScope,owner,other,gate,s
   ok(stale.selected===1&&stale.blocked===1&&sends===1,'subscription rotation between read and reservation stops stale send');
   ok((await fetch(base+'/api/communications/worker',{method:'POST'})).status===404,'worker not exposed through browser HTTP');
   sql('update public.'+prefix+'_business_connect_contacts set follow_up=null where id='+lit(contact)+';');
+  // Trusted consent fixtures only. There is deliberately no route for positive-consent acquisition.
+  const consentSecret=randomBytes(32),withdrawalSecret=randomBytes(32),noticeVersion='communications-fixture-v1';
+  const manualConfig={recipientEnabled:true,manualEnabled:true,recipientRouteVerified:true,secret:consentSecret,withdrawalSecret,noticeVersion};
+  const manualOptions={...options,scopeId:scope,enabled:true,manualConfig};
+  active=createPilotRuntime(manualOptions);
+  const manual=ownerTransport.prepareManual;
+  const recipient=async payload=>fetch(base+'/consentement/action',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const contactId=randomUUID(),email='manual-recipient@fictional.test',phone='+21600000000';
+  sql('insert into public.dalil_business_connect_contacts(id,scope_id,name,email,phone) values('+[contactId,scope,'Fictif recette manuelle',email,phone].map(lit).join(',')+');');
+  sql('insert into public.entreprise(id,nom) values('+[scope,'Entreprise fictive de recette'].map(lit).join(',')+') on conflict(id) do update set nom=excluded.nom;');
+  const page=await fetch(base+'/consentement?lang=fr');ok(page.status===200&&(await page.text()).includes('Vos préférences de communication')&&page.headers.get('cache-control')?.includes('no-store'),'real HTTP serves withdrawal screen');
+  const closed=createPilotRuntime({...manualOptions,manualConfig:{...manualConfig,recipientRouteVerified:false}});
+  ok((await closed.handle(new Request(origin+'/api/communications/manual',{method:'POST',headers:{Origin:browser}}))).status===404,'manual composer route absent until recipient route verified');
+  for(const channel of ['email','whatsapp']){
+   const draftId=randomUUID(),coordinate=channel==='email'?email:phone;
+   const created=await owner.client.rpc(prefix+'_communications_create_draft',{p_id:draftId,p_scope:scope,p_title:'Offre fictive',p_body:'Message fictif sans envoi.',p_channel:channel,p_purpose:'marketing',p_contact_ids:[contactId]});
+   assert.equal(created.error,null,'fixture draft creation failed');
+   const request={operation:'inspect',draftId,revision:1,language:'fr'};
+   await assert.rejects(()=>manual(request));ok(true,'manual '+channel+' blocked before stored consent');
+   const confirmToken=randomBytes(32).toString('base64url'),withdrawToken=randomBytes(32).toString('base64url');
+   const key=destinationKey({secret:consentSecret,brand,scope,channel,coordinate}),confirmHash=consentTokenHash(consentSecret,brand,'confirm',confirmToken),withdrawHash=consentTokenHash(consentSecret,brand,'withdraw',withdrawToken);
+   // Direct private fixture calls stand in for a trusted recipient flow, not a real user consent.
+   assert.equal(call('service_role','start_consent_challenge',[scope,contactId,channel,key,noticeVersion,confirmHash,withdrawHash]),true);
+   assert.equal(call('service_role','confirm_consent_challenge',[confirmHash,key,noticeVersion,true]),true);
+   const preview=await manual(request);
+   ok(preview.status==='ready'&&preview.sent===false&&preview.deliveryVerified===false&&preview.body.includes('/consentement?lang=fr#withdraw.')&&!JSON.stringify(preview).includes(key),'stored proof authorizes private '+channel+' preview');
+   const open=await manual({...request,operation:'open',explicit:true,receipt:preview.receipt});
+   ok(open.status==='composer-ready'&&open.sent===false&&open.deliveryVerified===false&&open.url.startsWith(channel==='email'?'mailto:':'https://wa.me/'),'manual '+channel+' composer only, no send');
+   ok((await post('manual',{...request,scopeId:scope},other)).status===403,'other owner cannot inspect '+channel+' draft');
+   const token=preview.body.split('#withdraw.')[1];
+   const inspect={operation:'inspect',action:'withdraw',value:token};
+   const confirmation=await recipient(inspect);assert.equal(confirmation.status,200);const receipt=await confirmation.json();
+   ok(receipt.status==='ready'&&receipt.channel===channel&&receipt.businessName==='Entreprise fictive de recette'&&!JSON.stringify(receipt).includes(key),'recipient sees only withdrawal descriptor for '+channel);
+   const before=await recipient({operation:'inspect',action:'confirm',value:confirmToken});
+   ok(before.status===400,'no public acquisition route for '+channel);
+   // Withdrawal must survive the professional module or pilot being disabled.
+   active=createPilotRuntime({...manualOptions,enabled:false,manualConfig:{...manualConfig,manualEnabled:false}});
+   sql('update public.dalil_communications_pilots set enabled=false where scope_id='+lit(scope)+';');
+   try{
+    const withdrawn=await recipient({...inspect,operation:'apply',explicit:true,receipt:receipt.receipt});
+    assert.equal(withdrawn.status,200);ok((await withdrawn.json()).status==='withdrawn','explicit '+channel+' withdrawal works even when pilot paused');
+   }finally{sql('update public.dalil_communications_pilots set enabled=true where scope_id='+lit(scope)+';');active=createPilotRuntime(manualOptions);}
+   await assert.rejects(()=>manual({...request,operation:'open',explicit:true,receipt:preview.receipt}));ok(true,'previous '+channel+' preview rejected after withdrawal');
+  }
   const deny=(role,q)=>{try{sql('set role '+role+'; '+q);return false}catch{return true}};
   ok(deny('authenticated','select '+schema+'.pilot_due_reminders('+lit(scope)+',5);')&&deny('service_role','select '+schema+'.set_reminder_optin('+[scope,owner.id,session,endpoint,key,secret,true,'communications-reminders-v1'].map(lit).join(',')+');'),'no browser scheduler and no worker self-consent');
+  ok(deny('authenticated','select '+schema+'.pilot_manual_base('+[scope,owner.id,session,randomUUID()].map(lit).join(',')+');')&&deny('anon','select * from '+schema+'.consent_challenges;'),'private evidence and draft reader inaccessible to browser roles');
  }finally{await new Promise(resolve=>server.close(resolve));}
  console.log(n+' composed pilot runtime assertions passed');
 }

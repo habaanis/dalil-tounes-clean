@@ -13,7 +13,7 @@ export function createPilotSqlQueries({brand,scopeId,database,servicePool,regist
   read_boutique_results:[[S,U,U],0],pilot_due_reminders:[[S,I],0],
   claim_daily_reminder:[[S,U,U],0],pilot_begin_reminder:[[U,S,U,U,U,T,T,T],1],
   ack_daily_reminder:[[U,T],null],read_reminder_device:[[S,U,U,U],0],
-  pilot_session_active:[[S,U,U],0]
+  pilot_session_active:[[S,U,U],0],pilot_manual_base:[[S,U,U,U],0],pilot_manual_snapshot:[[S,U,U,U,T,T,T],0],pilot_manual_challenge:[[S,U],0],pilot_withdraw_descriptor:[[S,T],0],pilot_withdraw_consent:[[S,T],0]
  };
  const registrar={set_reminder_optin:[[S,U,U,T,T,T,B,T],0],reminder_optin_status:[[S,U,U,T,T,T],0]};
  const make=(pool,role,operations)=>async(name,args)=>{

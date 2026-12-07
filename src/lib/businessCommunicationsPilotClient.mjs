@@ -4,7 +4,8 @@ const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 const fields={
  campaigns:{list:['operation','scopeId'],create:['operation','scopeId','targetId','label'],revoke:['operation','scopeId','code']},
  reminders:{status:['operation','scopeId','endpoint','p256dh','auth'],set:['operation','scopeId','endpoint','p256dh','auth','enabled','noticeVersion']},
- results:{read:['operation','scopeId']}
+ results:{read:['operation','scopeId']},
+ manual:{inspect:['operation','scopeId','draftId','revision','language'],open:['operation','scopeId','draftId','revision','language','receipt','explicit']}
 };
 export function createCommunicationsPilotClient({brand,scopeId,ownerId,apiOrigin,browserOrigin,getClient,enabled=false,allowLoopback=false,fetchImpl=globalThis.fetch}){
  if(!Object.hasOwn(origins,brand)||!uuid(scopeId)||!uuid(ownerId)||typeof getClient!=='function'||typeof fetchImpl!=='function')throw Error('invalid-context');
@@ -27,5 +28,7 @@ export function createCommunicationsPilotClient({brand,scopeId,ownerId,apiOrigin
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||!Object.hasOwn(value,'data'))throw Error('unconfirmed');
   return value.data;
  };}
- return Object.freeze({campaignCommand:command('campaigns'),reminderCommand:command('reminders'),orderResultsCommand:command('results')});
+ const manual=command('manual');
+ const prepareManual=request=>{if(!request||typeof request!=='object'||Array.isArray(request)||Object.hasOwn(request,'scopeId'))return Promise.reject(Error('invalid-request'));return manual({...request,scopeId});};
+ return Object.freeze({campaignCommand:command('campaigns'),reminderCommand:command('reminders'),orderResultsCommand:command('results'),prepareManual});
 }
