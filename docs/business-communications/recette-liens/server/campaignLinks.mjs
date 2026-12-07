@@ -1,4 +1,4 @@
-// Candidate server only: own-domain, revocable campaign links, no external URLs or tracking.
+// Candidate server only: own-domain links, aggregate authorized redirects, no individual tracking.
 import {randomBytes} from 'node:crypto';
 import {publishedShareOptions} from '../../../../src/lib/businessCommunicationsSharing.mjs';
 const domains={'Dalil Tounes':'https://dalil-tounes.com','Lienora France':'https://lienora.fr'};
@@ -8,11 +8,11 @@ const targetOk=v=>typeof v==='string'&&(/^(showcase|catalogue)$/.test(v)||/^(pro
 const labelOk=v=>typeof v==='string'&&v.trim().length>0&&v.length<=80&&!Array.from(v).some(c=>{const n=c.charCodeAt(0);return n<32||n===127});
 const reserved=new Set('administration-demandes espace-client suivi-client preview preview-ouverture-adelaide demo demo-technique atelier-martin qr c api consentement contact tarifs notre-concept diagnostic choisir-ma-vitrine creer-ma-vitrine demande-informations paiement preparer-ma-vitrine regler-mon-solde merci confidentialite politique-confidentialite cookies mentions-legales conditions-generales conditions-generales-de-vente devenir-partenaire donner-mon-avis partager-lienora decouvrir-la-vitrine-business aux-saveurs-danis-portfolio-demo'.split(' '));
 const blocked=()=>({status:'blocked'});
-const own=(r,c)=>r&&r.brand===c.brand&&r.ownerId===c.ownerId&&r.scopeId===c.scopeId&&codeOk(r.code)&&targetOk(r.targetId)&&labelOk(r.label)&&typeof r.active==='boolean';
+const own=(r,c)=>r&&r.brand===c.brand&&r.ownerId===c.ownerId&&r.scopeId===c.scopeId&&codeOk(r.code)&&targetOk(r.targetId)&&labelOk(r.label)&&typeof r.active==='boolean'&&Number.isSafeInteger(r.redirectCount)&&r.redirectCount>=0&&r.redirectCount<=1000000000000;
 const headers={'Cache-Control':'no-store, max-age=0','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"};
 const missing=()=>new Response('Lien indisponible / Link unavailable',{status:404,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
 export function createCampaignLinks({brand,verifySession,repository,readPublication,allowRequest,clock=()=>Date.now()}){
- if(!Object.hasOwn(domains,brand)||typeof verifySession!=='function'||!repository||typeof readPublication!=='function'||typeof allowRequest!=='function')throw Error('invalid-context');
+ if(!Object.hasOwn(domains,brand)||typeof verifySession!=='function'||!repository||typeof repository.recordRedirect!=='function'||typeof readPublication!=='function'||typeof allowRequest!=='function')throw Error('invalid-context');
  const origin=domains[brand];
  const verified=c=>c&&c.brand===brand&&uuid(c.ownerId)&&uuid(c.scopeId)&&c.sessionVerified===true&&c.anonymous===false&&c.enabled===true&&c.connectEnabled===true;
  async function destination(row){
@@ -22,7 +22,7 @@ export function createCampaignLinks({brand,verifySession,repository,readPublicat
   if(brand==='Lienora France'&&reserved.has(String(snapshot.profile.identifier).toLowerCase()))return null;
   return publishedShareOptions({brand,scopeId:row.scopeId,profile:snapshot.profile,catalogue:snapshot.catalogue,instant:new Date(clock()).toISOString()}).find(o=>o.id===row.targetId)?.url||null;
  }
- const safeRow=r=>({code:r.code,label:r.label,targetId:r.targetId,active:r.active,url:r.active?origin+'/c/'+r.code:null});
+ const safeRow=r=>({code:r.code,label:r.label,targetId:r.targetId,active:r.active,url:r.active?origin+'/c/'+r.code:null,redirectCount:r.redirectCount});
  return Object.freeze({
   async manage(request,authContext){
    try{
@@ -58,6 +58,9 @@ export function createCampaignLinks({brand,verifySession,repository,readPublicat
     const location=await destination(row);if(!location)return missing();
     const current=await repository.find(match[1]);
     if(!current||current.active!==true||current.code!==row.code||current.brand!==brand||current.scopeId!==row.scopeId||current.ownerId!==row.ownerId||current.targetId!==row.targetId)return missing();
+    // Atomic increment checks the active link and business rights again.
+    // Count generated redirects, never unique visitors, arrivals or sales.
+    if(await repository.recordRedirect({brand,code:row.code,scopeId:row.scopeId,ownerId:row.ownerId,targetId:row.targetId})!==true)return missing();
     return new Response(null,{status:302,headers:{...headers,Location:location}});
    }catch{return missing();}
   }
