@@ -3,7 +3,7 @@ const brands={'Dalil Tounes':{prefix:'dalil',scopeType:'text'},'Lienora France':
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const text=v=>typeof v==='string'&&v.length<=65536&&!v.includes('\0');
 const valid=(type,v)=>type==='uuid'?uuid(v):type==='integer'?Number.isSafeInteger(v):type==='boolean'?typeof v==='boolean':text(v);
-export function createPilotSqlQueries({brand,scopeId,database,servicePool,registrarPool}){
+export function createPilotSqlQueries({brand,scopeId,database,servicePool,registrarPool,hostedRegistration=false}){
  if(!Object.hasOwn(brands,brand)||!uuid(scopeId)||typeof database!=='string'||!database||!servicePool||!registrarPool||servicePool===registrarPool||typeof servicePool.connect!=='function'||typeof registrarPool.connect!=='function')throw Error('invalid-context');
  const {prefix,scopeType:S}=brands[brand],U='uuid',T='text',B='boolean',I='integer';
  const service={
@@ -15,7 +15,8 @@ export function createPilotSqlQueries({brand,scopeId,database,servicePool,regist
   ack_daily_reminder:[[U,T],null],read_reminder_device:[[S,U,U,U],0],
   pilot_session_active:[[S,U,U],0],pilot_manual_base:[[S,U,U,U],0],pilot_manual_snapshot:[[S,U,U,U,T,T,T],0],pilot_manual_challenge:[[S,U],0],pilot_withdraw_descriptor:[[S,T],0],pilot_withdraw_consent:[[S,T],0]
  };
- const registrar={set_reminder_optin:[[S,U,U,T,T,T,B,T],0],reminder_optin_status:[[S,U,U,T,T,T],0]};
+ if(hostedRegistration===true)Object.assign(service,{issue_reminder_registration_proof:[[S,U,U,T,T,T,B,T],0],confirm_reminder_registration:[[S,U,U,T,T,T,B,U],0],hosted_reminder_optin_status:[[S,U,U,T,T,T],0]});
+ const registrar=hostedRegistration===true?{consume_reminder_registration_proof:[[S,U],0]}:{set_reminder_optin:[[S,U,U,T,T,T,B,T],0],reminder_optin_status:[[S,U,U,T,T,T],0]};
  const make=(pool,role,operations)=>async(name,args)=>{
   if(!Object.hasOwn(operations,name)||!Array.isArray(args))throw Error('operation-denied');
   const [signature,index]=operations[name];
@@ -37,5 +38,17 @@ export function createPilotSqlQueries({brand,scopeId,database,servicePool,regist
    throw Error('private-query-unavailable');
   }finally{connection.release(destroy);}
  };
- return Object.freeze({queryService:make(servicePool,'service_role',service),queryRegistrar:make(registrarPool,prefix+'_reminder_registrar',registrar)});
+ const queryService=make(servicePool,'service_role',service);
+ const privateRegistrar=make(registrarPool,prefix+(hostedRegistration===true?'_hosted_reminder_registrar':'_reminder_registrar'),registrar);
+ if(hostedRegistration!==true)return Object.freeze({queryService,queryRegistrar:privateRegistrar});
+ const queryRegistrar=async(name,args)=>{
+  if(!Array.isArray(args)||args[0]!==scopeId)throw Error('invalid-arguments');
+  if(name==='reminder_optin_status')return queryService('hosted_reminder_optin_status',args);
+  if(name!=='set_reminder_optin'||args.length!==8||args[7]!=='communications-reminders-v1')throw Error('operation-denied');
+  const proof=await queryService('issue_reminder_registration_proof',args);
+  if(!uuid(proof))return false;
+  if(await privateRegistrar('consume_reminder_registration_proof',[scopeId,proof])!==true)return false;
+  return await queryService('confirm_reminder_registration',[...args.slice(0,7),proof])===true;
+ };
+ return Object.freeze({queryService,queryRegistrar});
 }
