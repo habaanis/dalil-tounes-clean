@@ -1,3 +1,4 @@
+import {runHostedWorkerCapabilityDatabase} from './test-business-communications-worker-capability-db.mjs';
 import {runHostedRegistrationDatabase} from './test-business-communications-hosted-registration-db.mjs';
 import {runPilotRuntime} from './test-business-communications-pilot-runtime.mjs';
 import {runCommunicationsRequestLimits} from './test-business-communications-request-limits-db.mjs';
@@ -109,3 +110,5 @@ await runCommunicationsRequestLimits({brand,sql});
 await runPilotRuntime({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token,client:again},other:c,gate,sql,serviceClient:sdk(serviceKey),anonClient:sdk()});
 
 await runHostedRegistrationDatabase({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},gate,sql});
+
+runHostedWorkerCapabilityDatabase({brand,scope,sql});
