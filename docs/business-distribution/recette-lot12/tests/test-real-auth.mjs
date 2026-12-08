@@ -27,6 +27,27 @@ const A=await signup('owner-a'),B=await signup('owner-b');
 const claims=JSON.parse(Buffer.from(A.token.split('.')[1],'base64url').toString());uuid(claims.session_id);assert.equal(claims.sub,A.id);
 assert.equal(sql('-c','select current_database()'),'distribution_auth_test_'+lower);
 sql('-v','owner_a='+A.id,'-v','owner_b='+B.id,'-f',fileURLToPath(new URL('../sql/checks_'+lower+'.sql',import.meta.url)));
+
+/* Lot 21: exact first-install closure, then a single explicit pilot, before full fixture regression. */
+const gateState=(mode,scope=null,owner=null,publicEnabled=false)=>{
+ assert(['closed','single_pilot','fixture_network'].includes(mode));assert(typeof publicEnabled==='boolean');
+ const sc=scope===null?'NULL':"'"+uuid(scope)+"'", ow=owner===null?'NULL':"'"+uuid(owner)+"'";
+ assert.equal(sql('-c',`update distribution_private.release_gate set mode='${mode}',scope_id=${sc},owner_id=${ow},public_enabled=${publicEnabled} where singleton returning mode`).split('\n')[0],mode);
+};
+await check('initial installation remains closed and unlisted',()=>assert.equal(sql('-c',"select mode||':'||public_enabled||':'||(scope_id is null and owner_id is null) from distribution_private.release_gate"),'closed:false:true'));
+await check('all new private tables RLS protected without direct role privileges',()=>assert.equal(sql('-c',"select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='distribution_private' and c.relkind='r' and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') or has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') or has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'))"),'0'));
+await check('legacy default grants removed from all distribution routines for service role',()=>assert.equal(sql('-c',`select count(*) from pg_proc f join pg_namespace n on n.oid=f.pronamespace where (n.nspname='distribution_private' or (n.nspname='public' and left(f.proname,length('${prefix}_distribution_'))='${prefix}_distribution_')) and has_function_privilege('service_role',f.oid,'EXECUTE')`),'0'));
+await check('release controls cannot be called by API roles',()=>assert.equal(sql('-c',"select count(*) from pg_proc f join pg_namespace n on n.oid=f.pronamespace where n.nspname='distribution_private' and left(f.proname,8)='release_' and (has_function_privilege('authenticated',f.oid,'EXECUTE') or has_function_privilege('anon',f.oid,'EXECUTE'))"),'0'));
+const blockedEndpoints=[['access',{}],['read',{p_resource:'workspace'}],['command',{p_command:offer()}],['trade_list',{}],['trade_read',{p_link:c}],['trade_command',{p_command:{}}],['deposit_read',{p_link:c}],['deposit_command',{p_command:{}}],['agency_read',{}],['agency_command',{p_command:{}}],['referral_read',{}],['referral_command',{p_command:{}}],['outlet_read',{}],['outlet_command',{p_command:{}}]];
+for(const [endpoint,params] of blockedEndpoints)await check('closed gate denies '+endpoint,async()=>{const r=await rpc(endpoint,A.token,{p_scope:a,...params});assert.equal(r.data?.code,'42501');assert([401,403].includes(r.status));});
+await check('closed gate exposes no public point',async()=>assert.deepEqual(ok(await rpc('outlet_public',null,{p_scope:a,p_product:p})),[]));
+await check('a single explicitly selected pilot can access existing catalogue',async()=>{gateState('single_pilot',a,A.id);assert.equal(ok(await access(A.token)).ownerId,A.id);assert.equal(ok(await read(A.token)).products.length,1);});
+await check('second authorized user of same company cannot enter exclusive pilot',async()=>{assert.equal((await access(B.token,a)).data?.code,'42501');assert.equal((await cmd(B.token,offer(),a)).data?.code,'42501');});
+await check('other company pilot remains inaccessible',async()=>{assert.equal((await access(B.token,b)).data?.code,'42501');});
+await check('single pilot cannot enable public map',()=>{sql('-c',"DO $$ BEGIN BEGIN UPDATE distribution_private.release_gate SET public_enabled=true; RAISE EXCEPTION 'must reject'; EXCEPTION WHEN check_violation THEN NULL; END; END $$;");assert.equal(sql('-c','select public_enabled from distribution_private.release_gate'),'f');});
+await check('missing gate fails closed',async()=>{sql('-c','delete from distribution_private.release_gate where singleton');assert.equal((await access(A.token)).data?.code,'42501');assert.deepEqual(ok(await rpc('outlet_public',null,{p_scope:a,p_product:p})),[]);sql('-c','insert into distribution_private.release_gate(singleton) values(true)');});
+await check('fixture network mode allows original regression suite only in the disposable database',()=>gateState('fixture_network',null,null,true));
+
 await check('real auth user',async()=>assert.equal(ok(await auth('/user',A.token)).id,A.id));
 await check('owner access',async()=>assert.deepEqual(ok(await access(A.token)),{status:'allowed',enabled:true,market,scopeId:a,ownerId:A.id}));
 await check('other enterprise denied',async()=>denied(await access(A.token,b)));
@@ -244,6 +265,16 @@ const browser=await runNativeBrowser({market:market==='UUID'?'FR':'TN',anonKey:j
 for(const label of browser.checks)await check('native browser '+label,()=>{});
 await check('browser writes confirmed by independent server read',async()=>{const w=ok(await read(A.token));assert.equal(w.products[0].b2b.priceMinor,991);assert.equal(w.products[0].b2b.version,4);assert.equal(sql('-c','select count(*) from distribution_private.relations'),beforeBrowserRelations);assert.equal(ok(await pub()).length,1);assert.equal((await ov()).published,true);});
 console.log('NATIVE_BROWSER_TRAFFIC '+market+' '+JSON.stringify(browser.requests));
+
+/* Closing a real populated test network preserves quantities and transaction history. */
+const commerceSnapshot=()=>sql('-c',"select jsonb_build_array((select jsonb_agg(to_jsonb(t) order by t.id) from distribution_private.trade_orders t),(select jsonb_agg(to_jsonb(t) order by t.id) from distribution_private.deposits t),(select jsonb_agg(to_jsonb(t) order by t.scope_id,t.owner_id,t.product_id) from distribution_private.inventory t),(select jsonb_agg(to_jsonb(t) order by t.scope_id,t.owner_id,t.product_id) from distribution_private.offers t))");
+const beforeStop=commerceSnapshot();
+await check('emergency close denies the same active owner JWT',async()=>{gateState('closed');assert.equal((await access(A.token)).data?.code,'42501');assert.equal((await cmd(A.token,stock(1))).data?.code,'42501');assert.equal((await tr(B.token,b)).data?.code,'42501');});
+await check('emergency close removes published point immediately on server',async()=>assert.deepEqual(ok(await pub()),[]));
+await check('emergency close preserves stocks orders deposits and offers exactly',()=>assert.equal(commerceSnapshot(),beforeStop));
+await check('reopening fixture network does not silently republish prior point',async()=>{gateState('fixture_network',null,null,true);assert.equal(ok(await access(A.token)).ownerId,A.id);assert.deepEqual(ok(await pub()),[]);const x=await ov();assert.equal(x.recipientApproved,false);assert.equal(x.producerApproved,false);denied(await op(A.token,'publish',x.version));});
+await check('fresh dual agreement is required after reopening',async()=>{await approveAndPublish();assert.equal(ok(await pub()).length,1);assert.equal(commerceSnapshot(),beforeStop);});
+
 
 await check('recipient withdraws consent',async()=>{assert.equal(ok(await tc(B.token,cons('revoke',3),b)).state,'revoked');assert.equal(ok(await tr(B.token,b)).terms,null);});
 await check('withdrawal prevents new requests and confirmations',async()=>{denied(await tc(B.token,request(req3,12,3),b));denied(await tc(A.token,transition(order3.id,'confirmed')));});

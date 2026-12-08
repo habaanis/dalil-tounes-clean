@@ -5,6 +5,7 @@ on:
     branches: [recette/distribution-auth-20261207]
     paths:
       - 'docs/business-distribution/recette-lot12/**'
+      - 'src/components/business-distribution/**'
       - '.github/workflows/distribution-auth-isolated.yml'
 permissions:
   contents: read

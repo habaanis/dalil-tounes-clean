@@ -47,11 +47,16 @@ docker run --rm -d --name "$name" --network host \
 for i in $(seq 1 60); do curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/fixture_$lower.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$root/sql/schema_$lower.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$root/sql/trade_$lower.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$root/sql/deposit_$lower.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$root/sql/agency_$lower.sql"
-psql -X -v ON_ERROR_STOP=1 -f "$root/sql/outlets_$lower.sql"
+psql -X -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO anon,authenticated,service_role; ALTER DEFAULT PRIVILEGES GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO anon,authenticated,service_role;"
+node "$root/ci/build-install.mjs" "$lower" --fail-at-end | psql -X -v ON_ERROR_STOP=1 > /tmp/distribution-install-failure-$lower-$$.log 2>&1 && { echo 'unexpected installation success'; exit 1; }
+grep -q 'division by zero' "/tmp/distribution-install-failure-$lower-$$.log" || { tail -n 25 "/tmp/distribution-install-failure-$lower-$$.log"; exit 1; }
+rm -f "/tmp/distribution-install-failure-$lower-$$.log"
+[[ $(psql -X -Atc "select count(*) from pg_namespace where nspname='distribution_private'") == 0 ]]
+[[ $(psql -X -Atc "select count(*) from pg_proc f join pg_namespace n on n.oid=f.pronamespace where n.nspname='public' and (left(f.proname,19)='dalil_distribution_' or left(f.proname,20)='sample_distribution_' or left(f.proname,21)='lienora_distribution_')") == 0 ]]
+[[ $(psql -X -Atc "select count(*) from pg_trigger where tgname in ('outlet_grant_changed','outlet_connect_changed','outlet_profile_changed','outlet_product_changed','outlet_contact_changed')") == 0 ]]
+echo 'ATOMIC INSTALL ROLLBACK PASS'
+node "$root/ci/build-install.mjs" "$lower" | psql -X -v ON_ERROR_STOP=1
+echo 'ATOMIC CLOSED INSTALL PASS'
 docker run --rm -d --name "$rest" --network host \
  -e PGRST_DB_URI="postgres://distribution_authenticator:$restpw@127.0.0.1:$PGPORT/$PGDATABASE" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3100 \
