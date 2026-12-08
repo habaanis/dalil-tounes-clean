@@ -1,4 +1,5 @@
 import BusinessCommunicationsReminderPanel from './BusinessCommunicationsReminderPanel';
+import {createHostedOrderResultsCommand} from '../../lib/businessCommunicationsOrderResults.mjs';
 import type {OrderResultsCommand} from '../../lib/businessCommunicationsOrderResults.mjs';
 import {readExistingReminderSubscription,createReminderPermissionCommand} from '../../lib/businessCommunicationsReminderClient.mjs';
 import type {ReminderPermissionCommand,ReminderSubscriptionReader} from '../../lib/businessCommunicationsReminderClient.mjs';
@@ -30,6 +31,7 @@ export const businessCommunicationsPilotEnabled = import.meta.env.VITE_BUSINESS_
 export const businessCommunicationsPersistenceEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_PERSISTENCE === 'true';
 // Separate gate for the HTTP routes; keep disabled until an authorized hosted pilot is verified.
 export const businessCommunicationsHttpPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_HTTP_PILOT === 'true';
+export const businessCommunicationsResultsPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_RESULTS_PILOT === 'true';
 export const businessCommunicationsRemindersPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_REMINDERS_PILOT === 'true';
 export const businessCommunicationsManualPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_MANUAL_PILOT === 'true';
 type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
@@ -95,6 +97,10 @@ export default function BusinessCommunicationsAccount(props:Props){
   if(!businessCommunicationsPilotEnabled||!businessCommunicationsPersistenceEnabled||!businessCommunicationsRemindersPilotEnabled)return undefined;
   try{return createReminderPermissionCommand({brand,scopeId,ownerId,getClient,enabled:true});}catch{return undefined;}
  },[brand,scopeId,ownerId,getClient]);
+ const hostedResults=useMemo(()=>{
+  if(!businessCommunicationsPilotEnabled||!businessCommunicationsPersistenceEnabled||!businessCommunicationsResultsPilotEnabled)return undefined;
+  try{return createHostedOrderResultsCommand({brand,scopeId,ownerId,getClient,enabled:true});}catch{return undefined;}
+ },[brand,scopeId,ownerId,getClient]);
  const openManualComposer=useCallback((url:string)=>{
   if(!businessCommunicationsManualPilotEnabled)return;
   const target=new URL(url);
@@ -102,5 +108,5 @@ export default function BusinessCommunicationsAccount(props:Props){
   window.location.assign(url);
  },[]);
  const loadPersistence=useCallback(async()=>createCommunicationsPersistence({client:await getClient(),brand,ownerId,scopeId,enabled:businessCommunicationsPersistenceEnabled}),[getClient,brand,ownerId,scopeId]);
- return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} prepareManual={businessCommunicationsManualPilotEnabled?transport?.prepareManual:undefined} openComposer={businessCommunicationsManualPilotEnabled&&transport?openManualComposer:undefined} campaignCommand={transport?.campaignCommand} reminderCommand={reminderCommand??transport?.reminderCommand} readReminderSubscription={undefined} orderResultsCommand={transport?.orderResultsCommand} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
+ return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} prepareManual={businessCommunicationsManualPilotEnabled?transport?.prepareManual:undefined} openComposer={businessCommunicationsManualPilotEnabled&&transport?openManualComposer:undefined} campaignCommand={transport?.campaignCommand} reminderCommand={reminderCommand??transport?.reminderCommand} readReminderSubscription={undefined} orderResultsCommand={hostedResults??transport?.orderResultsCommand} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
 }

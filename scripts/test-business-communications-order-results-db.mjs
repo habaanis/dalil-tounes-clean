@@ -37,5 +37,12 @@ export async function runOrderResultsDatabase({brand,scope,otherScope,owner,othe
  try{ok((await run()).status==='blocked'&&raw('read_boutique_results',scope,owner.id,session)==='','pilot suspension blocks gateway and SQL aggregate')}finally{sql('update public.'+prefix+'_communications_pilots set enabled=true where scope_id='+lit(scope))}
  const deny=(role,q)=>{try{sql('set role '+role+'; '+q);return false}catch{return true}};
  ok(deny('authenticated','select '+schema+'.read_boutique_results('+[scope,owner.id,session].map(lit).join(',')+');')&&deny('anon','select * from public.'+table+';'),'client cannot invoke internal aggregate or inspect table');
+ // Exact hosted RPC on the disposable database, fixed to this fixture's scope.
+ const candidate=await import('node:fs').then(m=>m.readFileSync(new URL('../docs/business-communications/recette-resultats/55-hosted-results-http.sql',import.meta.url),'utf8'));
+ sql(candidate.replaceAll('36f84b99-2c37-47d1-91ba-4c35cda8c1af',scope).replace(',dalil_hosted_reminder_registrar',''));
+ const wrapped=(sc,u,s)=>sql('set role service_role; select public.'+prefix+'_communications_boutique_results('+[sc,u,s].map(lit).join(',')+');').split('\n').at(-1);
+ ok(JSON.parse(wrapped(scope,owner.id,session)).completedOrders===1,'hosted aggregate RPC matches real SQL counts');
+ ok(wrapped(otherScope,other.id,session)===''&&wrapped(scope,owner.id,randomUUID())==='','hosted aggregate RPC denies foreign scope or dead session');
+ ok(deny('anon','select public.'+prefix+'_communications_boutique_results('+[scope,owner.id,session].map(lit).join(',')+');')&&deny('authenticated','select public.'+prefix+'_communications_boutique_results('+[scope,owner.id,session].map(lit).join(',')+');'),'hosted aggregate RPC denies both browser roles');
  console.log(n+' boutique results database assertions passed');
 }

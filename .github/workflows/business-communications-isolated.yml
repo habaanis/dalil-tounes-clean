@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/business-communications/**'
+      - 'supabase/functions/dalil-business-communications-results/**'
       - 'supabase/functions/dalil-business-communications-reminders/**'
       - 'src/lib/businessCommunications*.mjs'
       - 'src/lib/businessCommunications*.d.mts'
@@ -36,6 +37,7 @@ jobs:
           node scripts/test-business-communications-hosted-reminders.mjs
           node scripts/test-business-communications-capability-gateway.mjs
           node scripts/test-business-communications-hosted-optin-gateway.mjs
+          node scripts/test-business-communications-hosted-results.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0
