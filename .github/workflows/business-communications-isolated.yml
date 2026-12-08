@@ -41,6 +41,7 @@ jobs:
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsSqlAdapter.mjs
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsHttp.mjs
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsTransport.mjs
+          node scripts/test-business-communications-hosted-composition.mjs dalil
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsVercel.mjs
       - name: Browser test on loopback only
         run: |
