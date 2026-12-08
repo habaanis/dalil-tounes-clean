@@ -353,7 +353,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
               </button>
               </>}
             </nav>
-            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
+            {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
