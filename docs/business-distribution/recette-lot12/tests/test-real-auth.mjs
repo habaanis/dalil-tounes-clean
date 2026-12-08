@@ -46,6 +46,7 @@ await check('second authorized user of same company cannot enter exclusive pilot
 await check('other company pilot remains inaccessible',async()=>{assert.equal((await access(B.token,b)).data?.code,'42501');});
 await check('single pilot cannot enable public map',()=>{sql('-c',"DO $$ BEGIN BEGIN UPDATE distribution_private.release_gate SET public_enabled=true; RAISE EXCEPTION 'must reject'; EXCEPTION WHEN check_violation THEN NULL; END; END $$;");assert.equal(sql('-c','select public_enabled from distribution_private.release_gate'),'f');});
 await check('missing gate fails closed',async()=>{sql('-c','delete from distribution_private.release_gate where singleton');assert.equal((await access(A.token)).data?.code,'42501');assert.deepEqual(ok(await rpc('outlet_public',null,{p_scope:a,p_product:p})),[]);sql('-c','insert into distribution_private.release_gate(singleton) values(true)');});
+gateState('single_pilot',a,A.id);
 const pilotBrowser=await runNativeBrowser({market:market==='UUID'?'FR':'TN',anonKey:jwt('anon'),A:{id:A.id,email:A.email,password:A.password},B:{id:B.id,email:B.email,password:B.password},a,b,p,link:c,pilotOnly:true});
 for(const label of pilotBrowser.checks)await check('first pilot browser '+label,()=>{});
 await check('fixture network mode allows original regression suite only in the disposable database',()=>gateState('fixture_network',null,null,true));
