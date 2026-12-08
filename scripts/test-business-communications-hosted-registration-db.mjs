@@ -64,5 +64,17 @@ export async function runHostedRegistrationDatabase({brand,scope,otherScope,owne
  sql('update '+agenda+'.agenda_push_devices set auth='+lit(auth)+' where id='+lit(id));
  ok((await set(false)).status==='saved'&&await status()===false&&!eligible(),'actual Auth gate records withdrawal with no provider call');
  ok(deny('service_role','update '+schema+'.reminder_optins set enabled=true where device_id='+lit(id))&&deny(role,'select * from '+schema+'.reminder_daily_claims;'),'transport still cannot grant consent; registrar cannot claim notifications');
+
+ // The real service-only RPC surface is installed on the disposable Auth database, with a fixture scope.
+ sql(readFileSync(new URL('../docs/business-communications/recette-rappels/55-hosted-reminder-http.sql',import.meta.url),'utf8').replaceAll('36f84b99-2c37-47d1-91ba-4c35cda8c1af',scope));
+ const api=(r,name,a)=>result(sql('set role '+r+'; select public.'+prefix+'_communications_reminder_'+name+'('+a.map(lit).join(',')+');').split('\n').at(-1));
+ ok(api('service_role','session',[scope,owner.id,session])===true&&api('service_role','session',[otherScope,owner.id,session])===false,'HTTP session RPC binds exact pilot and real Auth');
+ ok(deny('anon','select public.'+prefix+'_communications_reminder_session('+[scope,owner.id,session].map(lit).join(',')+');')&&deny('authenticated','select public.'+prefix+'_communications_reminder_status('+args.map(lit).join(',')+');'),'HTTP RPC unavailable to browser roles');
+ ok(deny(role,'select public.'+prefix+'_communications_reminder_issue('+[...args,true,notice].map(lit).join(',')+');'),'registrar cannot issue through HTTP RPC');
+ const webProof=api('service_role','issue',[...args,true,notice]);
+ ok(typeof webProof==='string'&&consume(webProof)===true&&!eligible(),'HTTP proof still requires separate registrar and confirmation');
+ ok(api('service_role','confirm',[...args,true,webProof])===true&&api('service_role','status',args)===true,'HTTP RPC second confirmation and readback');
+ const webRevoke=api('service_role','issue',[...args,false,notice]);
+ ok(consume(webRevoke)===true&&api('service_role','confirm',[...args,false,webRevoke])===true&&api('service_role','status',args)===false&&!eligible(),'HTTP RPC withdrawal denies subsequent delivery');
  console.log(n+' hosted restricted-Auth registration assertions passed');
 }
