@@ -11,7 +11,9 @@ let handle:(req:Request)=>Promise<Response>|Response=unavailable;
 try{
  const url=Deno.env.get('SUPABASE_URL'),service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),anon=Deno.env.get('SUPABASE_ANON_KEY');
  if(url!==expected||!service||!anon)throw Error('unavailable');
- if(flag('LINKS_HTTP_ENABLED')){
+ // Staging hold: even pre-existing environment flags cannot enable any operation.
+ const hostedReleaseHold=true;
+ if(!hostedReleaseHold&&flag('LINKS_HTTP_ENABLED')){
   const opts={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
   const auth=createClient(url,anon,opts),db=createClient(url,service,opts);
   const recipientEnabled=flag('RECIPIENT_HTTP_ENABLED');
