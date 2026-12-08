@@ -39,7 +39,7 @@ export function buildPilotReview(market,{rehearsal=false}={}){
  const sourceTriggers=s.split('\n').filter(l=>/^CREATE TRIGGER outlet_.* ON public\./.test(l));
  if(sourceTriggers.length!==5)throw Error('unexpected source trigger list');
  for(const line of sourceTriggers)s=once(s,line+'\n','');
- s=once(s," v_kind:=p_command->>'kind';"," v_kind:=p_command->>'kind';\n IF v_kind IS NULL OR v_kind NOT IN ('offer','stock') THEN RAISE EXCEPTION 'first pilot command unavailable' USING ERRCODE='0A000'; END IF;");
+ s=once(s," v_kind:=p_command->>'kind';\n CASE v_kind\n WHEN 'offer' THEN"," v_kind:=p_command->>'kind';\n IF v_kind IS NULL OR v_kind NOT IN ('offer','stock') THEN RAISE EXCEPTION 'first pilot command unavailable' USING ERRCODE='0A000'; END IF;\n CASE v_kind\n WHEN 'offer' THEN");
  const admin=`
 -- All management routines are invoker functions in the private schema. No client RPC.
 CREATE TABLE distribution_private.pilot_admin_events(
