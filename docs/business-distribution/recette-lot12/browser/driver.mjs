@@ -73,8 +73,8 @@ export async function runNativeBrowser(cfg){
   assert.equal(result?.result,'PASS','native browser failed at '+(result?.step??'timeout'));
   assert.deepEqual(errors,[],'browser errors or external requests');
   assert(result.width<=392,'mobile overflow');
-  assert(requests.auth>5&&requests.rest>10&&requests.mutations>=5,'insufficient real service calls');assert(requests.maps>=2,'embedded map fixture not requested');
-  const checks=JSON.parse(result.checks);assert(checks.length>=15);
+  if(cfg.pilotOnly){assert(requests.auth>0&&requests.rest>2&&requests.mutations===0&&requests.maps===0,'unexpected first-pilot service calls');}else{assert(requests.auth>5&&requests.rest>10&&requests.mutations>=5,'insufficient real service calls');assert(requests.maps>=2,'embedded map fixture not requested');}
+  const checks=JSON.parse(result.checks);assert(checks.length>=(cfg.pilotOnly?7:15));
   return {checks:[...checks,'no external requests or JS exceptions','mobile width','actual Auth and RPC traffic'],requests};
  }finally{try{ws?.close()}catch{};chrome?.kill();await new Promise(ok=>server.close(ok));await rm(dir,{recursive:true,force:true}).catch(()=>{});}
 }

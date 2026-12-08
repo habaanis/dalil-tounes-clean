@@ -48,6 +48,7 @@ END $$;
 `;
  schema=once(schema,"GRANT USAGE ON SCHEMA distribution_private TO authenticated;","GRANT USAGE ON SCHEMA distribution_private TO authenticated;\n"+gate);
  schema=once(schema," IF v_session IS NULL THEN RAISE EXCEPTION 'distribution access denied' USING ERRCODE='42501'; END IF;"," IF v_session IS NULL THEN RAISE EXCEPTION 'distribution access denied' USING ERRCODE='42501'; END IF;\n PERFORM distribution_private.release_require(p_scope,v_user);");
+ schema=once(schema,"'enabled',true,'market',","'enabled',true,'releaseMode',CASE WHEN (SELECT g.mode FROM distribution_private.release_gate g WHERE g.singleton)='single_pilot' THEN 'catalog-stock' ELSE 'network' END,'market',");
  trade=once(trade," WHERE p.scope_id=p_scope AND p.owner_id=p_user AND p.enabled AND bp.enabled"," WHERE p.scope_id=p_scope AND p.owner_id=p_user AND p.enabled AND bp.enabled\n AND distribution_private.release_match(p_scope,p_user)");
  const begin="CREATE FUNCTION distribution_private.outlet_public(p_scope "+scope+",p_product uuid)\nRETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$\n SELECT";
  outlets=once(outlets,begin,"CREATE FUNCTION distribution_private.outlet_public(p_scope "+scope+",p_product uuid)\nRETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$\nBEGIN\n IF NOT distribution_private.release_public_allowed() THEN RETURN '[]'::jsonb; END IF;\n RETURN (SELECT");

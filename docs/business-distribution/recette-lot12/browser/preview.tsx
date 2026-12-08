@@ -7,7 +7,7 @@ import PublicDistributionOutlets from '../../../../src/components/business-distr
 import type {Identity,Locale} from '../../../../src/components/business-distribution/distributionAccess';
 import '../../../../src/index.css';
 type Account={id:string;email:string;password:string};
-type Fixture={market:'TN'|'FR';anonKey:string;A:Account;B:Account;a:string;b:string;p:string;link:string};
+type Fixture={market:'TN'|'FR';anonKey:string;A:Account;B:Account;a:string;b:string;p:string;link:string;pilotOnly?:boolean};
 async function main(){
 const cfg=await fetch('/__fixture/config',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('fixture configuration unavailable');return r.json() as Promise<Fixture>});
 const client=createClient(location.origin,cfg.anonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
@@ -41,6 +41,19 @@ const open=()=>click(title);
 const setInput=(el:HTMLInputElement,value:string)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;if(!setter)throw Error('setter unavailable');setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
 async function run(){
  await wait(()=>!!region()&&!!pub(),'mounted');
+ if(cfg.pilotOnly){
+  check(!contains(title),'closed before sign-in');
+  await login(cfg.A,cfg.a);check(contains('pilote privé'),'private pilot summary');
+  await open();check(buttons('Mon catalogue professionnel').length===1&&buttons('Mon stock B2B').length===1,'only catalogue and stock available');
+  check(['Rechercher des revendeurs','Mes revendeurs','Trouver un commercial','Mes points de vente','Mon activité'].every(x=>buttons(x).length===0),'all other sections hidden');
+  await navigate('Mon catalogue professionnel','Fixture product A');
+  await wait(()=>region().querySelectorAll('input[type=number]').length===2,'first pilot offer form');
+  check(!contains('Fixture product B')&&!contains('PRIVATE-FIXTURE'),'private approved catalogue only');
+  await back();await navigate('Mon stock B2B','Fixture product A');
+  check(!contains('Partenariats et commandes B2B')&&!contains('Dépôts-vente'),'stock only no network forms');
+  await logout();check(!contains(title),'pilot hidden after logout');
+  document.body.dataset.result='PASS';document.body.dataset.checks=JSON.stringify(checks);return;
+ }
  await wait(()=>!!pub().querySelector('details'),'anonymous public projection');
  check(!pub().querySelector('iframe')&&!pub().querySelector('a[href*="openstreetmap"]'),'public map is not preloaded');
  check(!contains(title),'private module hidden before real sign-in');

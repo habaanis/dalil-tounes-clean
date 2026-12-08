@@ -21,7 +21,7 @@ const client={
   if(args.p_scope!==scope)return err();
   if(op==='outlet_public')return ok(published&&args.p_product===product?[publicPoint]:[]);
   if(!session)return err();
-  if(op==='access')return ok({status:'allowed',enabled:true,market:'TN',scopeId:scope,ownerId:owner});
+  if(op==='access')return ok({status:'allowed',enabled:true,market:'TN',scopeId:scope,ownerId:owner,releaseMode:'network'});
   if(op==='read'&&args.p_resource==='workspace')return ok({market:'TN',currency:'TND',products:[productRow()],contacts:[{id:'contact-fixture',name:'Contact fictif',company:'Entreprise fictive',kind:'partner'}],candidates:[{id:candidate,establishment:'Revendeur fictif',provider:'fixture',evidence:'Source fictive vérifiée',verified:true}],relations:selected?[{id:relation,candidate,contact:'contact-fixture',stage:'identified',version:1}]:[],drafts:[]});
   if(op==='read'&&args.p_resource==='network')return ok({market:'TN',currency:'TND',capabilities:{stock:true,stages:true,orders:false},relations:selected?[{id:relation,candidate,contact:'contact-fixture',stage:'identified',version:1}]:[],inventory:[{productId:product,product:'Produit de démonstration',onHand:30,available:18,reserved:12,threshold:20,version:1,replenishUnits:2}],orders:[],stats:{}});
   if(op==='command'){const c=args.p_command as Record<string,unknown>;if(c.kind==='offer'&&c.expectedVersion===offerVersion){price=Number(c.priceMinor);offerVersion++;return ok({version:offerVersion});}if(c.kind==='select'){selected=true;return ok({id:relation,existing:false});}return err('0A000');}

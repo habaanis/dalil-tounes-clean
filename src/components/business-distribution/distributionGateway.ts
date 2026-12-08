@@ -1,4 +1,4 @@
-import {hasDistributionAccess, type Access, type Identity, type Panel} from './distributionAccess';
+import {hasDistributionAccess, distributionMode, visiblePanels, type Access, type Identity, type Panel} from './distributionAccess';
 
 // Closed list of business operations. No arbitrary URL, table or SQL from the UI.
 export type Resource = 'workspace'|'network'|'private-map'|'agent-directory'|'mandates'|'introductions'|'consignments';
@@ -62,7 +62,7 @@ export function createDistributionGateway(identity:Identity,port:DistributionPor
   const verify=async():Promise<Access>=>{
     const user=await port.currentUser();if(!user||user.anonymous||user.id!==identity.ownerId)throw denied();
     const r=object(await port.access(identity.scopeId));
-    const access={status:r.status,enabled:r.enabled,ownerId:r.ownerId,scopeId:r.scopeId,market:r.market} as Access;
+    const access={status:r.status,enabled:r.enabled,ownerId:r.ownerId,scopeId:r.scopeId,market:r.market,releaseMode:distributionMode(r)} as Access;
     if(!hasDistributionAccess(identity,access))throw denied();
     const after=await port.currentUser();if(!after||after.anonymous||after.id!==identity.ownerId)throw denied();
     return access;
@@ -71,7 +71,7 @@ export function createDistributionGateway(identity:Identity,port:DistributionPor
     verify,
     async panel(panel:Panel):Promise<Partial<Record<Resource,Dict>>>{
       if(!Object.prototype.hasOwnProperty.call(panelResources,panel))throw new DistributionError('invalid');
-      await verify();const out:Partial<Record<Resource,Dict>>={};
+      const before=await verify();if(!visiblePanels(before).includes(panel))throw denied();const out:Partial<Record<Resource,Dict>>={};
       // Sequential and independently authorized on server; never render a partial response.
       for(const resource of panelResources[panel])out[resource]=projection(resource,await port.read(identity.scopeId,resource),identity);
       if(out.workspace){
@@ -83,10 +83,10 @@ export function createDistributionGateway(identity:Identity,port:DistributionPor
         if(panel==='search'){delete out.workspace.products;delete out.workspace.contacts;delete out.workspace.relations;delete out.workspace.drafts;}
         if(panel==='retailers'){delete out.workspace.products;delete out.workspace.drafts;}
       }
-      await verify();return out;
+      const after=await verify();if(distributionMode(before)!==distributionMode(after)||!visiblePanels(after).includes(panel))throw denied();return out;
     },
     async execute(command:Command):Promise<Dict>{
-      const c=validateCommand(command,identity);await verify();
+      const c=validateCommand(command,identity);const before=await verify();if(distributionMode(before)!=='network'&&c.kind!=='offer'&&c.kind!=='stock')throw denied();
       const result=object(await port.command(identity.scopeId,c));
       // No automatic retry: server may have committed even if the response is lost.
       let confirmed:Dict;
@@ -97,7 +97,7 @@ export function createDistributionGateway(identity:Identity,port:DistributionPor
         else if(c.kind==='stock'){if(result.productId!==c.productId||result.onHand!==c.onHand||result.threshold!==c.threshold)throw new DistributionError('invalid');confirmed={productId:c.productId,version,onHand:c.onHand,threshold:c.threshold};}
         else {if(result.id!==c.relationId||result.stage!==c.stage)throw new DistributionError('invalid');confirmed={id:c.relationId,version,stage:c.stage};}
       }
-      await verify();return confirmed;
+      const after=await verify();if(distributionMode(before)!==distributionMode(after))throw denied();return confirmed;
     }
   };
 }

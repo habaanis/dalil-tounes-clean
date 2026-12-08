@@ -27,7 +27,7 @@ export function createCommercialPort(identity,getClient){
   const r=await client.auth.getUser();
   if(r?.error||r?.data?.user?.id!==ownerId||r.data.user.is_anonymous!==false)fail('denied');
   const g=await call(client,cfg.prefix,'access',{p_scope:scopeId});
-  if(!isObj(g)||g.status!=='allowed'||g.enabled!==true||g.scopeId!==scopeId||g.ownerId!==ownerId||g.market!==market)fail('denied');
+  if(!isObj(g)||g.status!=='allowed'||g.enabled!==true||g.releaseMode!=='network'||g.scopeId!==scopeId||g.ownerId!==ownerId||g.market!==market)fail('denied');
   return client;
  };
  const result=(v,kind)=>{if(kind==='array'?!Array.isArray(v):!isObj(v))fail('invalid');checkCurrency(v,cfg.currency);return v;};

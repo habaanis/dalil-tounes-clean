@@ -41,15 +41,17 @@ await check('release controls cannot be called by API roles',()=>assert.equal(sq
 const blockedEndpoints=[['access',{}],['read',{p_resource:'workspace'}],['command',{p_command:offer()}],['trade_list',{}],['trade_read',{p_link:c}],['trade_command',{p_command:{}}],['deposit_read',{p_link:c}],['deposit_command',{p_command:{}}],['agency_read',{}],['agency_command',{p_command:{}}],['referral_read',{}],['referral_command',{p_command:{}}],['outlet_read',{}],['outlet_command',{p_command:{}}]];
 for(const [endpoint,params] of blockedEndpoints)await check('closed gate denies '+endpoint,async()=>{const r=await rpc(endpoint,A.token,{p_scope:a,...params});assert.equal(r.data?.code,'42501');assert([401,403].includes(r.status));});
 await check('closed gate exposes no public point',async()=>assert.deepEqual(ok(await rpc('outlet_public',null,{p_scope:a,p_product:p})),[]));
-await check('a single explicitly selected pilot can access existing catalogue',async()=>{gateState('single_pilot',a,A.id);assert.equal(ok(await access(A.token)).ownerId,A.id);assert.equal(ok(await read(A.token)).products.length,1);});
+await check('a single explicitly selected pilot can access existing catalogue',async()=>{gateState('single_pilot',a,A.id);assert.equal(ok(await access(A.token)).ownerId,A.id);assert.equal(ok(await access(A.token)).releaseMode,'catalog-stock');assert.equal(ok(await read(A.token)).products.length,1);});
 await check('second authorized user of same company cannot enter exclusive pilot',async()=>{assert.equal((await access(B.token,a)).data?.code,'42501');assert.equal((await cmd(B.token,offer(),a)).data?.code,'42501');});
 await check('other company pilot remains inaccessible',async()=>{assert.equal((await access(B.token,b)).data?.code,'42501');});
 await check('single pilot cannot enable public map',()=>{sql('-c',"DO $$ BEGIN BEGIN UPDATE distribution_private.release_gate SET public_enabled=true; RAISE EXCEPTION 'must reject'; EXCEPTION WHEN check_violation THEN NULL; END; END $$;");assert.equal(sql('-c','select public_enabled from distribution_private.release_gate'),'f');});
 await check('missing gate fails closed',async()=>{sql('-c','delete from distribution_private.release_gate where singleton');assert.equal((await access(A.token)).data?.code,'42501');assert.deepEqual(ok(await rpc('outlet_public',null,{p_scope:a,p_product:p})),[]);sql('-c','insert into distribution_private.release_gate(singleton) values(true)');});
+const pilotBrowser=await runNativeBrowser({market:market==='UUID'?'FR':'TN',anonKey:jwt('anon'),A:{id:A.id,email:A.email,password:A.password},B:{id:B.id,email:B.email,password:B.password},a,b,p,link:c,pilotOnly:true});
+for(const label of pilotBrowser.checks)await check('first pilot browser '+label,()=>{});
 await check('fixture network mode allows original regression suite only in the disposable database',()=>gateState('fixture_network',null,null,true));
 
 await check('real auth user',async()=>assert.equal(ok(await auth('/user',A.token)).id,A.id));
-await check('owner access',async()=>assert.deepEqual(ok(await access(A.token)),{status:'allowed',enabled:true,market,scopeId:a,ownerId:A.id}));
+await check('owner access',async()=>assert.deepEqual(ok(await access(A.token)),{status:'allowed',enabled:true,market,scopeId:a,ownerId:A.id,releaseMode:'network'}));
 await check('other enterprise denied',async()=>denied(await access(A.token,b)));
 await check('no token denied',async()=>denied(await access(null)));
 await check('forged token denied',async()=>{const parts=A.token.split('.');parts[2]=(parts[2][0]==='A'?'B':'A')+parts[2].slice(1);denied(await access(parts.join('.')));});

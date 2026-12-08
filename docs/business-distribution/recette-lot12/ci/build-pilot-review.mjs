@@ -40,6 +40,17 @@ export function buildPilotReview(market,{rehearsal=false}={}){
  if(sourceTriggers.length!==5)throw Error('unexpected source trigger list');
  for(const line of sourceTriggers)s=once(s,line+'\n','');
  s=once(s," v_kind:=p_command->>'kind';\n CASE v_kind\n WHEN 'offer' THEN"," v_kind:=p_command->>'kind';\n IF v_kind IS NULL OR v_kind NOT IN ('offer','stock') THEN RAISE EXCEPTION 'first pilot command unavailable' USING ERRCODE='0A000'; END IF;\n CASE v_kind\n WHEN 'offer' THEN");
+ // First-pilot API is read-minimized as well as command-limited.
+ const wsStart=s.indexOf("   SELECT coalesce(jsonb_agg(jsonb_build_object('id',x.id::text,'name',x.name,'company',x.company,'kind',x.kind)");
+ const wsEnd=s.indexOf("   IF greatest(jsonb_array_length(a),jsonb_array_length(b),jsonb_array_length(c),jsonb_array_length(d))",wsStart);
+ if(wsStart<0||wsEnd<0)throw Error('workspace projection anchor missing');
+ s=s.slice(0,wsStart)+"   b:='[]'::jsonb; c:='[]'::jsonb; d:='[]'::jsonb;\n"+s.slice(wsEnd);
+ const netStart=s.indexOf("   SELECT coalesce(jsonb_agg(jsonb_build_object('id',r.id::text,'candidate',r.candidate_id::text",s.indexOf(" ELSIF p_resource='network' THEN"));
+ const netEnd=s.indexOf("   SELECT coalesce(jsonb_agg(jsonb_build_object('productId',p.id::text",netStart);
+ if(netStart<0||netEnd<0)throw Error('network projection anchor missing');
+ s=s.slice(0,netStart)+"   a:='[]'::jsonb;\n"+s.slice(netEnd);
+ s=once(s,"'orders',false,'stock',true,'stages',true","'orders',false,'stock',true,'stages',false");
+ s=once(s," IF p_resource='workspace' THEN"," IF p_resource IS NULL OR p_resource NOT IN ('workspace','network') THEN RAISE EXCEPTION 'first pilot resource unavailable' USING ERRCODE='0A000'; END IF;\n IF p_resource='workspace' THEN");
  const admin=`
 -- All management routines are invoker functions in the private schema. No client RPC.
 CREATE TABLE distribution_private.pilot_admin_events(
@@ -102,6 +113,8 @@ BEGIN
  RETURN 'closed';
 END $$;
 REVOKE ALL ON FUNCTION distribution_private.pilot_admin_eligible(uuid,uuid),distribution_private.pilot_admin_stage(uuid,uuid),distribution_private.pilot_admin_open(uuid,uuid),distribution_private.pilot_admin_close() FROM PUBLIC,anon,authenticated,service_role;
+-- First release also denies the separate network reads; public projection stays empty.
+${[['trade_list',type],['trade_read',type+',uuid'],['deposit_read',type+',uuid,uuid'],['agency_read',type],['referral_read',type],['outlet_read',type]].map(([k,args])=>`REVOKE ALL ON FUNCTION distribution_private.${k}(${args}),public.${prefix}_distribution_${k}(${args}) FROM PUBLIC,anon,authenticated,service_role;`).join('\n')}
 -- Do not grant the five network command functions in the first release.
 ${['trade','deposit','agency','referral','outlet'].map(k=>`REVOKE ALL ON FUNCTION distribution_private.${k}_command(${type},jsonb),public.${prefix}_distribution_${k}_command(${type},jsonb) FROM PUBLIC,anon,authenticated,service_role;`).join('\n')}
 DO $verify$ BEGIN
