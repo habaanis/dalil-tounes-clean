@@ -390,3 +390,7 @@ La migration 20261208165653 a retiré EXECUTE au registrar sur neuf fonctions m�
 
 ## 8 décembre 2026 — Bundle Edge fermé
 - Bundle serveur candidat autonome, imports relatifs d'origine conservés sous runtime, six modules crypto/Auth et l'écran destinataire adaptés pour Buffer explicite et assets embarqués. Manifeste des blobs sources, SDK épinglé, aucun secret dans Git. Flags absents/false, composeur manuel forcé à false, JWT vérifié par la passerelle professionnelle elle-même. Déploiement, recette du bundle et acquisition positive restent à effectuer. Aucune CI distante ni activation.
+
+## 8 décembre 2026 — Raccordement des routes fermé
+- Vercel : cinq réécritures publiques exactes sous dalil-tounes.com et deux API professionnelles ; règles antérieures conservées.
+- Interrupteur serveur PROXY_ENABLED absent/false par défaut ; aucune clé privée dans les adaptateurs site. Les tests de transport sont ajoutés au workflow existant, non déclenché. La composition complète et la compilation réelle des hébergeurs ne sont pas encore validées. Aucun déploiement, activation, envoi ni changement de branche active.
