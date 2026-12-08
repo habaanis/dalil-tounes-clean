@@ -48,6 +48,7 @@ for i in $(seq 1 60); do curl -fsS --max-time 2 http://127.0.0.1:9999/health >/d
 curl -fsS --max-time 2 http://127.0.0.1:9999/health >/dev/null
 psql -X -v ON_ERROR_STOP=1 -f "$root/sql/fixture_$lower.sql"
 psql -X -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO anon,authenticated,service_role; ALTER DEFAULT PRIVILEGES GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO anon,authenticated,service_role;"
+DISTRIBUTION_FIXTURE_JWT_SECRET="$secret" node "$root/tests/test-pilot-review.mjs" "$market"
 node "$root/ci/build-install.mjs" "$lower" --fail-at-end | psql -X -v ON_ERROR_STOP=1 > /tmp/distribution-install-failure-$lower-$$.log 2>&1 && { echo 'unexpected installation success'; exit 1; }
 grep -q 'division by zero' "/tmp/distribution-install-failure-$lower-$$.log" || { tail -n 25 "/tmp/distribution-install-failure-$lower-$$.log"; exit 1; }
 rm -f "/tmp/distribution-install-failure-$lower-$$.log"
