@@ -38,6 +38,8 @@ jobs:
           node scripts/test-business-communications-capability-gateway.mjs
           node scripts/test-business-communications-hosted-optin-gateway.mjs
           node scripts/test-business-communications-hosted-results.mjs
+          node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsSqlAdapter.mjs
+          node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsHttp.mjs
       - name: Browser test on loopback only
         run: |
           npm install --prefix "$RUNNER_TEMP/communication-test" --no-save --package-lock=false playwright@1.58.0

@@ -112,3 +112,7 @@ await runPilotRuntime({brand,scope,otherScope,owner:{id:a.id,token:signed.sessio
 await runHostedRegistrationDatabase({brand,scope,otherScope,owner:{id:a.id,token:signed.session.access_token},gate,sql});
 
 runHostedWorkerCapabilityDatabase({brand,scope,sql});
+
+// New bridges only on the already-running disposable Auth/REST database; the candidate is not a production migration.
+const {runHostedCampaignManualDatabase}=await import('./test-business-communications-hosted-campaign-manual-db.mjs');
+await runHostedCampaignManualDatabase({brand,scope:otherScope,otherScope:scope,owner:c,other:{id:a.id,token:signed.session.access_token,client:again},sql,serviceClient:sdk(serviceKey),anonClient:sdk()});
