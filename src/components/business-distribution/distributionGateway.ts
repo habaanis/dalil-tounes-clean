@@ -62,7 +62,7 @@ export function createDistributionGateway(identity:Identity,port:DistributionPor
   const verify=async():Promise<Access>=>{
     const user=await port.currentUser();if(!user||user.anonymous||user.id!==identity.ownerId)throw denied();
     const r=object(await port.access(identity.scopeId));
-    const access={status:r.status,enabled:r.enabled,ownerId:r.ownerId,scopeId:r.scopeId,market:r.market,releaseMode:distributionMode(r)} as Access;
+    const access={status:r.status,enabled:r.enabled,ownerId:r.ownerId,scopeId:r.scopeId,market:r.market,releaseMode:distributionMode({releaseMode:r.releaseMode})} as Access;
     if(!hasDistributionAccess(identity,access))throw denied();
     const after=await port.currentUser();if(!after||after.anonymous||after.id!==identity.ownerId)throw denied();
     return access;
