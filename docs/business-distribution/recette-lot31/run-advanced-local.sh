@@ -94,12 +94,18 @@ total=0
 reused=0
 specs=('test-bilateral-http.mjs:28' 'test-fulfillment-http.mjs:46' 'test-closed-reconciliation-http.mjs:30' 'test-emergency-close-http.mjs:12' 'test-agency-pilot-http.mjs:22' 'test-private-outlet-http.mjs:20' 'test-referral-pilot-http.mjs:21')
 if [[ $# != 0 ]]; then
-  [[ $# == 2 && "$1" == --resume-agency && -d "$2" ]] || { echo 'Usage: run-advanced-local.sh [--resume-agency previous-logs]' >&2; exit 2; }
+  [[ $# == 2 && -d "$2" ]] || { echo 'Usage: run-advanced-local.sh [--resume-agency|--resume-outlet previous-logs]' >&2; exit 2; }
+  case "$1" in
+    --resume-agency) skip=4; expected_reused=116 ;;
+    --resume-outlet) skip=5; expected_reused=138 ;;
+    *) echo 'Mode de reprise inconnu.' >&2; exit 2 ;;
+  esac
   previous=$2
-  markers=('BILATERAL HTTP TOTAL TN 28' 'FULFILLMENT HTTP TOTAL TN 46' 'CLOSED RECONCILIATION TOTAL TN 30' 'EMERGENCY CLOSE TOTAL TN 12')
-  for ((i=0;i<4;i++)); do
+  markers=('BILATERAL HTTP TOTAL TN 28' 'FULFILLMENT HTTP TOTAL TN 46' 'CLOSED RECONCILIATION TOTAL TN 30' 'EMERGENCY CLOSE TOTAL TN 12' 'AGENCY PILOT TOTAL TN 22')
+  for ((i=0;i<skip;i++)); do
     spec=${specs[$i]}; suite=${spec%:*}; expected=${spec##*:}
     logfile="$previous/$suite.log"
+    if [[ ! -f "$logfile" && ! -L "$logfile" ]]; then logfile="$previous/$suite.reused.log"; fi
     [[ -f "$logfile" && ! -L "$logfile" ]] || { echo "Journal precedent manquant: $suite" >&2; exit 2; }
     observed=$(grep -c '^PASS ' "$logfile" || true)
     [[ "$observed" == "$expected" && $(tail -n 1 "$logfile") == "${markers[$i]}" ]] || { echo "Validation precedente incomplete: $suite" >&2; exit 2; }
@@ -107,8 +113,8 @@ if [[ $# != 0 ]]; then
     reused=$((reused+observed))
     echo "ACQUIS $suite : $observed/$expected (journal precedent verifie)"
   done
-  [[ "$reused" == 116 ]]
-  specs=("${specs[@]:4}")
+  [[ "$reused" == "$expected_reused" ]]
+  specs=("${specs[@]:$skip}")
   total=$reused
 fi
 for spec in "${specs[@]}"; do
