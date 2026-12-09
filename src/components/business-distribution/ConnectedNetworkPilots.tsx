@@ -3,7 +3,8 @@ import PrivateOutletMap from './PrivateOutletMap';
 import {ClipboardCheck,MapPin} from 'lucide-react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {identityKey,type Identity} from './distributionAccess';
-import {TNDistributionLocale,useTNDistributionCopy,type TNLocale} from './distributionCopyTN';
+import {useTNDistributionCopy,type TNLocale} from './distributionCopyTN';
+import TNDistributionLocale from './TNDistributionLocale';
 import {createAccessRefresh,type AccessRefresh} from './distributionPresentation';
 import {ActionForm,Field,Btn} from './CommercialPanels';
 import {agencyActions,outletActions,createAgencyPilotPort,createPrivateOutletPort,createReferralPilotPort,referralActions,type ReferralView,type ReferralAction,type AgencyView,type AgencyAction,type OutletView,type OutletAction,type PilotPort} from './network-pilot-port.mjs';
@@ -102,7 +103,7 @@ function AgencyDetails({view,busy,withdrawOnly,run}:PanelProps<AgencyView,Agency
      const durationDays=Number(f.get('days')),priceAllowed=f.get('sharePrice')==='on';
      if(!Number.isInteger(durationDays)||durationDays<1||durationDays>days||priceAllowed&&!c.ownOffer){setError(t("Durée ou autorisation invalide."));return;}
      setError('');setPending({action:{kind:'propose',connectionId:c.id,durationDays,priceAllowed},message:t("Proposer à ")+name+t(" le mandat pour ")+c.productTitle+' ('+c.territory+'), '+durationDays+t(" jour(s). ")+(priceAllowed&&c.ownOffer?t("Tarif autorisé après acceptation : ")+money(c.ownOffer.priceMinor)+t(" HT."):t("Sans partage du tarif."))});
-    }}><Field label={t("Durée du mandat (jours)")} name="days" min={1} max={days} initial={Math.min(days,3)}/>{c.ownOffer&&<label><input type="checkbox" name="sharePrice"/> {t("Autoriser le tarif actuel (")}{money(c.ownOffer.priceMinor)} HT) après acceptation</label>}</ActionForm>}
+    }}><Field label={t("Durée du mandat (jours)")} name="days" min={1} max={days} initial={Math.min(days,3)}/>{c.ownOffer&&<label><input type="checkbox" name="sharePrice"/> {t("Autoriser le tarif actuel (")}{money(c.ownOffer.priceMinor)} {t("HT")}{t(") après acceptation")}</label>}</ActionForm>}
     {actions.includes('accept')&&<Btn disabled={locked} onClick={()=>setPending({action:{kind:'accept',connectionId:c.id},message:t("Accepter le mandat de ")+name+t(" pour ")+c.productTitle+' ('+c.territory+t("). Aucun achat ni paiement.")})}>{t("Accepter le mandat")}</Btn>}
     {actions.includes('revoke')&&<Btn disabled={locked} onClick={()=>setPending({action:{kind:'revoke',connectionId:c.id},message:t("Retirer cet accord pour ")+name+t(" ? Les autres mandats restent indépendants.")})}>{t("Retirer le mandat")}</Btn>}
    </article>;

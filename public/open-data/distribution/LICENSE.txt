@@ -1,0 +1,5 @@
+Map data (c) OpenStreetMap contributors - Map Tunisia by Alaa Taieb.
+Derived from https://github.com/Alaa-Taieb/map-tunisia (source blob b170082b37ed6132f26378f3e5ce03b70e41298c).
+This geographic dataset is made available under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/ .
+Attribution: https://www.openstreetmap.org/copyright
+Only public geographic boundaries and names. No private commercial or user data. Changes: retained names FR/AR and codes, normalized geometry to MultiPolygon.

@@ -7,6 +7,9 @@ command -v node >/dev/null
 command -v openssl >/dev/null
 command -v curl >/dev/null
 docker info >/dev/null
+# A remote daemon is not an isolated local recipe.
+endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}' "$(docker context show)")}
+[[ "$endpoint" == unix://* ]] || { echo 'Docker distant refuse pour cette recette.' >&2; exit 2; }
 [[ $(node -p 'Number(process.versions.node.split(".")[0])>=20') == true ]]
 for image in postgres:17.6 supabase/gotrue:v2.189.0 postgrest/postgrest:v16.6; do
   docker image inspect "$image" >/dev/null 2>&1 || { echo "Image locale manquante: $image; aucun telechargement automatique." >&2; exit 2; }
@@ -19,7 +22,7 @@ net="$tag-net"
 pg="$tag-db"
 auth="$tag-auth"
 rest="$tag-rest"
-cleanup_suite(){ docker rm -f "$rest" "$auth" "$pg" >/dev/null 2>&1 || true; }
+cleanup_suite(){ docker rm -fv "$rest" "$auth" "$pg" >/dev/null 2>&1 || true; }
 cleanup(){ cleanup_suite; docker network rm "$net" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -37,14 +40,19 @@ export PATH="$tmp:$PATH" PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE
 wait_http(){
   local url="$1" code
   for ((i=0;i<90;i++)); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" || true)
-    [[ "$code" =~ ^(200|401|403|404)$ ]] && return 0
+    code=$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' --max-time 2 "$url" || true)
+    if [[ "$url" == */health ]]; then [[ "$code" == 200 ]] && return 0; else [[ "$code" =~ ^(200|401|403)$ ]] && return 0; fi
     sleep 1
   done
   return 1
 }
 start_suite(){
   local pgpw authpw restpw
+  # Bind both local ports before creating containers; no contact with other running recipes.
+  node --input-type=module <<'JS'
+import {createServer} from 'node:net';
+for(const port of [9999,3100]){const s=createServer();await new Promise((resolve,reject)=>{s.once('error',reject);s.listen({host:'127.0.0.1',port,exclusive:true},resolve);});await new Promise((resolve,reject)=>s.close(e=>e?reject(e):resolve()));}
+JS
   pgpw=$(openssl rand -hex 24); authpw=$(openssl rand -hex 24); restpw=$(openssl rand -hex 24)
   export DISTRIBUTION_FIXTURE_JWT_SECRET
   DISTRIBUTION_FIXTURE_JWT_SECRET=$(openssl rand -hex 32)
@@ -86,7 +94,9 @@ total=0
 for spec in 'test-bilateral-http.mjs:28' 'test-fulfillment-http.mjs:46' 'test-closed-reconciliation-http.mjs:30' 'test-emergency-close-http.mjs:12' 'test-agency-pilot-http.mjs:22' 'test-private-outlet-http.mjs:20' 'test-referral-pilot-http.mjs:21'; do
   suite=${spec%:*}; expected=${spec##*:}
   echo "RECETTE $suite"
-  start_suite > "$logs/$suite.setup.log" 2>&1 || { echo "ECHEC PREPARATION: $logs/$suite.setup.log"; exit 1; }
+  # A function in an OR-list disables Bash errexit inside it. Invoke directly.
+  echo "Journal preparation: $logs/$suite.setup.log"
+  start_suite > "$logs/$suite.setup.log" 2>&1
   if ! node "$root/$suite" 2>&1 | tee "$logs/$suite.log"; then echo "ECHEC $suite; bilan partiel: $logs"; exit 1; fi
   observed=$(grep -c '^PASS ' "$logs/$suite.log" || true)
   [[ "$observed" == "$expected" ]] || { echo "Nombre d'assertions inattendu: $observed / $expected"; exit 1; }

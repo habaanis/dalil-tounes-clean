@@ -1,8 +1,9 @@
-import {createContext,useContext,type ReactNode} from 'react';
+import {createContext,useContext} from 'react';
+import {tnMoney,tnDay} from './distributionMoneyTN.mjs';
 import {networkArabic} from './distributionNetworkCopyTN';
 export type TNLocale='fr'|'ar';
-const LocaleContext=createContext<TNLocale>('fr');
-export function TNDistributionLocale({locale,children}:{locale:TNLocale;children:ReactNode}){return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;}
+export const LocaleContext=createContext<TNLocale>('fr');
+
 const arabic:Record<string,string>={...networkArabic,...{
   "Opération confirmée.": "تم تأكيد العملية.",
   "Opération non confirmée. Consultez le nouvel état avant toute nouvelle tentative.": "لم يتم تأكيد العملية. تحقّق من الحالة الجديدة قبل إعادة المحاولة.",
@@ -117,4 +118,4 @@ const arabic:Record<string,string>={...networkArabic,...{
   "Motif :": "السبب:"
 }};
 const translations={fr:(s:string)=>s,ar:(s:string)=>arabic[s]??s};
-export function useTNDistributionCopy(){const locale=useContext(LocaleContext);const format=locale==='ar'?'ar-TN':'fr-TN';return {locale,t:translations[locale],money:(n:number)=>new Intl.NumberFormat(format,{style:'currency',currency:'TND',minimumFractionDigits:3,maximumFractionDigits:3,numberingSystem:'latn'}).format(n/1000),day:(v:string)=>new Intl.DateTimeFormat(format,{dateStyle:'medium',timeStyle:'short',numberingSystem:'latn'}).format(new Date(v))};}
+export function useTNDistributionCopy(){const locale=useContext(LocaleContext);return {locale,t:translations[locale],money:(n:number)=>tnMoney(n,locale),day:(v:string)=>tnDay(v,locale)};}
