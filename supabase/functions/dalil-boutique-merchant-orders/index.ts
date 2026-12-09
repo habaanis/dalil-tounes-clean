@@ -72,7 +72,7 @@ Deno.serve(async req=>{
       return respond({error:"JSON required"},415,origin);
     const raw=await req.text().catch(()=>"");
     if(new TextEncoder().encode(raw).length>8192)return respond({error:"Too large"},413,origin);
-    let input:any=null;
+    let input: { profileId?: unknown; action?: string; archived?: unknown; offset?: number | null; id?: unknown; expectedUpdatedAt?: unknown; confirmDelete?: unknown; status?: unknown } | null = null;
     try { const parsed=JSON.parse(raw); if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))input=parsed; } catch { /* Invalid JSON */ }
     const profileId=input?.profileId;
     if(typeof profileId!=="string"||!companyId.test(profileId))return respond({error:"Invalid company"},400,origin);
@@ -95,23 +95,25 @@ Deno.serve(async req=>{
       const orders=(data??[]).map(row=>{
         const {payment_provider: _provider,payment_reference: _reference,
           payment_verified_at: _verified,deleted_at: _deleted,...order}=row;
+        // These private payment fields must remain excluded from the response.
+        void _provider; void _reference; void _verified; void _deleted;
         return {...order,...orderCapabilities(row)};
       });
       return respond({profileId,orders,total:count??orders.length,archived,hasMore:offset+orders.length<(count??0)},200,origin);
     }
-    if(["archive","restore","delete","hide"].includes(input?.action)){
-      if(typeof input.id!=="string"||!uuid.test(input.id))
+    if(["archive","restore","delete","hide"].includes(input?.action as string)){
+      if(typeof input!.id!=="string"||!uuid.test(input!.id))
         return respond({error:"Commande invalide."},400,origin);
-      if((input.action==="delete"||input.action==="hide")&&input.confirmDelete!==true)
+      if((input!.action==="delete"||input!.action==="hide")&&input!.confirmDelete!==true)
         return respond({error:"Confirmez la suppression de cette demande."},400,origin);
-      if(typeof input.expectedUpdatedAt!=="string"||!Number.isFinite(Date.parse(input.expectedUpdatedAt)))
+      if(typeof input!.expectedUpdatedAt!=="string"||!Number.isFinite(Date.parse(input!.expectedUpdatedAt)))
         return respond({error:"Actualisez les commandes avant de continuer."},409,origin);
       // The caller's user id is verified above, never accepted from the browser.
       // This service-role-only RPC locks and checks the row before any mutation.
       const {data,error}=await db.rpc("dalil_merchant_manage_order",{
-        p_user_id:identity.user.id,p_profile_id:profileId,p_order_id:input.id,
-        p_action:input.action,p_expected_updated_at:input.expectedUpdatedAt,
-        p_confirm_delete:input.confirmDelete===true,
+        p_user_id:identity.user.id,p_profile_id:profileId,p_order_id:input!.id,
+        p_action:input!.action,p_expected_updated_at:input!.expectedUpdatedAt,
+        p_confirm_delete:input!.confirmDelete===true,
       });
       if(error){
         const messages:Record<string,string>={
@@ -126,7 +128,7 @@ Deno.serve(async req=>{
           ["23514","40001"].includes(error.code)?409:503;
         return respond({error:messages[error.message]||"Modification indisponible."},status,origin);
       }
-      if(!data||data.id!==input.id)return respond({error:"Confirmation de modification absente."},503,origin);
+      if(!data||data.id!==input!.id)return respond({error:"Confirmation de modification absente."},503,origin);
       return respond({profileId,order:data},200,origin);
     }
     if(input?.action==="update"){

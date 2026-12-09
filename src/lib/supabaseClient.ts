@@ -39,7 +39,7 @@ type SearchLog = {
   scope?: string;
   type: 'rpc' | 'select';
   endpoint: string;
-  payload: any;
+  payload: unknown;
   durationMs: number;
   rowCount?: number;
   error?: string;
@@ -55,7 +55,7 @@ function pushLog(e: SearchLog) {
 }
 
 export const DebugSearch = {
-  enabled: (import.meta as any).env?.VITE_DEBUG_SEARCH === '1',
+  enabled: import.meta.env?.VITE_DEBUG_SEARCH === '1',
   get: () => logs,
   on: (fn: (items: SearchLog[]) => void) => {
     listeners.add(fn);
@@ -63,9 +63,9 @@ export const DebugSearch = {
   },
 };
 
-export async function rpcLog<T = any>(
+export async function rpcLog<T = unknown>(
   name: string,
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   meta?: { page?: string; component?: string; scope?: string }
 ) {
   const t0 = performance.now();
@@ -87,7 +87,7 @@ export async function rpcLog<T = any>(
   return { data: data as T | null, error };
 }
 
-export async function selectLikeLog<T = any>(
+export async function selectLikeLog<T = Record<string, unknown>>(
   table: string,
   column: string,
   like: string,

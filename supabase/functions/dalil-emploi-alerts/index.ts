@@ -70,7 +70,7 @@ Deno.serve(async req=>{
    const batch=await db.rpc('emploi_alert_reserve',{p_limit:10});
    if(batch.error)return json({error:'reserve'},503);
    let sent=0,failed=0,skipped=0;
-   await Promise.all((batch.data||[]).map(async (s:any)=>{
+   await Promise.all((batch.data||[]).map(async (s:{ subscription_id:string; job_ids:string[]; criteria_since:string; endpoint:string; p256dh:string; auth:string; language:string })=>{
     const current=await db.from('emploi_alert_subscriptions').select('enabled,criteria_since,endpoint,p256dh,auth').eq('id',s.subscription_id).maybeSingle();
     const active=await db.from('emploi_alert_eligible_jobs').select('id,title,company,city').in('id',s.job_ids);
     const finish=async(status:string)=>{const r=await db.from('emploi_alert_deliveries').update({status,...(status==='sent'?{sent_at:new Date().toISOString()}:{})}).eq('subscription_id',s.subscription_id).in('job_id',s.job_ids);if(r.error)console.error('emploi delivery status failed',r.error.code);};

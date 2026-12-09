@@ -29,7 +29,7 @@ Deno.serve(async req=>{
     if(error||!Array.isArray(data)||data.length!==1)throw Error('rpc_failed');
     return data[0].result;
    },
-   send:async({subscription,notification,options}:any)=>{
+   send:async({subscription,notification,options}:{ subscription: { endpoint: string; keys: { p256dh: string; auth: string } }; notification: { title: string; body: string; path: string; url: string; tag: string }; options: { TTL: number; urgency: 'normal' } })=>{
     await webpush.sendNotification(subscription,JSON.stringify(notification),{...options,timeout:5000,vapidDetails:{subject:'https://dalil-tounes.com',publicKey:config.vapid_public_key,privateKey:config.vapid_private_key}});
    }
   });

@@ -20,7 +20,7 @@ Deno.serve(async req=>{
     if(error)throw Error('rpc_failed');
     return data;
    },
-   send:async({subscription,notification,options}:any)=>{
+   send:async({subscription,notification,options}:{ subscription: { endpoint: string; keys: { p256dh: string; auth: string } }; notification: { title: string; body: string; path: string; url: string; tag: string }; options: { TTL: number; urgency: 'normal' } })=>{
     const payload={...notification,title:'TEST — Dalil Tounes',body:'Opportunité fictive : test des alertes professionnelles.',path:'/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte',url:'/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte',tag:notification.tag.replace('dalil-opportunity-','dalil-opportunity-trial-')};
     await webpush.sendNotification(subscription,JSON.stringify(payload),{...options,timeout:5000,vapidDetails:{subject:'https://dalil-tounes.com',publicKey:config.vapid_public_key,privateKey:config.vapid_private_key}});
    }
