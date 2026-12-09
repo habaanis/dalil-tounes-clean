@@ -43,13 +43,32 @@ interface EntrepriseForUrl {
   id?: string | null;
 }
 
+// Match the existing SEO generators only when a stored slug needs repair.
+// Keep the historical URL algorithm for every already usable slug.
+function slugifySeoRoute(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-');
+}
+
 export function buildEntrepriseUrl(business: EntrepriseForUrl): string {
-  const businessSlug = business.slug || generateSlug(business.nom || business.name || '');
+  const storedSlug = business.slug || '';
+  const cleanSlug = storedSlug.replace(/\s+/g, ' ').trim().replace(/^\/+|\/+$/g, '');
+  const validStoredSlug = cleanSlug && !cleanSlug.includes('/') && !cleanSlug.includes('..');
+  const repairSlug = Boolean(storedSlug) && (storedSlug !== cleanSlug || !validStoredSlug);
+  const name = business.nom || business.name || '';
+  const businessSlug = repairSlug
+    ? (validStoredSlug ? cleanSlug : slugifySeoRoute(name))
+    : storedSlug || generateSlug(name);
   if (!businessSlug) return '/';
 
   const ville = business.ville;
   if (ville) {
-    const villeSlug = generateSlug(ville);
+    const villeSlug = repairSlug ? slugifySeoRoute(ville) : generateSlug(ville);
     if (villeSlug) {
       return `/entreprise/${villeSlug}/${businessSlug}`;
     }
