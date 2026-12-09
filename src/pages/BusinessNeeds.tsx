@@ -49,9 +49,9 @@ const NEED_TYPE_VALUES = [
   'partnership',
   'business_opportunity',
   'other',
-];
+] as const;
 
-const URGENCY_VALUES = ['low', 'normal', 'urgent'];
+const URGENCY_VALUES = ['low', 'normal', 'urgent'] as const;
 
 function getLocale(language: string): string {
   const locales: Record<string, string> = {
@@ -427,7 +427,7 @@ export default function BusinessNeeds() {
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <span className="mb-3 inline-flex rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-xs font-semibold text-[#4A1D43]">
-                  {copy.typeLabels[selectedNeed.type] || selectedNeed.type}
+                  {(copy.typeLabels as Partial<Record<string, string>>)[selectedNeed.type] || selectedNeed.type}
                 </span>
                 <h2 id="business-need-modal-title" className="public-heading text-2xl font-medium text-[#4A1D43]">
                   {selectedNeed.title}
@@ -458,7 +458,7 @@ export default function BusinessNeeds() {
               <DetailRow label={copy.fields.zone} value={selectedNeed.zone_intervention} />
               <DetailRow label={copy.fields.budget} value={formatBudget(selectedNeed, locale)} />
               <DetailRow label={copy.fields.deadline} value={formatDate(selectedNeed.deadline, locale)} />
-              <DetailRow label={copy.fields.urgency} value={copy.urgencyLabels[selectedNeed.urgency] || selectedNeed.urgency} />
+              <DetailRow label={copy.fields.urgency} value={(copy.urgencyLabels as Partial<Record<string, string>>)[selectedNeed.urgency] || selectedNeed.urgency} />
               <DetailRow label={copy.fields.publishedAt} value={formatDate(selectedNeed.published_at || selectedNeed.created_at, locale)} />
             </dl>
 

@@ -518,7 +518,7 @@ export function BusinessCardWithActivity({ activities = [], ...businessCardProps
 
             <div className="space-y-2">
               {activeFamily.activities.map(activity => {
-                const typeLabel = activityCopy.tooltips[activity.type] || activityCopy.tooltips.other;
+                const typeLabel = (activityCopy.tooltips as Partial<Record<string, string>>)[activity.type] || activityCopy.tooltips.other;
                 const activityBudget = formatActivityBudget(activity, locale);
                 const activityUrgency = getUrgencyLabel(previewCopy, activity.urgency);
                 const activityDate = formatActivityDate(activity.publishedAt, locale);

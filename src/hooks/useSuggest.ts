@@ -72,7 +72,7 @@ export function useSuggest(options: UseSuggestOptions = {}): UseSuggestResult {
           p_ville: options.ville || null
         }, { component: 'useSuggest', scope: 'entreprise' }),
         // RPC 2: Villes
-        rpcLog(RPC.SUGGEST_VILLES, {
+        rpcLog<VilleItem[]>(RPC.SUGGEST_VILLES, {
           q: q,
           p_limit: 8
         }, { component: 'useSuggest', scope: 'ville' })

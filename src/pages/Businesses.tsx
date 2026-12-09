@@ -1489,7 +1489,7 @@ export const Businesses = ({
           {(loading || searching || pendingSearch) ? (
             <div className="text-center py-12">
               <div className="inline-block w-8 h-8 border-2 border-[#D4AF37] border-t-transparent rounded-full animate-spin"></div>
-              <p className="mt-3 text-sm text-gray-600">{searching ? t.businesses.searching || t.common.loading : t.common.loading}</p>
+              <p className="mt-3 text-sm text-gray-600">{t.common.loading}</p>
             </div>
           ) : filteredBusinesses.length === 0 && hasActiveSearch ? (
             <div className="px-4 py-12 text-center">
