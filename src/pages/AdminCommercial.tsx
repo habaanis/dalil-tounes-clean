@@ -211,19 +211,19 @@ function AdminCommercialSession() {
 
       if (commError || cashError || paymentsError) throw new Error('Lecture financière impossible');
       const byCommId: Record<string, { portefeuille: number; total: number }> = {};
-      (allEnc || []).forEach((e: any) => {
+      (allEnc || []).forEach((e: Pick<Encaissement, 'montant' | 'verse'> & { commercial_id: string }) => {
         const b = (byCommId[e.commercial_id] ||= { portefeuille: 0, total: 0 });
         const m = Number(e.montant || 0);
         b.total += m;
         if (!e.verse) b.portefeuille += m;
       });
       const nbVersByComm: Record<string, number> = {};
-      (allVers || []).forEach((v: any) => {
+      (allVers || []).forEach((v: VersementAdmin) => {
         nbVersByComm[v.commercial_id] = (nbVersByComm[v.commercial_id] || 0) + 1;
       });
 
       setAllCommerciaux(
-        (allComm || []).map((c: any) => ({
+        (allComm || []).map((c: Pick<CommercialLite, 'id' | 'nom' | 'zone' | 'actif'>) => ({
           id: c.id,
           nom: c.nom || '—',
           zone: c.zone || '—',
@@ -235,10 +235,10 @@ function AdminCommercialSession() {
       );
 
       const nomById: Record<string, string> = Object.fromEntries(
-        (allComm || []).map((c: any) => [c.id, c.nom])
+        (allComm || []).map((c: Pick<CommercialLite, 'id' | 'nom' | 'zone' | 'actif'>) => [c.id, c.nom])
       );
       setAllVersements(
-        (allVers || []).map((v: any) => ({
+        (allVers || []).map((v: VersementAdmin) => ({
           ...v,
           commercial_nom: nomById[v.commercial_id] || v.commercial_id,
         })) as VersementAdmin[]

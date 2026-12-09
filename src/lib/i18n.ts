@@ -6581,9 +6581,9 @@ if (typeof window !== 'undefined') {
 
 export function t(lang: Lang, path: string, fallback?: string): string {
   const segs = path.split('.');
-  let cur: any = translations[lang] || translations.fr;
+  let cur: unknown = translations[lang] || translations.fr;
   for (const s of segs) {
-    cur = cur?.[s];
+    cur = (cur as Record<string, unknown> | null | undefined)?.[s];
   }
 
   // Si la clé n'existe pas, on la track
@@ -6591,7 +6591,7 @@ export function t(lang: Lang, path: string, fallback?: string): string {
     (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__[path] = true;
   }
 
-  return (cur ?? fallback ?? path);
+  return ((cur ?? fallback ?? path) as string);
 }
 
 export function isRTL(lang: Lang): boolean {

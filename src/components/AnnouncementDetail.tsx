@@ -328,7 +328,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
 
       if (error) throw error;
 
-      const result = data as any;
+      const result = data as { success: boolean; message: string; hours_remaining?: number };
       if (result.success) {
         showToastMessage('success', result.message);
         setTimeout(() => {
@@ -369,7 +369,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
 
       if (error) throw error;
 
-      const result = data as any;
+      const result = data as { success: boolean; message: string; hours_remaining?: number };
       if (result.success) {
         showToastMessage('success', result.message);
         setTimeout(() => {

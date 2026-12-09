@@ -78,9 +78,9 @@ export default function CandidateJobMatches() {
       }
 
       setMatches(data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[CandidateJobMatches] Unexpected error:', err);
-      setError(err.message || t.loadError);
+      setError((err as { message?: string }).message || t.loadError);
     } finally {
       setLoading(false);
     }

@@ -79,7 +79,7 @@ interface Business {
 interface BusinessesProps {
   showSuggestionForm?: boolean;
   onCloseSuggestionForm?: () => void;
-  onNavigate?: (page: any) => void;
+  onNavigate?: (page: never) => void;
   initialSearchKeyword?: string;
   initialSearchCity?: string;
   onClearSearch?: () => void;
@@ -353,13 +353,15 @@ function compareBusinessesByTrust(a: BusinessTrustFields, b: BusinessTrustFields
 
 // Traverse every public directory row in stable batches; a client-side result page
 // must not silently omit records beyond the old 200/300 row API cap.
-async function fetchAllDirectoryRows(query: any): Promise<{ data: any[]; error: any }> {
+type DirectoryRow = Record<string, unknown> & { id: string; id_airtable?: string | null; _searchRelevance?: number; 'Note Google Globale'?: string | number | null; 'Compteur Avis Google'?: string | number | null } & Partial<Record<'nom' | 'gouvernorat' | 'ville' | 'slug' | 'adresse' | 'telephone' | 'email' | 'site_web' | 'description' | 'a_propos' | 'services' | 'image_url' | 'logo_url' | 'statut_abonnement' | 'cv_business_status' | 'cv_business_published_at' | 'mots cles recherche' | 'Lien Instagram' | 'lien facebook' | 'Lien TikTok' | 'Lien LinkedIn' | 'Lien YouTube' | 'lien_x' | 'horaires_ok' | 'statut_carte' | 'name_ar' | 'name_en' | 'name_it' | 'name_ru' | 'description_ar' | 'description_en' | 'description_it' | 'description_ru', string | null>>;
+type DirectoryError = { code?: string; message: string; details?: string; hint?: string };
+async function fetchAllDirectoryRows(query: { range: (start: number, end: number) => PromiseLike<{ data: unknown; error: DirectoryError | null }> }): Promise<{ data: DirectoryRow[]; error: DirectoryError | null }> {
   const pageSize = 500;
-  const rows: any[] = [];
+  const rows: DirectoryRow[] = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await query.range(offset, offset + pageSize - 1);
     if (error) return { data: [], error };
-    const current = Array.isArray(data) ? data : [];
+    const current = Array.isArray(data) ? data as DirectoryRow[] : [];
     rows.push(...current);
     if (current.length < pageSize) break;
   }
@@ -398,7 +400,7 @@ export const Businesses = ({
   const [searching, setSearching] = useState(false);
   const [pendingSearch, setPendingSearch] = useState(false);
   const pendingSearchRef = useRef(false);
-  const [, setPremiumJobs] = useState<any[]>(_initCache?.premiumJobs ?? []);
+  const [, setPremiumJobs] = useState<NonNullable<ReturnType<typeof readBusinessesCache>>['premiumJobs']>(_initCache?.premiumJobs ?? []);
   const [, setLoadingPremiumJobs] = useState(false);
   const [filterPremium, setFilterPremium] = useState(false);
   const [filterCommerceLocal, setFilterCommerceLocal] = useState(false);
@@ -865,7 +867,7 @@ export const Businesses = ({
         });
       }
 
-      const mappedData = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]).map((item: any) => ({
+      const mappedData = dedupeByAirtableId(data || []).map((item) => ({
         id: item.id,
         name: extractFrenchName(item.nom),
         category: getCategoryLabel(item),
@@ -1051,24 +1053,24 @@ export const Businesses = ({
           statut_abonnement: data[0].statut_abonnement,
           gouvernorat: data[0].gouvernorat
         });
-        console.log('[DEBUG] item.nom brut (toutes entreprises):', (data as any[]).map((d: any) => d.nom));
+        console.log('[DEBUG] item.nom brut (toutes entreprises):', data.map((d) => d.nom));
       }
 
-      const deduplicatedRows = dedupeByAirtableId((data || []) as { id: string; id_airtable?: string | null }[]);
+      const deduplicatedRows = dedupeByAirtableId(data || []);
       // Corrected query terms can be synonyms in another language. Avoid
       // discarding their rows with an unrelated literal-text ranking pass.
       const exactResults = searchTerm && !selectedBusinessId
-        ? rankBusinessSearchRows(deduplicatedRows as Record<string, unknown>[], searchTerm)
+        ? rankBusinessSearchRows(deduplicatedRows, searchTerm)
         : [];
       const correctedResults = searchTerm && !selectedBusinessId && effectiveSearchQuery !== searchTerm
-        ? rankBusinessSearchRows(deduplicatedRows as Record<string, unknown>[], effectiveSearchQuery)
+        ? rankBusinessSearchRows(deduplicatedRows, effectiveSearchQuery)
         : [];
       const relevantRows = searchTerm && !selectedBusinessId
         ? (exactResults.length && !isArabicSearch(searchTerm) ? exactResults :
             [...exactResults, ...correctedResults].filter((row, index, rows) =>
               rows.findIndex(other => other.id === row.id) === index))
         : deduplicatedRows;
-      const mappedData = relevantRows.map((item: any) => ({
+      const mappedData = relevantRows.map((item) => ({
         id: item.id,
         name: extractFrenchName(item.nom),
         category: getCategoryLabel(item),
@@ -1121,7 +1123,7 @@ export const Businesses = ({
       // must keep an establishment whose taxonomy says "salon de coiffure".
       // Profession/category relevance takes precedence; trust breaks ties only.
       if (searchTerm && !selectedBusinessId) {
-        const relevance = new Map(relevantRows.map((row: any) => [row.id, Number(row._searchRelevance || 0)]));
+        const relevance = new Map(relevantRows.map((row) => [row.id, Number(row._searchRelevance || 0)]));
         mappedData.sort((a, b) => {
           // A truly matching profession comes first. Premium presentation
           // remains a tie-breaker, never a reason to hide relevant Essentials.

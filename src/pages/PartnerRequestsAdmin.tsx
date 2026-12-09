@@ -80,7 +80,7 @@ export default function PartnerRequestsAdmin() {
           throw error;
         }
 
-        const mapped = (data || []).map((item: any): PartnerRequest => ({
+        const mapped = (data || []).map((item: PartnerRequest): PartnerRequest => ({
           id: item.id,
           request_type: item.request_type ?? null,
           company_name: item.company_name ?? null,
@@ -102,8 +102,8 @@ export default function PartnerRequestsAdmin() {
         console.log('[PartnerRequestsAdmin] 🔎 Types de requêtes présents:', requestTypes);
 
         setRequests(mapped);
-      } catch (e: any) {
-        setError(e.message || tr("Erreur de chargement des demandes"));
+      } catch (e: unknown) {
+        setError((e as { message?: string }).message || tr("Erreur de chargement des demandes"));
       } finally {
         setLoading(false);
       }

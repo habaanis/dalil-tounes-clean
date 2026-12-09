@@ -37,7 +37,7 @@ export default function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProp
       const { user, error: signInError } = await signIn(cleanEmail, cleanPassword);
       if (signInError) {
         const msg = (signInError.message || '').toLowerCase();
-        const status = (signInError as any).status;
+        const status = (signInError as { status?: number }).status;
         if (msg.includes('invalid login credentials') || msg.includes('invalid_credentials')) setError(t.invalid);
         else if (msg.includes('email not confirmed') || msg.includes('not confirmed')) setError(t.unconfirmed);
         else if (msg.includes('rate limit') || msg.includes('too many') || status === 429) setError(t.rate);
@@ -46,8 +46,8 @@ export default function LoginForm({ onSuccess, onSwitchToSignup }: LoginFormProp
         setLoading(false); return;
       }
       if (user) onSuccess(cleanEmail);
-    } catch (err: any) {
-      setError(err?.message || t.unexpected);
+    } catch (err: unknown) {
+      setError((err as { message?: string } | null | undefined)?.message || t.unexpected);
       setLoading(false);
     }
   };

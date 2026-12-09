@@ -79,9 +79,9 @@ export default function EntrepriseAvisForm({ entrepriseId, onSuccess }: Entrepri
       setTimeout(() => {
         window.location.reload();
       }, 1800);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSubmitState('error');
-      setErrorDetail(err?.message ?? 'Erreur inconnue');
+      setErrorDetail((err as { message?: string } | null | undefined)?.message ?? 'Erreur inconnue');
     } finally {
       setSubmitting(false);
     }

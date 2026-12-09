@@ -9,7 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { extractFrenchName } from '../lib/textNormalization';
 
 // Fix Leaflet default marker icon
-delete (L.Icon.Default.prototype as any)._getIconUrl;
+delete (L.Icon.Default.prototype as L.Icon.Default & { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -65,7 +65,7 @@ export default function AroundMe() {
   const [error, setError] = useState<string | null>(null);
   const [radius, setRadius] = useState(5); // km - Rayon par défaut pour les visiteurs
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const mapRef = useRef<any>(null);
+  const mapRef = useRef<L.Map>(null);
 
   // Récupérer le paramètre de recherche depuis l'URL
   const [searchFilter, setSearchFilter] = useState<string>('');
@@ -178,9 +178,9 @@ export default function AroundMe() {
 
           if (data) {
             // Filtrer par GPS et calculer la distance
-            const withDistance = data
-              .filter((business: any) => business.latitude && business.longitude)
-              .map((business: any) => {
+            const withDistance = (data as (Etablissement & { score: number })[])
+              .filter((business) => business.latitude && business.longitude)
+              .map((business) => {
                 const distance = calculateDistance(
                   userLocation[0],
                   userLocation[1],
@@ -189,8 +189,8 @@ export default function AroundMe() {
                 );
                 return { ...business, distance };
               })
-              .filter((b: any) => b.distance <= radius)
-              .sort((a: any, b: any) => {
+              .filter((b) => b.distance <= radius)
+              .sort((a, b) => {
                 // Trier par score de pertinence puis distance
                 if (b.score !== a.score) return b.score - a.score;
                 return a.distance - b.distance;

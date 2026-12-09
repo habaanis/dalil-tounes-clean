@@ -5,7 +5,7 @@
  */
 
 export interface FormData {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface FormPersistenceOptions {

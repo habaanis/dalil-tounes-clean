@@ -60,7 +60,7 @@ export default function CitizensAdmin() {
   const [adminSearchTerm, setAdminSearchTerm] = useState('');
   const [adminSelectedGouvernorat, setAdminSelectedGouvernorat] = useState('');
   const [adminSelectedCategory, setAdminSelectedCategory] = useState('');
-  const [adminResults, setAdminResults] = useState<any[]>([]);
+  const [adminResults, setAdminResults] = useState<React.ComponentProps<typeof UnifiedBusinessCard>['business'][]>([]);
   const [adminLoading] = useState(false);
   const adminResultsRef = useRef<HTMLDivElement>(null);
   const hasActiveAdminSearch = !!adminSearchTerm || !!adminSelectedGouvernorat || !!adminSelectedCategory;
@@ -93,7 +93,7 @@ export default function CitizensAdmin() {
     }
   };
 
-  const translations: Record<Language, any> = {
+  const translations = {
     fr: {
       title: 'Services Publics',
       subtitle: 'Vos Démarches Sans Stress',
@@ -346,7 +346,7 @@ export default function CitizensAdmin() {
     }
   };
 
-  const t = translations[language];
+  const t = (translations satisfies Record<Language, object>)[language];
 
   useEffect(() => {
     if (q) setSearchQuery(q);
@@ -615,7 +615,7 @@ export default function CitizensAdmin() {
                 {adminResults.map((service) => (
                   <UnifiedBusinessCard
                     key={service.id}
-                    business={service as any}
+                    business={service}
                     onClick={() => navigate(`/business/${service.id}`)}
                   />
                 ))}

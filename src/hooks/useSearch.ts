@@ -85,7 +85,8 @@ export const useSearch = (query: string, options: UseSearchOptions = {}) => {
       if (!abortControllerRef.current?.signal.aborted) {
         setResults(data);
       }
-    } catch (err: any) {
+    } catch (caught: unknown) {
+      const err = caught as { name?: string; message?: string };
       if (err.name !== 'AbortError' && !abortControllerRef.current?.signal.aborted) {
         setError(err.message || 'Erreur de recherche');
         setResults([]);
