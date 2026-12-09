@@ -37,3 +37,12 @@ verify_jwt = false
 
 [functions.dalil-boutique-merchant-orders]
 verify_jwt = false
+
+[functions.dalil-business-communications-reminder-worker]
+verify_jwt = false
+
+[functions.dalil-business-communications-reminders]
+verify_jwt = false
+
+[functions.dalil-business-communications-results]
+verify_jwt = false

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {preparationRecord} from '../src/lib/businessCommunications.mjs';
+import {demoScope,demoRequestId,demoContactRows,demoRecipientPlan,demoFollowUps,demoManualPreview} from '../src/lib/businessCommunicationsDemo.mjs';
+function suite(eq,throws){
+  const a={id:"p1",type:"quote",request:true,allows:["email","whatsapp"]}, b={id:"p2",type:"agenda",request:true,allows:["email"]}, c={id:"p3",type:"check",request:false,allows:[]}, d={id:"p4",type:"follow",request:false,allows:["whatsapp","push"]};
+  const contacts=[a,b,c,d], args={market:"dalil",scenario:"auto",contacts,selectedIds:["p1","p2","p3","p4"],channel:"email",purpose:"marketing"};
+  const plan=over=>demoRecipientPlan({...args,...over});
+  eq(plan({}).eligible,["p1","p2"],"eligible demo email");
+  eq(plan({channel:"whatsapp"}).eligible,["p1","p4"],"eligible demo whatsapp");
+  eq(plan({channel:"push"}).eligible,["p4"],"voluntary push only");
+  eq(plan({channel:"sms"}).eligible,[],"SMS locked");
+  eq(plan({purpose:"request",requestId:demoRequestId(a)}).eligible,[],"bulk request prohibited");
+  eq(plan({purpose:"request",selectedIds:["p1"],requestId:""}).eligible,[],"explicit request required");
+  eq(plan({purpose:"request",selectedIds:["p1"],requestId:demoRequestId(b)}).eligible,[],"wrong request prohibited");
+  eq(plan({purpose:"request",selectedIds:["p1"],requestId:demoRequestId(a)}).eligible,["p1"],"individual request");
+  eq(plan({purpose:"request",selectedIds:["p2"],requestId:demoRequestId(b),channel:"whatsapp"}).eligible,[],"request channel restriction");
+  eq(plan({revocations:{"simulation:dalil:auto:p1:email":true}}).eligible,["p2"],"revocation excludes contact");
+  eq(plan({market:"lienora",revocations:{"simulation:dalil:auto:p1:email":true}}).eligible,["p1","p2"],"brand isolated");
+  eq(plan({scenario:"multi",revocations:{"simulation:dalil:auto:p1:email":true}}).eligible,["p1","p2"],"scenario isolated");
+  eq(demoFollowUps(args).map(x=>[x.id,x.priority]),[["p1","overdue"],["p4","today"]],"daily due actions use shared engine");
+  eq(demoContactRows(args).every(x=>x.email.endsWith("@example.test")&&x.phone.startsWith("+120255501")),true,"reserved fictional contact endpoints");
+  eq(demoRequestId(c),"","no invented request");
+  throws(()=>demoScope("world","auto"),"World inactive");
+  const rec=preparationRecord({title:"Catalogue",body:"Exemple",plan:plan({selectedIds:["p1"]})});
+  eq(demoManualPreview({channel:"email",record:rec,attachmentLabel:"Catalogue fictif"}),{channel:"email",contactId:"p1",subject:"Catalogue",text:"Catalogue\n\nExemple\n\nCatalogue fictif",simulation:true,opensExternalApp:false,sent:false},"manual text only");
+  eq(demoManualPreview({channel:"whatsapp",record:rec}).text,"Catalogue\n\nExemple","WhatsApp text only");
+  eq(demoManualPreview({channel:"push",record:rec}),null,"no push dispatch");
+  eq(demoManualPreview({channel:"email",record:{...rec,contactIds:["p1","p2"]}}),null,"no bulk manual action");
+  eq(demoManualPreview({channel:"email",record:{...rec,state:"draft"}}),null,"no draft handoff");
+  eq(demoManualPreview({channel:"email",record:{...rec,state:"manual-reminder"}}),null,"no programmed send");
+  eq(demoManualPreview({channel:"email",record:{...rec,sent:true}}),null,"no false sent");
+}
+let n=0;
+suite((a,b,label)=>{assert.deepEqual(a,b,label);n++},(f,label)=>{assert.throws(f,undefined,label);n++});
+console.log(n+' demo workflow assertions passed');
