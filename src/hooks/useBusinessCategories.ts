@@ -23,7 +23,7 @@ export function useBusinessCategories() {
       if (queryError) throw queryError;
 
       const allSubCats: string[] = [];
-      (data || []).forEach((item: any) => {
+      (data || []).forEach((item: { sous_categories: string[] | string | null }) => {
         const val = item.sous_categories;
         if (Array.isArray(val)) {
           allSubCats.push(...val.filter(Boolean));

@@ -6576,7 +6576,7 @@ export const RTL_LANGS: Record<Lang, boolean> = {
 
 // Système de tracking des clés i18n manquantes
 if (typeof window !== 'undefined') {
-  (window as any).__MISSING_I18N__ = (window as any).__MISSING_I18N__ || {};
+  (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ = (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ || {};
 }
 
 export function t(lang: Lang, path: string, fallback?: string): string {
@@ -6588,7 +6588,7 @@ export function t(lang: Lang, path: string, fallback?: string): string {
 
   // Si la clé n'existe pas, on la track
   if (cur === undefined && typeof window !== 'undefined') {
-    (window as any).__MISSING_I18N__[path] = true;
+    (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__[path] = true;
   }
 
   return (cur ?? fallback ?? path);

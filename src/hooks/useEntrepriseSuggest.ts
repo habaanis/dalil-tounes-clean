@@ -23,8 +23,8 @@ export function useEntrepriseSuggest(q: string) {
 
       if (!alive) return;
 
-      setCities((r1.data ?? []).map((x: any) => x.ville));
-      setCats((r2.data ?? []).map((x: any) => x.categorie));
+      setCities((r1.data ?? []).map((x: { ville: string }) => x.ville));
+      setCats((r2.data ?? []).map((x: { categorie: string }) => x.categorie));
       setLoading(false);
     };
 

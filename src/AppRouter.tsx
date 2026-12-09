@@ -8,7 +8,7 @@ import { isDedicatedClientHostname } from './lib/clientAppUrl';
 import { isOpportunityTrialRoute } from './lib/opportunityTransportTrial';
 
 if (typeof window !== 'undefined') {
-  (window as any).__DALIL_SEARCHBAR_STATIC__ = SearchBar;
+  (window as Window & { __DALIL_SEARCHBAR_STATIC__?: typeof SearchBar }).__DALIL_SEARCHBAR_STATIC__ = SearchBar;
 }
 
 function ScrollToTop() {

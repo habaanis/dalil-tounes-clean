@@ -5,14 +5,14 @@ interface CacheEntry<T> {
 }
 
 class SupabaseCache {
-  private memoryCache: Map<string, CacheEntry<any>> = new Map();
+  private memoryCache: Map<string, CacheEntry<unknown>> = new Map();
   private readonly DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
-  private generateKey(table: string, params: Record<string, any>): string {
+  private generateKey(table: string, params: Record<string, unknown>): string {
     return `supabase_${table}_${JSON.stringify(params)}`;
   }
 
-  get<T>(table: string, params: Record<string, any> = {}): T | null {
+  get<T>(table: string, params: Record<string, unknown> = {}): T | null {
     const key = this.generateKey(table, params);
     const entry = this.memoryCache.get(key);
 
@@ -27,7 +27,7 @@ class SupabaseCache {
     return entry.data as T;
   }
 
-  set<T>(table: string, params: Record<string, any>, data: T, ttl?: number): void {
+  set<T>(table: string, params: Record<string, unknown>, data: T, ttl?: number): void {
     const key = this.generateKey(table, params);
     this.memoryCache.set(key, {
       data,
@@ -36,7 +36,7 @@ class SupabaseCache {
     });
   }
 
-  invalidate(table: string, params?: Record<string, any>): void {
+  invalidate(table: string, params?: Record<string, unknown>): void {
     if (params) {
       const key = this.generateKey(table, params);
       this.memoryCache.delete(key);
@@ -66,7 +66,7 @@ export const supabaseCache = new SupabaseCache();
 
 export function withCache<T>(
   table: string,
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   fetcher: () => Promise<T>,
   ttl?: number
 ): Promise<T> {

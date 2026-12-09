@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabaseClient';
 import { Tables } from '../../lib/dbTables';
 
 export default function EntrepriseDebug() {
-  const [rows, setRows] = React.useState<any[]>([]);
+  const [rows, setRows] = React.useState<Array<{ id: string; nom: string | null; ville: string | null; categorie: string | null }>>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
