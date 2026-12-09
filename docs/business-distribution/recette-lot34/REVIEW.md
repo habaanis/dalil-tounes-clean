@@ -18,3 +18,18 @@ Vérifications ajoutées : 19 tables privées, 15 déclarations RPC publiques, s
 - Alertes Supabase existantes et lint global restent à arbitrer ; aucune modification d'un autre chantier. Changelog fournisseur non accessible durant la préparation, aucune nouvelle fonctionnalité Supabase introduite.
 
 Statut : recette locale acquise, revue fermée prête à être exécutée après accord. Aucune modification hébergée.
+
+
+## Revue hébergée exécutée et annulée — 9 décembre 2026
+
+Autorisation explicite du propriétaire : revue transactionnelle avec ROLLBACK uniquement. Candidat de préparation `b3ce15333c4aae8e8c5e4fa0dc0f370ee7925402`, candidat applicatif local `c3e9e4770bdf28d4ed3ffc1faf8a80bc8194cfff` inchangé. Projet exact vérifié via le compte Supabase Dalil Tounes, PostgreSQL 17.4, projet actif et sain. Profil pilote publié et pilote Mes contacts existant : 1/1 chacun, sans retourner d'identifiants individuels. Avant revue : schéma Distribution absent, 0 RPC.
+
+Une ambiguïté d'alias du vérificateur de comptage pg_proc (alias f et variable PL/pgSQL f) a été corrigée en proc_row dans le SQL effectivement exécuté. Le générateur rollback est aligné sur cette correction, aucune fonction métier ou ACL changée. 61 routines inventoriées avec search_path vide explicite, 19 tables privées et 15 déclarations RPC publiques. Le verrou de revue a été fourni localement dans la transaction après confirmation du projet. Aucune inscription de pilote, aucun changement des tables métier, aucune ouverture commerciale.
+
+Exécution en une transaction via execute_sql, fin ROLLBACK, suivie d'un SELECT de confirmation. Résultat renvoyé : `{"result":"ROLLBACK COMPLETE","schema_absent":true,"rpc_count":0}`. Contrôle indépendant via une seconde requête : `{"database":"postgres","schema_absent":true,"rpc_count":0,"existing_source_tables":5}`. Les assertions de la transaction contrôlaient notamment les ACL/RLS, les tables vides, le verrou fermé, la projection publique vide et l'égalité des métadonnées des cinq tables sources. Aucune donnée ni structure Distribution conservée ; aucune migration enregistrée. Les données métier n'ont pas fait l'objet d'un nouveau test sur lignes réelles. Advisors après annulation : 9 constats, 1 INFO, 6 WARN, 2 ERROR, mêmes catégories qu'avant et aucun Distribution. Les problèmes historiques restent à traiter dans leur périmètre.
+
+## Candidat de livraison définitive, non exécuté
+
+Le nouveau générateur `build-hosted-closed-delivery.mjs --closed-delivery-review` reprend exactement le SQL de la revue validée, hors message final et remplacement de ROLLBACK par COMMIT. 12/12 contrôles structurels de cette équivalence réussis. Aucun verrou fourni automatiquement, aucun SQL lancé ni migration ajoutée. Il est strictement réservé à la future installation fermée autorisée. Ne pas l'utiliser comme une migration automatique : vérifier de nouveau projet, branche, permissions, état initial et sources, préparer la migration formelle conformément aux outils Supabase et aux contrôles obligatoires. La revue rollback ne vaut pas autorisation de COMMIT. L'index changelog fournisseur a de nouveau été inaccessible ; aucune nouvelle fonctionnalité fournisseur introduite.
+
+Statut : revue hébergée avec annulation **validée**. La livraison persistante reste à autoriser distinctement, sans ouverture du compte pilote. Lint global historique toujours non validé, SEO/intégration hôte et PR concurrentes à contrôler avant fusion/déploiement. Aucun budget supplémentaire.
