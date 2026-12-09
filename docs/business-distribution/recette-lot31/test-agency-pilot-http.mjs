@@ -66,6 +66,8 @@ const BP=port(B,b),CP=port(C,c);
 const ar=(x,s)=>rpc('agency_pilot_read',x.token,{p_scope:s});
 const ac=(x,s,p_command)=>rpc('agency_pilot_command',x.token,{p_scope:s,p_command});
 const old=(x,s)=>rpc('agency_read',x.token,{p_scope:s});
+// Native TN first-release contract explicitly revokes legacy network reads.
+const legacyClosed=r=>assert.deepEqual({status:r.status,code:r.data?.code},{status:403,code:'42501'});
 const refusedSql=s=>assert.throws(()=>sql(s));
 const stage=(producer,scope,contact,product,territory,extra={})=>'SELECT distribution_private.agency_pilot_admin_stage('+[U(scope),U(producer.id),U(extra.producerSession??producer.session),U(extra.agentScope??e),U(extra.agentOwner??E.id),U(extra.agentSession??E.session),U(contact),U(product),q(territory),q(extra.producerEvidence??'PRODUCER-REF-27A'),q(extra.agentEvidence??'AGENT-REF-27A'),extra.until??"clock_timestamp()+interval '5 days'"].join(',')+');';
 const open=(connection,producer,agent=E)=>'SELECT distribution_private.agency_pilot_admin_open('+[U(connection),U(producer.session),U(agent.session)].join(',')+');';
@@ -77,7 +79,7 @@ const propose=(connection,product,territory,priceAllowed=true,expectedOfferVersi
 const transition=(m,kind)=>({kind,mandateId:m.id,expectedVersion:m.version});
 let count=0;
 async function check(name,fn){await fn();count++;console.log('PASS AGENCY PILOT '+name);}
-await check('no actor has access before enrollment; original legacy read empty',async()=>{denied(await ar(A,a));denied(await ar(E,e));denied(await rpc('agency_pilot_read',token('anon'),{p_scope:e}));assert.deepEqual(ok(await old(A,a)),{mandates:[],connections:[]});});
+await check('no actor has access before enrollment; original legacy read denied',async()=>{denied(await ar(A,a));denied(await ar(E,e));denied(await rpc('agency_pilot_read',token('anon'),{p_scope:e}));legacyClosed(await old(A,a));for(const role of ['anon','authenticated','service_role','distribution_authenticator'])for(const routine of ['distribution_private.agency_read(text)','public.dalil_distribution_agency_read(text)'])assert.equal(sql("SELECT has_function_privilege("+q(role)+","+q(routine)+",'EXECUTE')"),'f');});
 await check('preserved original catalog and stock; separate bilateral fixture',async()=>{assert.equal(ok(await rpc('command',A.token,{p_scope:a,p_command:{kind:'offer',productId:pa,priceMinor:990,minimumUnits:2,expectedVersion:0}})).version,1);assert.equal(ok(await rpc('command',A.token,{p_scope:a,p_command:{kind:'stock',productId:pa,onHand:15,threshold:5,expectedVersion:0,reason:'Original fictitious stock'}})).onHand,15);});
 const link=uid(sql('SELECT distribution_private.bilateral_admin_stage('+[U(b),U(B.id),U(B.session),U(c),U(C.id),U(C.session),U(cb),U(pb),q('Verified existing fixture contact with consent'),"clock_timestamp()+interval '5 days'"].join(',')+');'));
 assert.equal(sql('SELECT distribution_private.bilateral_admin_open('+U(B.session)+','+U(C.session)+');'),'open');
@@ -94,7 +96,7 @@ await check('opening first grant only exposes first producer',async()=>{assert.e
 await check('agent sees two separate producers after second explicit opening',async()=>{assert.equal(sql(open(ag2,B)),'open');const v=ok(await ar(E,e));assert.equal(v.ownerId,E.id);assert.equal(v.scopeId,e);assert.deepEqual(v.connections.map(x=>x.id).sort(),[ag1,ag2].sort());assert(v.connections.every(x=>x.side==='agent'&&x.ownOffer===null&&x.productId===null));assert.equal(conn(v,ag1).peerName,'Individual fixture');assert.equal(conn(v,ag2).peerName,'Producer fixture');});
 await check('each producer sees only its own grant and own tariff',async()=>{const v1=ok(await ar(A,a)),v2=ok(await ar(B,b));assert.deepEqual(v1.connections.map(x=>x.id),[ag1]);assert.deepEqual(v2.connections.map(x=>x.id),[ag2]);assert.equal(v1.connections[0].ownOffer.priceMinor,990);assert.equal(v2.connections[0].ownOffer.priceMinor,800);assert.equal(v1.connections[0].productId,pa);assert.equal(v2.connections[0].productId,pb);});
 await check('third party, other owner of same scope and foreign scope denied',async()=>{denied(await ar(C,c));denied(await ar(D,b));denied(await ar(E,b));denied(await ar(A,e));denied(await ar(B,a));});
-await check('old agency reader cannot see the new connections',async()=>assert.deepEqual(ok(await old(A,a)),{mandates:[],connections:[]}));
+await check('old agency reader cannot see the new connections',async()=>legacyClosed(await old(A,a)));
 await check('product, territory, role and consented price version enforced',async()=>{denied(await ac(A,a,propose(ag1,pb,'TN-SOUSSE')));denied(await ac(B,b,propose(ag2,pb2,'TN-TUNIS')));denied(await ac(A,a,propose(ag1,pa,'TN-TUNIS')));denied(await ac(E,e,propose(ag1,pa,'TN-SOUSSE')));denied(await ac(A,a,propose(ag2,pb,'TN-TUNIS')));denied(await ac(A,a,propose(ag1,pa,'TN-SOUSSE',true,2)));denied(await ac(A,a,propose(ag1,pa,'TN-SOUSSE',false,1)));});
 let m1,m2;
 await check('two independent mandate proposals, no tariff disclosure before acceptance',async()=>{m1=ok(await ac(A,a,propose(ag1,pa,'TN-SOUSSE')));m2=ok(await ac(B,b,propose(ag2,pb,'TN-TUNIS',false,null)));assert.equal(m1.state,'offered');assert.equal(m2.state,'offered');const v=ok(await ar(E,e));assert.equal(v.mandates.length,2);assert(v.mandates.every(x=>x.terms===null&&x.active===false));assert.equal(row(v,ag1).priceAllowed,true);assert.equal(row(v,ag2).priceAllowed,false);});

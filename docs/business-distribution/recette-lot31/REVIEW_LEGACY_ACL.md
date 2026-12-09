@@ -1,0 +1,7 @@
+# Lot 33 — alignement des tests historiques sur les ACL tunisiennes
+
+Candidat V5 7972deceda01a0d9894d3436ae64800fba4e39a8. La recette réelle locale a atteint le premier contrôle agence après les quatre suites précédentes (28 + 46 + 30 + 12 = 116). Elle a échoué sur l'appel ancien agency_read avec HTTP 403 / SQLSTATE 42501. Le générateur natif build-pilot-review.mjs révoque explicitement les lectures réseau historiques (agency_read et referral_read, privé et public) pour PUBLIC, anon, authenticated et service_role. Les CREATE OR REPLACE suivants ne réouvrent pas ces droits. Les nouveaux RPC séparés restent accordés dans leur périmètre.
+
+Correction strictement dans les tests : 2 attentes agence et 4 attentes apport d'affaires remplacées par une assertion stricte HTTP 403 / 42501. Au premier contrôle de chaque suite, vérification supplémentaire de l'absence de privilège EXECUTE sur les deux anciens RPC pour les quatre rôles API. Aucun SQL, ACL, RLS, code applicatif, test fonctionnel supprimé ni nombre de scénarios modifié. La projection publique outlet_public reste attendue vide, elle n'est pas révoquée.
+
+Reprise optionnelle du lanceur serveur : vérifier les quatre journaux complets, nombre PASS et marqueur final exact, conserver une copie des preuves, puis exécuter uniquement les 63 contrôles agence (22), points privés (20) et apports (21), sur trois bases fictives nouvelles. Le lancement sans argument conserve les sept suites complètes. Ne pas déclarer les 116 acquis sans vérifier les journaux du Mac. Aucun changement de production.

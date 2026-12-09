@@ -91,7 +91,27 @@ SQL
   wait_http http://127.0.0.1:3100/
 }
 total=0
-for spec in 'test-bilateral-http.mjs:28' 'test-fulfillment-http.mjs:46' 'test-closed-reconciliation-http.mjs:30' 'test-emergency-close-http.mjs:12' 'test-agency-pilot-http.mjs:22' 'test-private-outlet-http.mjs:20' 'test-referral-pilot-http.mjs:21'; do
+reused=0
+specs=('test-bilateral-http.mjs:28' 'test-fulfillment-http.mjs:46' 'test-closed-reconciliation-http.mjs:30' 'test-emergency-close-http.mjs:12' 'test-agency-pilot-http.mjs:22' 'test-private-outlet-http.mjs:20' 'test-referral-pilot-http.mjs:21')
+if [[ $# != 0 ]]; then
+  [[ $# == 2 && "$1" == --resume-agency && -d "$2" ]] || { echo 'Usage: run-advanced-local.sh [--resume-agency previous-logs]' >&2; exit 2; }
+  previous=$2
+  markers=('BILATERAL HTTP TOTAL TN 28' 'FULFILLMENT HTTP TOTAL TN 46' 'CLOSED RECONCILIATION TOTAL TN 30' 'EMERGENCY CLOSE TOTAL TN 12')
+  for ((i=0;i<4;i++)); do
+    spec=${specs[$i]}; suite=${spec%:*}; expected=${spec##*:}
+    logfile="$previous/$suite.log"
+    [[ -f "$logfile" && ! -L "$logfile" ]] || { echo "Journal precedent manquant: $suite" >&2; exit 2; }
+    observed=$(grep -c '^PASS ' "$logfile" || true)
+    [[ "$observed" == "$expected" && $(tail -n 1 "$logfile") == "${markers[$i]}" ]] || { echo "Validation precedente incomplete: $suite" >&2; exit 2; }
+    cp "$logfile" "$logs/$suite.reused.log"
+    reused=$((reused+observed))
+    echo "ACQUIS $suite : $observed/$expected (journal precedent verifie)"
+  done
+  [[ "$reused" == 116 ]]
+  specs=("${specs[@]:4}")
+  total=$reused
+fi
+for spec in "${specs[@]}"; do
   suite=${spec%:*}; expected=${spec##*:}
   echo "RECETTE $suite"
   # A function in an OR-list disables Bash errexit inside it. Invoke directly.
@@ -104,5 +124,5 @@ for spec in 'test-bilateral-http.mjs:28' 'test-fulfillment-http.mjs:46' 'test-cl
   cleanup_suite
 done
 [[ "$total" == 179 ]]
-printf 'RECETTE TN LOT31: %s/%s PASS\nAucun deploiement ni modification hebergee.\n' "$total" "179" | tee "$logs/BILAN.txt"
+printf 'RECETTE TN LOT31: %s/%s PASS (%s acquis, %s nouveaux)\nAucun deploiement ni modification hebergee.\n' "$total" "179" "$reused" "$((total-reused))" | tee "$logs/BILAN.txt"
 echo "BILAN: $logs/BILAN.txt"
