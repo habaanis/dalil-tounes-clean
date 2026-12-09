@@ -33,7 +33,7 @@ export default function Blog() {
   const { language } = useLanguage();
   const t = useTranslation(language);
   const isRTL = language === 'ar';
-  const blog = (t as any).blog;
+  const blog = (t as { blog?: Partial<Record<'tagline' | 'readTime' | 'empty', string>> }).blog;
   const heroCopy = blogHeroCopy[language] ?? blogHeroCopy.fr;
 
   return (

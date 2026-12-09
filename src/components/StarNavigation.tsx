@@ -15,6 +15,8 @@ interface StarNavigationProps {
 }
 
 export default function StarNavigation(_props: StarNavigationProps) {
+  // Legacy navigation prop is retained for compatibility; links navigate directly.
+  void _props;
   const { language } = useLanguage();
   const labels: Record<string, Record<string, string>> = {
     fr: { sante: 'Santé', education: 'Éducation', magasin: 'Magasins & marché local', admin: 'Administratif', loisir: 'Loisirs & évènements', citoyens: 'Citoyens', services: 'Services citoyens' },

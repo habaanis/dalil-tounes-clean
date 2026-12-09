@@ -10,7 +10,9 @@ type Rating = 'positif' | 'neutre' | 'negatif' | null;
 export default function HomeFeedbackWidget() {
   const { language } = useLanguage();
   const t = useTranslation(language);
-  const tx = t as any;
+  const tx = t as {
+    homeExtra?: Partial<Record<'feedbackError' | 'feedbackThanks' | 'feedbackThanksSub' | 'feedbackRemark' | 'feedbackPlaceholder' | 'feedbackSending' | 'feedbackSend', string>>;
+  };
   const [selectedRating, setSelectedRating] = useState<Rating>(null);
   const [comment, setComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);

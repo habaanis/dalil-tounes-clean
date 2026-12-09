@@ -16,7 +16,7 @@
  * cleanGoogleRating('invalid') => 0
  * cleanGoogleRating(null) => 0
  */
-export function cleanGoogleRating(rating: string | number | null | undefined): number {
+export function cleanGoogleRating(rating: unknown): number {
   if (rating === null || rating === undefined || rating === '') {
     return 0;
   }
@@ -54,7 +54,7 @@ export function cleanGoogleRating(rating: string | number | null | undefined): n
  * cleanReviewCount(124) => 124
  * cleanReviewCount('invalid') => 0
  */
-export function cleanReviewCount(count: string | number | null | undefined): number {
+export function cleanReviewCount(count: unknown): number {
   if (count === null || count === undefined || count === '') {
     return 0;
   }
@@ -149,14 +149,15 @@ export function formatRating(
  * @param business - Objet entreprise brut de Supabase
  * @returns Entreprise avec notes nettoyées
  */
-export function cleanBusinessRatings<T extends Record<string, any>>(business: T): T & {
+export function cleanBusinessRatings<T extends object>(business: T): T & {
   note_google_clean: number;
   nombre_avis_clean: number;
 } {
+  const fields = business as Record<string, unknown>;
   return {
     ...business,
-    note_google_clean: cleanGoogleRating(business.note_google || business['Note Google Globale']),
-    nombre_avis_clean: cleanReviewCount(business.nombre_avis || business['Compteur Avis Google'])
+    note_google_clean: cleanGoogleRating(fields.note_google || fields['Note Google Globale']),
+    nombre_avis_clean: cleanReviewCount(fields.nombre_avis || fields['Compteur Avis Google'])
   };
 }
 
@@ -188,7 +189,7 @@ export function sortByRating<T extends { note_google_clean?: number }>(businesse
  * @param limit - Nombre d'entreprises à retourner (défaut: 10)
  * @returns Top N entreprises par note
  */
-export function getTopRated<T extends Record<string, any>>(
+export function getTopRated<T extends object>(
   businesses: T[],
   limit: number = 10
 ): (T & { note_google_clean: number; nombre_avis_clean: number })[] {
@@ -223,7 +224,8 @@ export function generateStars(rating: number): string {
  * @param business - Objet entreprise
  * @returns true si l'entreprise a une note > 0
  */
-export function hasValidRating(business: any): boolean {
-  const rating = cleanGoogleRating(business.note_google || business['Note Google Globale']);
+export function hasValidRating(business: unknown): boolean {
+  const fields = business as Record<string, unknown>;
+  const rating = cleanGoogleRating(fields.note_google || fields['Note Google Globale']);
   return rating > 0;
 }

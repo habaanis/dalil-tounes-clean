@@ -302,17 +302,22 @@ function isPaidSubscription(statut_abonnement: string | null | undefined): boole
 }
 
 
+type BusinessTrustFields = Partial<Pick<Business,
+  'name' | 'cv_business_status' | 'cv_business_published_at' | 'statut_abonnement' | 'statut_carte' |
+  'note_google' | 'Note Google Globale' | 'nombre_avis' | 'Compteur Avis Google'
+>>;
+
 // A CV published on Dalil Tounes is the primary trust and visibility signal.
 // A paid subscription without a published CV does not by itself outrank user reviews.
-function hasPublishedCv(business: Record<string, any>): boolean {
+function hasPublishedCv(business: BusinessTrustFields): boolean {
   return String(business.cv_business_status || '').toLowerCase() === 'published'
     || Boolean(business.cv_business_published_at);
 }
-function ratingValue(business: Record<string, any>): number {
+function ratingValue(business: BusinessTrustFields): number {
   const n = Number(String(business.note_google ?? business['Note Google Globale'] ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 }
-function reviewCount(business: Record<string, any>): number {
+function reviewCount(business: BusinessTrustFields): number {
   const n = Number(business.nombre_avis ?? business['Compteur Avis Google'] ?? 0);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -321,19 +326,19 @@ function reviewCount(business: Record<string, any>): number {
  * Essential cards. Preserve the legacy premium demonstration cards even where
  * the CV publication flag is old; this does NOT change certification rights.
  */
-function getPremiumDisplayPriority(business: Record<string, any>): number {
+function getPremiumDisplayPriority(business: BusinessTrustFields): number {
   if (hasPublishedCv(business)) return 2;
   if (isPaidSubscription(business.statut_abonnement)) return 2;
   if (isCertifiedDalilTounes(business.statut_carte)) return 2;
   return 1;
 }
 
-function getBusinessSortScore(business: Record<string, any>): number {
+function getBusinessSortScore(business: BusinessTrustFields): number {
   if (hasPublishedCv(business)) return 3;
   if (ratingValue(business) >= 4 && reviewCount(business) >= 5) return 2;
   return 1;
 }
-function compareBusinessesByTrust(a: Record<string, any>, b: Record<string, any>): number {
+function compareBusinessesByTrust(a: BusinessTrustFields, b: BusinessTrustFields): number {
   const premium = getPremiumDisplayPriority(b) - getPremiumDisplayPriority(a);
   if (premium) return premium;
   const group = getBusinessSortScore(b) - getBusinessSortScore(a);

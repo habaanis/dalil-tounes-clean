@@ -8,7 +8,27 @@ import { useLanguage } from '../context/LanguageContext';
 import { supabase } from '../lib/supabaseClient';
 import { extractFrenchName } from '../lib/textNormalization';
 
-type Row = Record<string, any>;
+interface Row {
+  id: string;
+  nom?: string | null;
+  ville?: string | null;
+  gouvernorat?: string | null;
+  sous_categories_texte?: string | null;
+  sous_categories_clean?: string | null;
+  'statut Abonnement'?: string | null;
+  statut_abonnement?: string | null;
+  'niveau priorité abonnement'?: number | null;
+  niveau_priorite?: number | null;
+  image_url?: string | null;
+  logo_url?: string | null;
+  horaires_ok?: string | null;
+  telephone?: string | null;
+  telephone1?: string | null;
+  statut_carte?: string | null;
+  cv_business_status?: string | null;
+  name_ar?: string | null;
+  description_ar?: string | null;
+}
 const PAGE_SIZE = 8;
 
 export default function CertifiedBusinesses() {

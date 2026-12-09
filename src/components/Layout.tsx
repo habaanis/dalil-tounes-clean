@@ -101,7 +101,7 @@ export const Layout = ({ children }: LayoutProps) => {
 
   const [shareOpen, setShareOpen] = useState(false);
 
-  const tx = t as any;
+  const tx = t as { navExtra?: Partial<Record<'candidatesAvailable' | 'servicesCitoyens' | 'blog', string>> };
   const te = useTranslationExtended(language);
   const publicNavLabels = {
     partners: te.navLabels?.partners || 'Partenaires',
