@@ -19,7 +19,7 @@ const navigation={contacts:0,agenda:0};
 const destinations={contacts:()=>{navigation.contacts++;},agenda:()=>{navigation.agenda++;}};
 function Harness(){const [id,setId]=useState(identity(cfg.A,cfg.a)),[locale,setLocale]=useState<Locale>('fr'),[rev,setRev]=useState(0);
  useEffect(()=>{showIdentity=setId;showLocale=setLocale;refreshPublic=()=>setRev(v=>v+1);},[]);
- return <main className={cfg.market==='FR'?'merchant-lienora merchant-main mx-auto max-w-xl p-3':'mx-auto max-w-xl p-3'}><h1>Recette navigateur — comptes fictifs</h1><section id="professional"><ConnectedDistribution identity={id} locale={locale} getClient={getClient} destinations={destinations}/></section><section id="public"><PublicDistributionOutlets key={rev} market={cfg.market} scopeId={cfg.a} productId={cfg.p} locale={locale} getClient={getPublic}/></section></main>;
+ return <main className={cfg.market==='FR'?'merchant-lienora merchant-main mx-auto max-w-xl p-3':'mx-auto max-w-xl p-3'}><h1>Recette navigateur — comptes fictifs</h1><section id="professional"><ConnectedDistribution fixtureNetwork identity={id} locale={locale} getClient={getClient} destinations={destinations}/></section><section id="public"><PublicDistributionOutlets key={rev} market={cfg.market} scopeId={cfg.a} productId={cfg.p} locale={locale} getClient={getPublic}/></section></main>;
 }
 createRoot(document.getElementById('root')!).render(<Harness/>);
 const checks:string[]=[];let step='setup';

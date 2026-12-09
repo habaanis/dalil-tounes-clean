@@ -1,0 +1,27 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {Identity} from './distributionAccess';
+export type Terms={currency:'TND';priceMinor:number;minimumUnits:number;version:number};
+export type Connection={id:string;side:'producer'|'agent';peerName:string|null;productTitle:string|null;productId:string|null;territory:string;validUntil:string;available:boolean;ownOffer:Terms|null};
+export type Mandate={id:string;connectionId:string;side:'producer'|'agent';peerName:string|null;productTitle:string|null;territory:string;validUntil:string;state:'offered'|'accepted'|'revoked';active:boolean;available:boolean;priceAllowed:boolean;terms:Terms|null;version:number};
+export type AgencyView={connections:Connection[];mandates:Mandate[]};
+export type AgencyAction={kind:'propose';connectionId:string;durationDays:number;priceAllowed:boolean}|{kind:'accept'|'revoke';connectionId:string};
+export type PrivatePoint={name:string;address:string;latitude:number;longitude:number};
+export type OutletView={id:string;linkId:string;side:'producer'|'recipient';version:number;addressVersion:number;state:'staged'|'retailer_ok'|'accepted'|'withdrawn';available:boolean;mapAllowed:boolean;point:PrivatePoint|null;public:false};
+export type OutletAction={kind:'retailer-approve'|'producer-approve'|'withdraw'};
+export type PilotPort<V,A>={read():Promise<V>;execute(v:V,a:A):Promise<void>};
+export function parseAgency(identity:Identity,v:unknown):AgencyView;
+export function parsePrivateOutlet(identity:Identity,v:unknown):OutletView;
+export function agencyActions(c:Connection,m:Mandate|undefined,withdrawOnly?:boolean):Array<AgencyAction['kind']>;
+export function outletActions(v:OutletView,withdrawOnly?:boolean):Array<OutletAction['kind']>;
+export function buildAgencyCommand(v:AgencyView,a:AgencyAction,withdrawOnly?:boolean):Record<string,unknown>;
+export function buildOutletCommand(v:OutletView,a:OutletAction,withdrawOnly?:boolean):Record<string,unknown>;
+export function createAgencyPilotPort(identity:Identity,getClient:()=>SupabaseClient|Promise<SupabaseClient>,withdrawOnly?:boolean):PilotPort<AgencyView,AgencyAction>;
+export function createPrivateOutletPort(identity:Identity,getClient:()=>SupabaseClient|Promise<SupabaseClient>,withdrawOnly?:boolean):PilotPort<OutletView,OutletAction>;
+
+export type ReferralView={id:string;side:'agent'|'producer'|'recipient';version:number;state:'verified'|'requested'|'producer_ok'|'accepted'|'revoked';available:boolean;active:boolean;productTitle:string|null;territory:string|null;validUntil:string;producerName:string|null;agentName:string|null;retailerName:string|null};
+export type ReferralAction={kind:'request'|'approve'|'accept'|'revoke'};
+export function parseReferralPilot(identity:Identity,v:unknown):ReferralView;
+export function referralActions(v:ReferralView,withdrawOnly?:boolean):Array<ReferralAction['kind']>;
+export function buildReferralCommand(v:ReferralView,a:ReferralAction,withdrawOnly?:boolean):Record<string,unknown>;
+export function createReferralPilotPort(identity:Identity,getClient:()=>SupabaseClient|Promise<SupabaseClient>,withdrawOnly?:boolean):PilotPort<ReferralView,ReferralAction>;
+export function sameVerifiedOutlet(before:OutletView,after:OutletView):boolean;

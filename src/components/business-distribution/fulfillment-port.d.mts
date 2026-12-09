@@ -1,0 +1,17 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {Identity} from './distributionAccess';
+import type {BilateralView} from './bilateral-port.mjs';
+export type OrderStage='requested'|'confirmed'|'shipped'|'cancelled';
+export type Order={id:string;productTitle:string;currency:'TND';quantity:number;unitPriceMinor:number;totalMinor:number;offerVersion:number;version:number;stage:OrderStage};
+export type DepositKind='accept'|'dispatch'|'cancel'|'sale'|'return'|'loss'|'count'|'settle'|'close';
+export type Deposit={id:string;linkId:string;productTitle:string;lotRef:string;currency:'TND';quantity:number;unitPriceMinor:number;commissionBps:number;state:'proposed'|'accepted'|'deposited'|'cancelled'|'closed';sold:number;returned:number;resellable:number;lost:number;remaining:number;grossMinor:number;commissionMinor:number;paidMinor:number;dueMinor:number;lastCount:number|null;discrepancy:boolean;version:number};
+export type Stock={onHand:number;reserved:number;available:number;threshold:number;version:number};
+export type Fulfillment={linkId:string;side:'producer'|'recipient';ordersEnabled:boolean;depositsEnabled:boolean;stock:Stock|null;orders:Order[];deposits:Deposit[]};
+export type FulfillmentAction={kind:'order-request';quantity:number}|{kind:'order-transition';id:string;stage:Exclude<OrderStage,'requested'>}|{kind:'set-stock';onHand:number;threshold:number;reason:string}|{kind:'propose';quantity:number;unitPriceMinor:number;commissionBps:number;lotRef:string}|{kind:'accept'|'dispatch'|'cancel'|'close';id:string}|{kind:'sale'|'loss'|'count';id:string;quantity:number;reason:string}|{kind:'return';id:string;quantity:number;resellable:number;reason:string}|{kind:'settle';id:string;amountMinor:number;reason:string};
+export type FulfillmentPort={read(agreement:BilateralView):Promise<Fulfillment>;execute(agreement:BilateralView,view:Fulfillment,action:FulfillmentAction,requestId:string):Promise<void>};
+export function parseFulfillment(identity:Identity,agreement:BilateralView,v:unknown):Fulfillment;
+export function orderActions(v:Fulfillment,o:Order):Array<Exclude<OrderStage,'requested'>>;
+export function depositActions(v:Fulfillment,d:Deposit):DepositKind[];
+export function decimalMinor(raw:unknown,scale?:100|1000):number;
+export function buildFulfillmentCommand(agreement:BilateralView,v:Fulfillment,action:FulfillmentAction,requestId:string):{domain:'orders'|'deposits'|'stock';command:Record<string,unknown>};
+export function createFulfillmentPort(identity:Identity,getClient:()=>SupabaseClient|Promise<SupabaseClient>):FulfillmentPort;
