@@ -324,7 +324,7 @@ function expandCrossLingual(q: string, lang: Lang): string[] {
       })
     );
     if (match) {
-      (Object.entries(group) as Array<[Lang, string[]]>).forEach(([_, arr]) => {
+      (Object.entries(group) as Array<[Lang, string[]]>).forEach(([, arr]) => {
         arr?.forEach(v => out.push(v));
       });
     }
@@ -360,11 +360,12 @@ export function expandQuery(q: string, lang: Lang): string[] {
    Petit util de ranking côté client
    (préfixe > mot commence > ville > contient)
    ========================= */
-export function rankItemByQuery(item: any, q: string, lang: Lang) {
+export function rankItemByQuery(item: unknown, q: string, lang: Lang) {
+  const row = item as { nom?: string | null; ville?: string | null; matiere?: string | null; categorie?: string | null } | null | undefined;
   const nq = norm(q, lang);
-  const nNom = norm(item?.nom || '', lang);
-  const nVille = norm(item?.ville || '', lang);
-  const nCategory = norm(item?.matiere || item?.categorie || '', lang);
+  const nNom = norm(row?.nom || '', lang);
+  const nVille = norm(row?.ville || '', lang);
+  const nCategory = norm(row?.matiere || row?.categorie || '', lang);
   const words = nNom.split(/\s+/);
 
   if (nNom.startsWith(nq)) return 0;

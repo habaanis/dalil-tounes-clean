@@ -197,7 +197,7 @@ export function generateJobURLs(
  * Génère le fichier sitemap complet avec données dynamiques
  * À appeler depuis un script de build ou un endpoint API
  */
-export async function buildCompleteSitemap(supabase: any): Promise<string> {
+export async function buildCompleteSitemap(supabase: import('@supabase/supabase-js').SupabaseClient): Promise<string> {
   const dynamicUrls: SitemapURL[] = [];
 
   try {

@@ -165,9 +165,9 @@ ${formData.description}
       });
 
       setTimeout(() => setSubmitStatus('idle'), 5000);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[PartnerRequests] ❌ Exception caught:', error);
-      setErrorMessage(error?.message || ui.errorUnexpected);
+      setErrorMessage((error as { message?: string } | null | undefined)?.message || ui.errorUnexpected);
       setSubmitStatus('error');
       setTimeout(() => setSubmitStatus('idle'), 5000);
     } finally {
@@ -275,9 +275,9 @@ ${offerFormData.description.trim()}
         setOfferSubmitStatus('idle');
         setShowOfferForm(false);
       }, 2000);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('❌ ERREUR INATTENDUE:', error);
-      setOfferErrorMessage(error?.message || ui.errorUnexpected);
+      setOfferErrorMessage((error as { message?: string } | null | undefined)?.message || ui.errorUnexpected);
       setOfferSubmitStatus('error');
 
       // Toast d'erreur

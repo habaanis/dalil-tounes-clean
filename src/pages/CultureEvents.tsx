@@ -35,7 +35,7 @@ export default function CultureEvents() {
   const [loading, setLoading] = useState(true);
   const [selectedSecteur, setSelectedSecteur] = useState<string>(secteurParam);
 
-  const translations: Record<Language, any> = {
+  const translations = {
     fr: {
       title: 'Agenda Culturel',
       subtitle: 'Événements & Spectacles en Tunisie',
@@ -213,7 +213,7 @@ export default function CultureEvents() {
     }
   };
 
-  const t = translations[language];
+  const t = (translations satisfies Record<Language, object>)[language];
 
   useEffect(() => {
     loadAgendaEvents();
@@ -259,7 +259,7 @@ export default function CultureEvents() {
       setAnnualEvents(annual);
       setAllEvents(allData);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Exception:', error);
       setWeeklyEvents([]);
       setMonthlyEvents([]);
@@ -307,7 +307,7 @@ export default function CultureEvents() {
               >
                 <option value="all" className="bg-[#fffdf9] text-[#292725]">{t.allTypes}</option>
                 {SECTEURS_CULTURE.map((secteur) => {
-                  const label = t.secteurLabels?.[secteur] || secteur;
+                  const label = (t.secteurLabels as Record<string, string>)?.[secteur] || secteur;
                   return (
                     <option key={secteur} value={secteur} className="bg-[#fffdf9] text-[#292725]">
                       {label}

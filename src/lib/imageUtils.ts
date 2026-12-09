@@ -78,6 +78,9 @@ export function getSupabaseImageUrl(
   _defaultExtension: string = 'jpg',
   _preferWebP: boolean = false
 ): string {
+  // Retain legacy optional arguments for callers without changing URL resolution.
+  void _defaultExtension;
+  void _preferWebP;
   try {
     // Si le nom de fichier est vide ou invalide, retourner l'image par défaut
     if (!filename || filename.trim() === '') {

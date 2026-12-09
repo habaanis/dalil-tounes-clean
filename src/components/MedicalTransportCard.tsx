@@ -18,7 +18,7 @@ interface MedicalTransportCardProps {
     est_disponible_nuit?: boolean;
     est_premium?: boolean;
     zone_couverture?: string;
-    equipment?: any;
+    equipment?: unknown;
   };
 }
 

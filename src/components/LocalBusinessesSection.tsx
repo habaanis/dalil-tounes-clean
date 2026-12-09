@@ -52,7 +52,7 @@ export const LocalBusinessesSection = ({ onCardClick }: LocalBusinessesSectionPr
           console.error('[LocalBusinessesSection] Erreur requête:', error);
           setBusinesses([]);
         } else {
-          setBusinesses((data || []).map((item: any) => ({
+          setBusinesses((data || []).map((item: LocalBusiness) => ({
             ...item,
             nom: extractFrenchName(item.nom),
           })) as LocalBusiness[]);

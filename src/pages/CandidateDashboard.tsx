@@ -5,8 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import CandidateForm from '../components/forms/CandidateForm';
 import { supabase } from '../lib/supabaseClient';
 
+// Keep the historical premium panel disabled until explicitly enabled.
+function premiumDisplayEnabled(): boolean { return false; }
+
 interface CandidateDashboardProps {
-  onNavigate?: (page: any) => void;
+  onNavigate?: (page: 'home' | 'jobs') => void;
 }
 
 export default function CandidateDashboard({ onNavigate }: CandidateDashboardProps) {
@@ -15,7 +18,7 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
   const tr = (fr:string, ar:string) => language==='ar'?ar:fr;
   const [activeTab, setActiveTab] = useState<'profile' | 'jobs' | 'settings'>('profile');
   const [showWelcome, setShowWelcome] = useState(false);
-  const [candidateData, setCandidateData] = useState<any>(null);
+  const [candidateData, setCandidateData] = useState<{ is_premium?: boolean | null } | null>(null);
 
   useEffect(() => {
     const isNewUser = localStorage.getItem(`newUser_${user?.id}`);
@@ -125,7 +128,8 @@ export default function CandidateDashboard({ onNavigate }: CandidateDashboardPro
               </button>
             </nav>
 
-            {false && candidateData?.is_premium && (
+            {/* Premium remains unavailable in this dashboard. */}
+            {premiumDisplayEnabled() && candidateData?.is_premium && (
               <div className="mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 rounded-lg p-4 text-center">
                 <Crown className="w-8 h-8 text-slate-900 mx-auto mb-2" />
                 <div className="text-sm font-bold text-slate-900">Compte Premium</div>

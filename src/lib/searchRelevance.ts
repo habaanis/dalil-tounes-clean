@@ -79,7 +79,6 @@ export function sortByRelevance<T extends ScorableItem>(
 
   if (options.debug) {
     // Log temporaire pour debug — à retirer après validation
-    // eslint-disable-next-line no-console
     console.table(
       scored.map((s) => ({
         nom: s.item.nom ?? s.item.title,

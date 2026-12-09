@@ -78,9 +78,9 @@ export default function CandidateJobMatches() {
       }
 
       setMatches(data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[CandidateJobMatches] Unexpected error:', err);
-      setError(err.message || t.loadError);
+      setError((err as { message?: string }).message || t.loadError);
     } finally {
       setLoading(false);
     }
@@ -120,7 +120,7 @@ export default function CandidateJobMatches() {
 
       // Retirer l'offre de la liste après candidature
       setMatches(prev => prev.filter(m => m.job_id !== jobId));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[CandidateJobMatches] Error applying:', err);
       setMessage({
         type: 'error',

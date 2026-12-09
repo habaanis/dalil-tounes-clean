@@ -6576,22 +6576,22 @@ export const RTL_LANGS: Record<Lang, boolean> = {
 
 // Système de tracking des clés i18n manquantes
 if (typeof window !== 'undefined') {
-  (window as any).__MISSING_I18N__ = (window as any).__MISSING_I18N__ || {};
+  (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ = (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ || {};
 }
 
 export function t(lang: Lang, path: string, fallback?: string): string {
   const segs = path.split('.');
-  let cur: any = translations[lang] || translations.fr;
+  let cur: unknown = translations[lang] || translations.fr;
   for (const s of segs) {
-    cur = cur?.[s];
+    cur = (cur as Record<string, unknown> | null | undefined)?.[s];
   }
 
   // Si la clé n'existe pas, on la track
   if (cur === undefined && typeof window !== 'undefined') {
-    (window as any).__MISSING_I18N__[path] = true;
+    (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__[path] = true;
   }
 
-  return (cur ?? fallback ?? path);
+  return ((cur ?? fallback ?? path) as string);
 }
 
 export function isRTL(lang: Lang): boolean {

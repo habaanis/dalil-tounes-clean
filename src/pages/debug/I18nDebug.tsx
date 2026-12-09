@@ -1,5 +1,5 @@
 export default function I18nDebug() {
-  const missing = (typeof window !== 'undefined' && (window as any).__MISSING_I18N__) || {};
+  const missing = (typeof window !== 'undefined' && (window as Window & { __MISSING_I18N__?: Record<string, boolean> }).__MISSING_I18N__) || {};
   const keys = Object.keys(missing).sort();
 
   return (

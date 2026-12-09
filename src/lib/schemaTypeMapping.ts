@@ -116,7 +116,7 @@ export function getPriceRangeFromTier(tier: string = '', category: string = ''):
   return '$$';
 }
 
-export function parseOpeningHours(horaires: any): Array<{
+export function parseOpeningHours(horaires: unknown): Array<{
   '@type': string;
   dayOfWeek: string[];
   opens?: string;
@@ -125,7 +125,7 @@ export function parseOpeningHours(horaires: any): Array<{
   if (!horaires) return undefined;
 
   try {
-    const horairesData = typeof horaires === 'string' ? JSON.parse(horaires) : horaires;
+    const horairesData: unknown = typeof horaires === 'string' ? JSON.parse(horaires) : horaires;
 
     if (!horairesData || typeof horairesData !== 'object') {
       return undefined;
@@ -155,19 +155,20 @@ export function parseOpeningHours(horaires: any): Array<{
       closes?: string;
     }> = [];
 
-    Object.entries(horairesData).forEach(([day, hours]: [string, any]) => {
+    Object.entries(horairesData).forEach(([day, hours]: [string, unknown]) => {
       const dayKey = day.toLowerCase();
       const englishDay = dayMapping[dayKey];
 
       if (!englishDay) return;
 
       if (hours && typeof hours === 'object') {
-        if (hours.ouvert === true || hours.open === true) {
+        const schedule = hours as { ouvert?: boolean; open?: boolean; ouverture?: string; opens?: string; fermeture?: string; closes?: string };
+        if (schedule.ouvert === true || schedule.open === true) {
           openingHours.push({
             '@type': 'OpeningHoursSpecification',
             dayOfWeek: [englishDay],
-            opens: hours.ouverture || hours.opens || '09:00',
-            closes: hours.fermeture || hours.closes || '18:00',
+            opens: schedule.ouverture || schedule.opens || '09:00',
+            closes: schedule.fermeture || schedule.closes || '18:00',
           });
         }
       } else if (typeof hours === 'string' && hours.toLowerCase() !== 'fermé' && hours.toLowerCase() !== 'closed') {
