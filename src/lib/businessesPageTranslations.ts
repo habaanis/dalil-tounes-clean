@@ -1,6 +1,6 @@
 import type { Language } from './i18n';
 
-export const businessesPageTranslations: Record<Language, any> = {
+export const businessesPageTranslations = {
   fr: {
     seo: {
       unnamedBusiness: 'Sans nom',
@@ -462,7 +462,7 @@ export const businessesPageTranslations: Record<Language, any> = {
     demo: { title: 'Пример профессиональной карточки Dalil Tounes', description: 'Эта демонстрация позволяет познакомиться с основными возможностями профессиональной карточки.', close: 'Закрыть демонстрацию' },
     form: { title: 'Запрос информации / регистрация', description: 'Есть вопрос или хотите зарегистрироваться? Отправьте запрос, и мы скоро свяжемся с вами.', requestTitle: 'Название запроса *', requestPlaceholder: 'Например: регистрация компании, частный водитель, преподаватель, кандидат...', phone: 'Телефон *', email: 'Email *', message: 'Сообщение *', messagePlaceholder: 'Кратко опишите ваш запрос.', success: 'Спасибо! Ваш запрос успешно отправлен. Мы скоро свяжемся с вами.', error: 'Произошла ошибка. Пожалуйста, попробуйте снова.' },
   },
-};
+} satisfies Record<Language, object>;
 
 export function getBusinessesPageTranslations(language: Language) {
   return businessesPageTranslations[language] || businessesPageTranslations.fr;

@@ -328,9 +328,9 @@ export default function AnnouncementForm({ onClose, onSuccess, language }: Annou
       console.log('Données créées:', data);
       console.log('ID annonce:', data?.id);
       onSuccess();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('❌ ERREUR INATTENDUE:', err);
-      setError(`${t.error}: ${err.message || t.unknownError}`);
+      setError(`${t.error}: ${(err as { message?: string }).message || t.unknownError}`);
     } finally {
       setLoading(false);
     }

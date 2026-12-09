@@ -17,7 +17,7 @@ Deno.serve(async req=>{
   if(error||!config)return reply({error:'unavailable'},503);
   const totals=await dispatchAgendaPush({enabled:true,
    rpc:async(name:string,args:Record<string,unknown>={})=>{const {data,error}=await db.rpc(name,args);if(error)throw Error('rpc_failed');return data;},
-   send:async({subscription,notification,options}:any)=>{await webpush.sendNotification(subscription,JSON.stringify(notification),{...options,timeout:5000,vapidDetails:{subject:'https://dalil-tounes.com',publicKey:config.vapid_public_key,privateKey:config.vapid_private_key}});}
+   send:async({subscription,notification,options}:{ subscription: { endpoint: string; keys: { p256dh: string; auth: string } }; notification: { title: string; body: string; path: string; url: string; tag: string }; options: { TTL: number; urgency: 'normal' } })=>{await webpush.sendNotification(subscription,JSON.stringify(notification),{...options,timeout:5000,vapidDetails:{subject:'https://dalil-tounes.com',publicKey:config.vapid_public_key,privateKey:config.vapid_private_key}});}
   });
   return reply(totals,totals.unacknowledged?503:200);
  }catch{return reply({error:'unavailable'},503);}

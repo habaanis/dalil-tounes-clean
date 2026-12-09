@@ -9,7 +9,8 @@ const entrepriseId = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
 // Public orders are available to every published, approved professional with an approved product.
 // Merchant publication and product approval are enforced again on every POST.
 // Service configuration and rate limiting remain mandatory.
-const intakeEnabled=(_id:string)=>true;
+// The profile argument is retained for compatibility; eligibility is enforced by the existing checks below.
+const intakeEnabled=(_id:string)=>{void _id;return true;};
 const reply = (data:unknown,status=200,origin="") => new Response(JSON.stringify(data),{status,headers:{
   "content-type":"application/json","cache-control":"no-store","vary":"Origin",
   ...(origins.has(origin)?{"access-control-allow-origin":origin}:{})
@@ -20,7 +21,8 @@ const hash = async (text:string) => Array.from(new Uint8Array(await crypto.subtl
 
 // Only bind browser push to the order created by this request, never to a
 // merchant's general followers or another customer's order.
-const validCustomerPush = (sub:any) => {
+type CustomerPushInput = { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } | null };
+const validCustomerPush = (sub:CustomerPushInput | null | undefined) => {
   try {
     const endpoint=sub?.endpoint, p256dh=sub?.keys?.p256dh, auth=sub?.keys?.auth;
     if(typeof endpoint!=="string"||endpoint.length>1600
@@ -99,7 +101,7 @@ Deno.serve(async req => {
     return reply({error:"JSON required"},415,origin);
   const raw=await req.text().catch(()=>"");
   if(new TextEncoder().encode(raw).length>8192)return reply({error:"Payload too large"},413,origin);
-  let body:any=null;
+  let body: { profileId?: unknown; productId?: unknown; idempotencyKey?: unknown; quantity: number; name?: unknown; contact?: unknown; note?: unknown; customerPush?: CustomerPushInput | null } | null = null;
   try { const parsed=JSON.parse(raw); if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))body=parsed; } catch { /* Invalid JSON */ }
   if(!body)return reply({error:"Invalid request"},400,origin);
   const {profileId,productId,idempotencyKey,quantity}=body;

@@ -136,7 +136,9 @@ function normalizeText(value: string | null | undefined): string {
     .toUpperCase();
 }
 
-function getAboutText(business: any): string {
+type AboutFields = Partial<Record<'a_propos' | 'about' | 'À propos' | 'A propos' | 'a propos', unknown>>;
+
+function getAboutText(business: AboutFields | null | undefined): string {
   return String(
     business?.a_propos ||
       business?.about ||
@@ -198,7 +200,32 @@ function renderStatutCarteBadge(statut_carte: string | null | undefined, lang: s
   );
 }
 
-function normalizeBusiness(business: any): any {
+// Shape of the legacy directory and preview payloads; aliases are retained.
+type RawBusiness = { id: string } & Partial<Record<
+  'nom' | 'name' | 'ville' | 'city' | 'gouvernorat' | 'adresse' | 'address' |
+  'telephone' | 'phone' | 'telephone2' | 'telephone2_clean' | 'whatsapp' |
+  'email' | 'email2' | 'email2_clean' | 'site_web' | 'website' | 'description' |
+  'services' | 'services_ar' | 'services_en' | 'services_it' | 'services_ru' |
+  'BTN_Maps' | 'google_url' | 'statut_validation' | 'created_at' | 'image_url' |
+  'imageUrl' | 'Image' | 'logo_url' | 'logoUrl' | 'Logo' | 'statut_abonnement' |
+  'statut_carte' | 'cv_business_status' | 'Lien Instagram' | 'instagram' |
+  'Lien TikTok' | 'tiktok' | 'Lien LinkedIn' | 'linkedin' | 'Lien YouTube' |
+  'youtube' | 'lien facebook' | 'facebook' | 'Lien Avis Google' | 'video_url' |
+  'horaires_ok' | 'name_ar' | 'name_en' | 'name_it' | 'name_ru' |
+  'description_ar' | 'description_en' | 'description_it' | 'description_ru' |
+  'slug' | 'qr_code_url',
+  string | null
+>> & Partial<Record<
+  'score_avis' | 'Note Google Globale' | 'note_google' | 'note_google_globale' |
+  'Compteur Avis Google' | 'nombre_avis' | 'nombre_avis_google' | 'latitude' | 'longitude',
+  string | number | null
+>> & Partial<Record<
+  'categorie' | 'category' | 'sous_categories_texte' | 'sous_categories_clean' |
+  'Sous-catégorie entreprise' | 'sous_categories' | 'subCategories',
+  string | string[] | null
+>> & AboutFields;
+
+function normalizeBusiness(business: RawBusiness | null | undefined) {
   if (!business) return null;
 
   return {
@@ -297,7 +324,7 @@ export function normalizeMapsUrl(
   return null;
 }
 
-function buildMapsUrl(business: any): string | null {
+function buildMapsUrl(business: Partial<Pick<Business, 'BTN_Maps' | 'google_url' | 'latitude' | 'longitude' | 'adresse' | 'ville' | 'gouvernorat'>> | null | undefined): string | null {
   return normalizeMapsUrl(
     [business?.['BTN_Maps'], business?.google_url],
     business?.latitude,
@@ -310,7 +337,7 @@ function buildMapsUrl(business: any): string | null {
 
 interface BusinessDetailProps {
   businessId?: string;
-  business?: any;
+  business?: unknown;
   onNavigateBack?: () => void;
   onClose?: () => void;
   asModal?: boolean;
@@ -379,12 +406,13 @@ interface Business {
 
 export const BusinessDetail = ({
   businessId: businessIdProp,
-  business: businessProp,
+  business: rawBusinessProp,
   onNavigateBack,
   onClose,
   asModal = false,
   preview = false,
 }: BusinessDetailProps) => {
+  const businessProp = rawBusinessProp as RawBusiness | null | undefined;
   const { id: urlId, slug: urlSlug, villeSlug: urlVilleSlug } = useParams<{
     id?: string;
     slug?: string;
@@ -487,8 +515,8 @@ export const BusinessDetail = ({
       try {
         const fetchId = actualBusinessId || businessProp?.id || null;
 
-        let data: any = null;
-        let fetchError: any = null;
+        let data: RawBusiness | null = null;
+        let fetchError: { message: string } | null = null;
 
         // 1. Clean slug lookup (primary path for new URLs)
         if (cleanSlugOnly) {
@@ -524,7 +552,7 @@ export const BusinessDetail = ({
               .limit(200);
             if (candidates) {
               const match = candidates.find(
-                (row: any) => generateSlug(row.nom || '') === normalized
+                (row: Pick<RawBusiness, 'nom'>) => generateSlug(row.nom || '') === normalized
               );
               if (match) data = match;
             }

@@ -10,7 +10,7 @@ export type SearchCorrection = {
 };
 
 export async function findSearchCorrection(
-  client: { rpc: (name: string, args: Record<string, string>) => PromiseLike<{ data: any; error: any }> },
+  client: { rpc: (name: string, args: Record<string, string>) => PromiseLike<{ data: unknown; error: unknown }> },
   typed: string,
 ): Promise<SearchCorrection | null> {
   const query = typed.trim();

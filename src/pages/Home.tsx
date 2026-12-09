@@ -43,6 +43,10 @@ interface HomeProps {
 export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
   const { language } = useLanguage();
   const t = useTranslation(language);
+  const homeCopy = t as {
+    search?: { placeholder?: string };
+    homeExtra?: Partial<Record<'slogan' | 'presentNotFindable' | 'editorialTitle' | 'editorialSubtitle' | 'editorialAria' | 'testimonialsTitle', string>>;
+  };
   const residualT = getHomeJobsResidualTranslations(language).home;
   const homeLabels = language === 'ar'
     ? { more: 'عرض بقية المزايا', less: 'إخفاء التفاصيل', search: 'البحث عن مؤسسة' }
@@ -431,7 +435,7 @@ export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
                   className="w-full text-left h-12 px-3 rounded-lg bg-gray-50 text-gray-500 text-sm cursor-pointer"
                   aria-label={t.home.suggestBusiness}
                 >
-                  {(t as any).search?.placeholder || 'Rechercher...'}
+                  {homeCopy.search?.placeholder || 'Rechercher...'}
                 </button>
               )}
             </div>
@@ -468,7 +472,7 @@ export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
       <section className="py-8 px-4 bg-white">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-2xl md:text-3xl font-light mb-3 text-[#292725]" style={{ fontFamily: "'Playfair Display', serif" }}>
-            {(t as any).homeExtra?.slogan}
+            {homeCopy.homeExtra?.slogan}
           </h2>
           <div className="flex justify-center">
             <div className="w-[40px] h-[1px] bg-[#D4AF37]"></div>
@@ -487,7 +491,7 @@ export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
       <section className="py-6 px-4 bg-white relative z-[1]">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg md:text-xl font-light mb-3" style={{ fontFamily: "'Playfair Display', serif" }}>
-            <span className="text-[#292725]">{(t as any).homeExtra?.presentNotFindable}</span>
+            <span className="text-[#292725]">{homeCopy.homeExtra?.presentNotFindable}</span>
           </p>
 
           <div className="flex justify-center">
@@ -515,13 +519,13 @@ export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
           }}
         >
           <p style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '0.9rem', color: '#5a5a5a', lineHeight: '1.7', margin: 0 }}>
-            {(t as any).homeExtra?.editorialTitle}
+            {homeCopy.homeExtra?.editorialTitle}
           </p>
           <p style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '0.85rem', color: '#7a7a7a', lineHeight: '1.7', margin: '0.25rem 0 0' }}>
-            {(t as any).homeExtra?.editorialSubtitle}{' '}
+            {homeCopy.homeExtra?.editorialSubtitle}{' '}
             <a
               href="/blog/pourquoi-dalil-tounes-change-la-donne-pour-les-pros-et-les-clients"
-              aria-label={(t as any).homeExtra?.editorialAria}
+              aria-label={homeCopy.homeExtra?.editorialAria}
               style={{
                 display: 'inline-block',
                 textDecoration: 'none',
@@ -545,7 +549,7 @@ export const Home = ({ onNavigateToBusiness }: HomeProps = {}) => {
               className="text-2xl md:text-3xl font-light text-[#292725] mb-2"
               style={{ fontFamily: "'Playfair Display', serif" }}
             >
-              {(t as any).homeExtra?.testimonialsTitle || 'Ils parlent de nous'}
+              {homeCopy.homeExtra?.testimonialsTitle || 'Ils parlent de nous'}
             </h2>
             <div className="flex justify-center">
               <div className="w-[40px] h-[1px] bg-[#D4AF37]" />

@@ -68,7 +68,7 @@ export function cleanSearchTerm(value: string): string {
 export function extractFrenchName(value: string | null | undefined): string {
   if (!value) return '';
   // Cut at the first occurrence of a language tag pattern
-  const idx = value.search(/\s*[\|,]\s*(name_ar|name_en|name_it|name_ru|nom_ar|nom_en|nom_it|nom_ru)\s*:/i);
+  const idx = value.search(/\s*[|,]\s*(name_ar|name_en|name_it|name_ru|nom_ar|nom_en|nom_it|nom_ru)\s*:/i);
   return (idx >= 0 ? value.slice(0, idx) : value).trim();
 }
 
@@ -92,7 +92,7 @@ export function cleanArabicField(value: string | null | undefined): string {
     const afterMarker = value.slice(startsWithMarker[0].length);
     // Find the next language marker (with or without | separator)
     const nextMarkerIdx = afterMarker.search(/\s{2,}(name_en|name_it|name_ru|description_en|description_it|description_ru|nom_en|nom_it|nom_ru)\s*:/i);
-    const pipeIdx = afterMarker.search(/\s*[\|,]\s*(name_en|name_it|name_ru|description_en|description_it|description_ru)\s*:/i);
+    const pipeIdx = afterMarker.search(/\s*[|,]\s*(name_en|name_it|name_ru|description_en|description_it|description_ru)\s*:/i);
     const cutIdx = pipeIdx >= 0 && nextMarkerIdx >= 0 ? Math.min(pipeIdx, nextMarkerIdx)
                  : pipeIdx >= 0 ? pipeIdx
                  : nextMarkerIdx >= 0 ? nextMarkerIdx
@@ -101,7 +101,7 @@ export function cleanArabicField(value: string | null | undefined): string {
   }
 
   // Cut at pipe/comma separator before another language marker
-  const markerIdx = value.search(/\s*[\|,]\s*(name_en|name_it|name_ru|nom_en|nom_it|nom_ru|description_en|description_it|description_ru)\s*:/i);
+  const markerIdx = value.search(/\s*[|,]\s*(name_en|name_it|name_ru|nom_en|nom_it|nom_ru|description_en|description_it|description_ru)\s*:/i);
   if (markerIdx >= 0) {
     return value.slice(0, markerIdx).trim();
   }
@@ -113,7 +113,7 @@ export function cleanArabicField(value: string | null | undefined): string {
   }
 
   // No marker found — take everything up to the first pipe or comma separator
-  const separatorIdx = value.search(/\s*[\|,]/);
+  const separatorIdx = value.search(/\s*[|,]/);
   return (separatorIdx >= 0 ? value.slice(0, separatorIdx) : value).trim();
 }
 

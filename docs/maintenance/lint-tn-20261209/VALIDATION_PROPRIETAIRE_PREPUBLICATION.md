@@ -1,0 +1,15 @@
+# Validation propriétaire et préparation de la publication
+
+Le propriétaire confirme que les trois fiches de la preview corrigée s'affichent correctement (« oui ce st bpn ») après ouverture des trois liens demandés. Déploiement dpl_7MsWW9fy23XRFNMbjsxgsZBpM6ne, READY, SHA exact e946ab6b6eca5abd6e1035ec614b0e056681c80b, build complet 28 s. La confirmation est celle du propriétaire : les onglets ne sont plus présents dans la liste accessible au moment de ce contrôle, donc pas de deuxième constat indépendant du DOM. Les validations locales et SEO précédentes restent acquises ; ne pas relancer une preview identique.
+
+## Préflight de fusion en lecture seule
+
+- Main GitHub 9df227664c5c08278323d1ed31eed7005e6e1e8a, également SHA de la dernière production READY du site (dpl_3U7u7uPRBXaKs4YcSH5RRr1xfdDn). Candidat ahead de 31 commits, behind de 0, merge-base exact main. Comparaison exhaustive des arbres non tronqués : 226 chemins modifiés, 124 sous src/, aucune migration, aucun workflow, aucun changement package/vercel/vite/tsconfig/eslint ni robots/manifest. Cinq sources Edge modifiées au lot 9, sans nouveau déploiement Edge prévu.
+- PWA indépendante : dernière production READY cb50f083013a3cecc282cf96a7f4f0aad83226f3, dpl_5raUfgHMDfBCppp1VbNMMNfbZp6M. Ne pas modifier la branche release/dalil-tounes-pwa-independent-20261114.
+- PR #600 et #592 toujours en brouillon sur leurs SHA antérieurs ; intersection unique avec chacune : src/pages/CompanyDashboard.tsx. Ne pas fusionner ces PR dans ce chantier, préserver leurs branches. Leur intégration ultérieure devra reprendre les deux évolutions du tableau de bord.
+- Les workflows existants ont été lus : les checks isolés peuvent être déclenchés par une PR en fonction des chemins modifiés ; le smoke navigateur public se déclenche sur push main avec src/** ou public/**. Conserver tous les contrôles, pas de skip, pas de relance systématique ni de modification des workflows. Le quota Actions restant et la consommation Vercel exacte ne sont pas établis. La branche main apparaît protected=false dans l'API ; cela n'autorise pas de contourner les règles de validation du projet. Préparer une seule intégration cohérente, vérifier les checks applicables, arrêter sur refus lié au quota sans l'augmenter.
+- Les droits du réseau avancé et les activations de pilotes ne font pas partie de cette publication ; conserver fermés. Aucun changement de données, droits, abonnement, Edge Functions hébergées ou budget.
+
+## Dernière décision
+
+L'autorisation précédente portait sur la preview corrigée uniquement. La confirmation d'affichage valide la recette propriétaire, mais ne constitue pas un accord explicite de mise en production. Attendre cet accord pour créer la branche/PR de publication et lancer les checks applicables. La fusion et le déploiement du site doivent respecter les contrôles existants, puis vérifier le SHA réellement servi, le sitemap et les trois fiches. Ne pas lancer deux builds de production concurrents. Aucun push de branche, nouvelle CI, fusion, promotion ni déploiement par ce bilan. Ce journal documentaire ne modifie pas les sources du candidat de preview.

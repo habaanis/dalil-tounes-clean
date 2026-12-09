@@ -56,7 +56,7 @@ export function useSEO() {
 
   return {
     language,
-    generateMeta: (page: string, options?: any) => generateMetaTags(page, language, options),
+    generateMeta: (page: string, options?: Parameters<typeof generateMetaTags>[2]) => generateMetaTags(page, language, options),
     getAlt: (key: string) => getCommonAlt(key, language)
   };
 }

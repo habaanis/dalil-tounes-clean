@@ -1,6 +1,6 @@
 import type { Language } from './i18n';
 
-const translations: Record<Language, any> = {
+const translations = {
   fr: {
     home: {
       visibilityQuestion: 'Pourquoi votre présence sur Internet est-elle importante ?',
@@ -67,7 +67,7 @@ const translations: Record<Language, any> = {
     },
     jobs: { postDescription: 'Публикуйте вакансии и находите специалистов, которые нужны вашей компании.', findDescription: 'Просматривайте вакансии и отправляйте отклик онлайн.' },
   },
-};
+} satisfies Record<Language, object>;
 
 export function getHomeJobsResidualTranslations(language: Language) {
   return translations[language] || translations.fr;

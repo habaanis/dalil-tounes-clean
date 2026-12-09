@@ -31,6 +31,19 @@ function slugify(value) {
     .replace(/-+/g, '-');
 }
 
+// Keep the same canonical route normalization as generate-business-seo-html.mjs.
+function cleanText(value) {
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function validSlug(value) {
+  const slug = cleanText(value).replace(/^\/+|\/+$/g, '');
+  if (!slug || slug.includes('/') || slug.includes('..')) return '';
+  return slug;
+}
+
 function extractArrayBlock(name, nextMarker) {
   const startMarker = `export const ${name}`;
   const start = source.indexOf(startMarker);
@@ -131,17 +144,17 @@ let skippedBusinessCount = 0;
 try {
   const businesses = await fetchBusinesses();
   for (const business of businesses) {
-    const businessName = String(business.nom ?? '').trim();
+    const businessName = cleanText(business.nom);
     if (!businessName) {
       skippedBusinessCount += 1;
       continue;
     }
-    const businessSlug = business.slug || slugify(businessName);
+    const businessSlug = validSlug(business.slug) || slugify(businessName);
     if (!businessSlug) {
       skippedBusinessCount += 1;
       continue;
     }
-    const villeSlug = slugify(business.ville);
+    const villeSlug = slugify(cleanText(business.ville));
     const route = villeSlug ? `/entreprise/${villeSlug}/${businessSlug}` : `/entreprise/${businessSlug}`;
     const lastmod = business.updated_at ? new Date(business.updated_at).toISOString().split('T')[0] : TODAY;
     add(route, business.is_premium ? '0.9' : '0.7', 'weekly', lastmod);

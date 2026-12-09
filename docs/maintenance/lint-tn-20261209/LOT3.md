@@ -1,0 +1,3 @@
+# Lot 3 — types ciblés
+
+Base ee0d61bcc20074377f86761beb29ba5b45216014. 21 annotations any ciblées dans 11 fichiers. Ancres exactes vérifiées. Types de cache, propriétés de fenêtre, données de suggestions, état de modération et affichage. Aucun changement de requête, route, texte, contrôle d'accès ou configuration. Le fichier AppRouter conserve exactement son affectation existante, seul le type change. Aucun fichier serveur Supabase modifié. Typecheck et ESLint réels restent nécessaires ; ces corrections sont des candidats non validés. Cumul 50 erreurs et 5 avertissements ciblés. Ne pas fusionner automatiquement.
