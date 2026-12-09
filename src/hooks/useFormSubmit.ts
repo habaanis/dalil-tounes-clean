@@ -3,21 +3,21 @@ import { useLanguage } from '../context/LanguageContext';
 import { useFormTranslation } from './useFormTranslation';
 import { supabase } from '../lib/supabaseClient';
 
-interface FormSubmitOptions {
+interface FormSubmitOptions<T extends object> {
   tableName: string;
   onSuccess?: () => void;
   onError?: (error: Error) => void;
   showAlert?: boolean;
-  validateData?: (data: any) => boolean;
+  validateData?: (data: T) => boolean;
 }
 
-export function useFormSubmit(options: FormSubmitOptions) {
+export function useFormSubmit<T extends object = Record<string, unknown>>(options: FormSubmitOptions<T>) {
   const { language } = useLanguage();
   const { message } = useFormTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async <T extends Record<string, any>>(formData: T) => {
+  const submit = async <D extends T>(formData: D) => {
     setIsSubmitting(true);
     setError(null);
 

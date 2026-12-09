@@ -5879,19 +5879,22 @@ export const translations = {
 };
 
 // Deep merge récursif pour fusionner les objets de traductions
-const deepMerge = (target: any, source: any): any => {
+// Preserve the existing dynamic translation return contract for consumers;
+// inputs and intermediate values are checked independently of that legacy boundary.
+const deepMerge = (target: unknown, source: unknown): any => {
   if (!source || typeof source !== 'object') return target;
   if (!target || typeof target !== 'object') return source;
   if (Array.isArray(source)) return source;
 
-  const result: any = { ...target };
+  const sourceFields = source as Record<string, unknown>;
+  const result: Record<string, unknown> = { ...target };
 
-  for (const key of Object.keys(source)) {
-    if (source[key] !== undefined) {
-      if (typeof source[key] === 'object' && !Array.isArray(source[key]) && source[key] !== null) {
-        result[key] = deepMerge(result[key] || {}, source[key]);
+  for (const key of Object.keys(sourceFields)) {
+    if (sourceFields[key] !== undefined) {
+      if (typeof sourceFields[key] === 'object' && !Array.isArray(sourceFields[key]) && sourceFields[key] !== null) {
+        result[key] = deepMerge(result[key] || {}, sourceFields[key]);
       } else {
-        result[key] = source[key];
+        result[key] = sourceFields[key];
       }
     }
   }
@@ -5899,23 +5902,25 @@ const deepMerge = (target: any, source: any): any => {
   return result;
 };
 
-const deepMergeWithFallback = (target: any, fallback: any): any => {
+const deepMergeWithFallback = (target: unknown, fallback: unknown): any => {
   if (!target || typeof target !== 'object') {
     return target !== undefined ? target : fallback;
   }
   if (Array.isArray(target)) {
     return target;
   }
-  const result: any = {};
-  const allKeys = new Set([...Object.keys(target || {}), ...Object.keys(fallback || {})]);
+  const targetFields = target as Record<string, unknown>;
+  const fallbackFields = fallback as Record<string, unknown> | null | undefined;
+  const result: Record<string, unknown> = {};
+  const allKeys = new Set([...Object.keys(targetFields || {}), ...Object.keys(fallbackFields || {})]);
 
   for (const key of allKeys) {
-    if (target[key] === undefined) {
-      result[key] = fallback[key];
-    } else if (typeof target[key] === 'object' && !Array.isArray(target[key])) {
-      result[key] = deepMergeWithFallback(target[key], fallback?.[key]);
+    if (targetFields[key] === undefined) {
+      result[key] = fallbackFields![key];
+    } else if (typeof targetFields[key] === 'object' && !Array.isArray(targetFields[key])) {
+      result[key] = deepMergeWithFallback(targetFields[key], fallbackFields?.[key]);
     } else {
-      result[key] = target[key];
+      result[key] = targetFields[key];
     }
   }
   return result;
@@ -6575,8 +6580,10 @@ export const RTL_LANGS: Record<Lang, boolean> = {
 };
 
 // Système de tracking des clés i18n manquantes
+type I18nTrackingWindow = Window & { __MISSING_I18N__?: Record<string, boolean> };
 if (typeof window !== 'undefined') {
-  (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ = (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__ || {};
+  const tracking = window as I18nTrackingWindow;
+  tracking.__MISSING_I18N__ = tracking.__MISSING_I18N__ || {};
 }
 
 export function t(lang: Lang, path: string, fallback?: string): string {
@@ -6588,7 +6595,7 @@ export function t(lang: Lang, path: string, fallback?: string): string {
 
   // Si la clé n'existe pas, on la track
   if (cur === undefined && typeof window !== 'undefined') {
-    (window as Window & { __MISSING_I18N__: Record<string, boolean> }).__MISSING_I18N__[path] = true;
+    (window as I18nTrackingWindow).__MISSING_I18N__![path] = true;
   }
 
   return ((cur ?? fallback ?? path) as string);
