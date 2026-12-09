@@ -259,7 +259,7 @@ export default function CultureEvents() {
       setAnnualEvents(annual);
       setAllEvents(allData);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Exception:', error);
       setWeeklyEvents([]);
       setMonthlyEvents([]);

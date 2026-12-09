@@ -187,7 +187,7 @@ export default function ReportModal({ announcementId, onClose }: ReportModalProp
       setTimeout(() => {
         onClose();
       }, 2000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Erreur signalement:', err);
       setError(t.errorOccurred);
     } finally {

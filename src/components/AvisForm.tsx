@@ -198,7 +198,7 @@ export default function AvisForm({ sellerId, announcementId, onSuccess, onCancel
       setTimeout(() => {
         onSuccess();
       }, 1500);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Erreur avis:', error);
       showToastMessage('error', t.errorOccurred);
     } finally {
