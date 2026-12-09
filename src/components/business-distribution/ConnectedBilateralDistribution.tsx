@@ -1,4 +1,4 @@
-import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Handshake} from 'lucide-react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {identityKey,type Identity} from './distributionAccess';
@@ -30,6 +30,8 @@ function Connected({identity,getClient,withdrawOnly=false}:Props){
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const lock=useRef(false),active=useRef(false),epoch=useRef(0),refresh=useRef<AccessRefresh|null>(null);
+ // Invalidate the current generation, not a captured generation, on every teardown.
+ const invalidateEpoch=useCallback(()=>{++epoch.current;},[]);
  const id=useId();
  useEffect(()=>{
   let alive=true,sub:{unsubscribe:()=>void}|undefined;
@@ -48,18 +50,18 @@ function Connected({identity,getClient,withdrawOnly=false}:Props){
    sub=client.auth.onAuthStateChange((event,session)=>{
     if(!alive)return;
     if(!session||session.user.id!==ownerId||session.user.is_anonymous!==false||event==='SIGNED_OUT'){
-     ++epoch.current;controller.deny();setExpanded(false);setNotice('');return;
+     invalidateEpoch();controller.deny();setExpanded(false);setNotice('');return;
     }
-    if(event!=='INITIAL_SESSION'){++epoch.current;setNotice('');}
+    if(event!=='INITIAL_SESSION'){invalidateEpoch();setNotice('');}
     if((document.visibilityState==='visible'&&document.hasFocus())&&!lock.current)controller.request(event==='INITIAL_SESSION');
     else controller.deny();
    }).data.subscription;
    if((document.visibilityState==='visible'&&document.hasFocus()))controller.request(true);
   }).catch(()=>{if(alive)controller.deny();});
-  const hide=()=>{++epoch.current;controller.deny();setNotice('');};
+  const hide=()=>{invalidateEpoch();controller.deny();setNotice('');};
   window.addEventListener('blur',hide);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
-  return ()=>{alive=false;active.current=false;++epoch.current;controller.dispose();refresh.current=null;sub?.unsubscribe();window.removeEventListener('blur',hide);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
- },[port,fulfillmentPort,getClient,ownerId]);
+  return ()=>{alive=false;active.current=false;invalidateEpoch();controller.dispose();refresh.current=null;sub?.unsubscribe();window.removeEventListener('blur',hide);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
+ },[port,fulfillmentPort,getClient,ownerId,invalidateEpoch]);
  // Only a verified, open panel gets a short lifetime; no polling of other accounts.
  useEffect(()=>{
   if(!view||!expanded)return;

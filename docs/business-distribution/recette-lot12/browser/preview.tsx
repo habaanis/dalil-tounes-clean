@@ -61,7 +61,7 @@ async function run(){
  await login(cfg.A,cfg.a);check(contains(title),'real GoTrue login unlocks producer');
  await open();await navigate('Mon catalogue professionnel','Fixture product A');
  await wait(()=>region().querySelectorAll('input[type=number]').length===2,'catalogue form loaded');
- const scale=cfg.market==='FR'?100:1000;let fields=region().querySelectorAll<HTMLInputElement>('input[type=number]');
+ const scale=cfg.market==='FR'?100:1000;const fields=region().querySelectorAll<HTMLInputElement>('input[type=number]');
  check(Number(fields[0].value)*scale===990&&Number(fields[1].value)===12&&!contains('Fixture product B'),'actual server catalogue and exact currency');
  setInput(fields[0],String(991/scale));await click('Enregistrer');await wait(()=>contains('Opération confirmée.'),'offer persisted');
  await wait(()=>Number(region().querySelector<HTMLInputElement>('input[type=number]')?.value)*scale===991,'offer reloaded');

@@ -29,14 +29,15 @@ function Records({items,empty,render}:{items:Dict[];empty:string;render:(r:Dict,
 type Run=(domain:Domain,build:()=>Dict)=>void;
 type Props={identity:Identity;locale:Locale;panel:Panel;getClient:()=>SupabaseClient|Promise<SupabaseClient>;gateway:DistributionGateway;deny:()=>void;sharedRevision:number;changed:()=>void};
 export default function CommercialPanels({identity,locale:l,panel,getClient,gateway,deny,sharedRevision,changed}:Props){
- const port=useMemo(()=>createCommercialPort(identity,getClient),[identity.market,identity.scopeId,identity.ownerId,getClient]);
+ const {market,scopeId,ownerId}=identity;
+ const port=useMemo(()=>createCommercialPort({market,scopeId,ownerId},getClient),[market,scopeId,ownerId,getClient]);
  const [data,setData]=useState<Dict|null>(null),[selection,setSelection]=useState(''),[detail,setDetail]=useState(''),[revision,setRevision]=useState(0),[message,setMessage]=useState(''),[error,setError]=useState(false),[busy,setBusy]=useState(false);
  const live=useRef(false),lock=useRef(false);const isTrade=panel==='retailers'||panel==='activity';const t=(k:string)=>tr(l,k);const scale=identity.market==='FR'?100:1000;
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  useEffect(()=>{let current=true;setData(null);setError(false);
   const load=async()=>{await gateway.verify();const d:Dict={};if(isTrade){const links=await port.read('trades');d.links=links;const chosen=list(links).find(x=>x.id===selection);if(chosen){d.trade=await port.read('trade',{linkId:selection});d.deposits=await port.read('deposits',{linkId:selection});if(detail&&list(rec(d.deposits)?.deposits).some(x=>x.id===detail))d.detail=await port.read('deposits',{linkId:selection,depositId:detail});}}else if(panel==='agents'){d.agency=await port.read('agency');d.referrals=await port.read('referrals');const w=await gateway.panel('catalog');d.products=w.workspace?.products??[];}else if(panel==='map'){d.outlets=await port.read('outlets');}await gateway.verify();return d;};
   void load().then(d=>{if(current)setData(d);},e=>{if(current){setError(true);setData(null);if((e instanceof CommercialPortError||e instanceof DistributionError)&&e.code==='denied')deny();}});return()=>{current=false;};
- },[port,gateway,panel,isTrade,selection,detail,revision,sharedRevision]);
+ },[port,gateway,panel,isTrade,selection,detail,revision,sharedRevision,deny]);
  const refresh=()=>{setData(null);setMessage('');setRevision(v=>v+1);};
  const run:Run=(domain,build)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');void Promise.resolve().then(build).then(c=>port.execute(domain,c)).then(()=>gateway.verify()).then(()=>{if(live.current){setData(null);setMessage(t('confirm'));changed();}},e=>{if(live.current){setData(null);setError(true);setMessage(t('uncertain'));if((e instanceof CommercialPortError||e instanceof DistributionError)&&e.code==='denied')deny();}}).finally(()=>{lock.current=false;if(live.current)setBusy(false);});};
  const d=data??{},trade=rec(d.trade),terms=rec(trade?.terms),producer=trade?.side==='producer',recipient=trade?.side==='recipient',active=trade?.state==='accepted'&&terms!==null;const linkId=selection;

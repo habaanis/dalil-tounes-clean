@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {freshPublicMap,mapProjection,type MapUrls} from './outlet-map.mjs';
 import type {Locale} from './distributionAccess';
 const labels={
@@ -16,9 +16,10 @@ export default function PublicOutletMap({point,locale,load}:Props){
 function VerifiedMap({point,locale,load}:Props){
  const t=labels[locale],live=useRef(false),seq=useRef(0),lock=useRef(false);
  const [urls,setUrls]=useState<MapUrls|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const clear=()=>{seq.current++;lock.current=false;setUrls(null);setBusy(false);setError(false);};
- useEffect(()=>{live.current=true;const hide=()=>{if(document.visibilityState!=='visible')clear();};document.addEventListener('visibilitychange',hide);return()=>{live.current=false;seq.current++;document.removeEventListener('visibilitychange',hide);};},[]);
- useEffect(()=>{if(!urls)return;const id=window.setTimeout(clear,60000);return()=>window.clearTimeout(id);},[urls]);
+ const invalidate=useCallback(()=>{seq.current++;},[]);
+ const clear=useCallback(()=>{invalidate();lock.current=false;setUrls(null);setBusy(false);setError(false);},[invalidate]);
+ useEffect(()=>{live.current=true;const hide=()=>{if(document.visibilityState!=='visible')clear();};document.addEventListener('visibilitychange',hide);return()=>{live.current=false;invalidate();document.removeEventListener('visibilitychange',hide);};},[clear,invalidate]);
+ useEffect(()=>{if(!urls)return;const id=window.setTimeout(clear,60000);return()=>window.clearTimeout(id);},[urls,clear]);
  const show=()=>{if(lock.current)return;lock.current=true;const n=++seq.current;setBusy(true);setError(false);
   void freshPublicMap({point,load,eligible:()=>live.current&&seq.current===n&&document.visibilityState==='visible'}).then(result=>{
    if(!live.current||seq.current!==n)return;lock.current=false;setBusy(false);setUrls(result);setError(!result);

@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {MapPin} from 'lucide-react';
 import {sameVerifiedOutlet,type OutletView} from './network-pilot-port.mjs';
 const RegionalMap=lazy(()=>import('./PrivateRegionalMap'));
@@ -13,13 +13,14 @@ function VerifiedMap({view,verify,disabled,locale}:Props){
  const ar=locale==='ar';
  const [shown,setShown]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const live=useRef(false),seq=useRef(0),lock=useRef(false);
+ const invalidate=useCallback(()=>{seq.current++;},[]);
  useEffect(()=>{
   live.current=true;
   const clear=()=>{seq.current++;lock.current=false;setShown(false);setBusy(false);setError(false);};
   const hide=()=>{if(document.visibilityState!=='visible')clear();};
   document.addEventListener('visibilitychange',hide);window.addEventListener('blur',clear);
-  return ()=>{live.current=false;seq.current++;document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',clear);};
- },[]);
+  return ()=>{live.current=false;invalidate();document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',clear);};
+ },[invalidate]);
  useEffect(()=>{
   if(!shown)return;
   const timeout=window.setTimeout(()=>{seq.current++;lock.current=false;setShown(false);setBusy(false);},60000);

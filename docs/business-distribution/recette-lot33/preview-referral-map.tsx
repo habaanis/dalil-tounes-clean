@@ -57,7 +57,7 @@ const client={
  }
 } as unknown as SupabaseClient;
 const getClient=()=>client;
-function Fixture(){
+export function Fixture(){
  const [account,setAccount]=useState(a),[withdrawOnly,setWithdrawOnly]=useState(false),[locale,setLocale]=useState<'fr'|'ar'>('fr');
  const choose=(next:string)=>{owner=next;restricted=false;setWithdrawOnly(false);setAccount(next);for(const cb of callbacks)cb('SIGNED_IN',{user:user()});};
  return <main dir={locale==='ar'?'rtl':'ltr'} className="mx-auto max-w-xl p-3" style={{background:'#fbf8f0',minHeight:'100vh'}}>
