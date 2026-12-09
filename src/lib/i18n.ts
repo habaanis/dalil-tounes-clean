@@ -5879,9 +5879,7 @@ export const translations = {
 };
 
 // Deep merge récursif pour fusionner les objets de traductions
-// Preserve the existing dynamic translation return contract for consumers;
-// inputs and intermediate values are checked independently of that legacy boundary.
-const deepMerge = (target: unknown, source: unknown): any => {
+const deepMerge = (target: unknown, source: unknown): unknown => {
   if (!source || typeof source !== 'object') return target;
   if (!target || typeof target !== 'object') return source;
   if (Array.isArray(source)) return source;
@@ -5902,7 +5900,7 @@ const deepMerge = (target: unknown, source: unknown): any => {
   return result;
 };
 
-const deepMergeWithFallback = (target: unknown, fallback: unknown): any => {
+const deepMergeWithFallback = (target: unknown, fallback: unknown): unknown => {
   if (!target || typeof target !== 'object') {
     return target !== undefined ? target : fallback;
   }
@@ -5926,7 +5924,29 @@ const deepMergeWithFallback = (target: unknown, fallback: unknown): any => {
   return result;
 };
 
-export const useTranslation = (lang: Language) => {
+// The French copy is the fallback for every language. Dictionary overlays win.
+// Arrays are replaced, not recursively merged.
+type MergeCopy<A, B> = {
+  [K in keyof A | keyof B]: K extends keyof B
+    ? K extends keyof A
+      ? B[K] extends readonly unknown[] ? B[K]
+        : B[K] extends object ? A[K] extends object ? MergeCopy<A[K], B[K]> : B[K]
+        : B[K]
+      : B[K]
+    : K extends keyof A ? A[K] : never;
+};
+type FrenchCopy = MergeCopy<typeof translations.fr, typeof dictionary.fr>;
+type HealthExtras = {
+  subtitle?: string;
+  filters?: Partial<Record<'clinique' | 'laboratoire' | 'pharmacie' | 'cabinet_dentaire' | 'centre_imagerie' | 'urgence_privee' | 'transport_medical', string>>;
+  noResults?: string;
+  cta?: { title: string; description: string; button: string };
+  emergency?: { medical?: string; civilProtection?: string };
+};
+// Some non-French dictionaries supply additional health labels.
+export type TranslationCopy = Omit<FrenchCopy, 'health'> & { health: FrenchCopy['health'] & HealthExtras };
+
+export const useTranslation = (lang: Language): TranslationCopy => {
   // Deep merge de translations[lang] avec dictionary[lang]
   const baseTranslations = translations[lang] || {};
   const dictionaryTranslations = (typeof dictionary !== 'undefined' && dictionary?.[lang]) ? dictionary[lang] : {};
@@ -5938,10 +5958,10 @@ export const useTranslation = (lang: Language) => {
   const fallbackTranslations = deepMerge(baseFallback, dictionaryFallback);
 
   if (lang === 'fr') {
-    return currentLangTranslations;
+    return currentLangTranslations as TranslationCopy;
   }
 
-  return deepMergeWithFallback(currentLangTranslations, fallbackTranslations);
+  return deepMergeWithFallback(currentLangTranslations, fallbackTranslations) as TranslationCopy;
 };
 
 // +++ À COMPLÉTER dans vos dictionnaires existants +++
