@@ -34,6 +34,7 @@ export interface LocalBusinessSchema {
   '@context': string;
   '@type': string;
   name: string;
+  description?: string;
   image?: string | string[];
   photo?: Array<{
     '@type': string;
@@ -185,7 +186,7 @@ export function generateLocalBusinessSchema(business: {
   };
 
   if (business.description) {
-    (schema as any).description = business.description;
+    schema.description = business.description;
   }
 
   const allImageUrls: string[] = [];

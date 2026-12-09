@@ -39,7 +39,7 @@ export function useSectorCategories(secteur: string) {
       if (queryError) throw queryError;
 
       const categoryCounts: Record<string, number> = {};
-      data?.forEach((row: any) => {
+      data?.forEach((row: { categorie?: string | string[] | null }) => {
         const cats = row['categorie'];
         const catList = Array.isArray(cats) ? cats : (cats ? [cats] : []);
         catList.forEach((cat: string) => {
@@ -82,7 +82,7 @@ export function useSectorCategories(secteur: string) {
       if (queryError) throw queryError;
 
       const subCatCounts: Record<string, number> = {};
-      data?.forEach((row: any) => {
+      data?.forEach((row: { sous_categories_texte?: string | string[] | null }) => {
         const subCats = row.sous_categories_texte;
         const subCatList = Array.isArray(subCats) ? subCats : (subCats ? [subCats] : []);
         subCatList.forEach((subCat: string) => {

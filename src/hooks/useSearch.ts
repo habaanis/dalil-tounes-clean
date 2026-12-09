@@ -72,7 +72,7 @@ export const useSearch = (query: string, options: UseSearchOptions = {}) => {
     setError(null);
 
     try {
-      const filters: any = { limit };
+      const filters: NonNullable<Parameters<typeof searchService.searchAll>[1]> = { limit };
 
       if (itemType) filters.itemType = itemType;
       if (city) filters.city = city;
@@ -123,7 +123,7 @@ export const useSearch = (query: string, options: UseSearchOptions = {}) => {
 };
 
 export const useLocationSuggestions = (query: string, language: string = 'fr') => {
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof searchService.getLocationSuggestions>>>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -152,7 +152,7 @@ export const useLocationSuggestions = (query: string, language: string = 'fr') =
 };
 
 export const useCategorySuggestions = (query: string) => {
-  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof searchService.getCategorySuggestions>>>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

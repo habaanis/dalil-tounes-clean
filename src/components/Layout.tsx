@@ -75,7 +75,7 @@ export const Layout = ({ children }: LayoutProps) => {
 
 
   useEffect(() => {
-    if (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone) {
+    if (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
       setPwaInstalled(true);
       return;
     }

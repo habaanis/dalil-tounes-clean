@@ -154,7 +154,7 @@ export default function BlogPost() {
     ],
   };
 
-  const schemas: any[] = [articleSchema, breadcrumbSchema];
+  const schemas: object[] = [articleSchema, breadcrumbSchema];
   if (article.faq && article.faq.length > 0) {
     schemas.push(generateFAQSchema(article.faq));
   }
