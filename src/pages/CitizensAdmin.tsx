@@ -357,7 +357,6 @@ export default function CitizensAdmin() {
   useEffect(() => {
     loadDemarches();
     loadEtablissements();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCity, q, ville]);
 
   const loadDemarches = async () => {

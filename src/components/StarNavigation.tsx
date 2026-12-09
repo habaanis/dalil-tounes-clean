@@ -5,7 +5,7 @@ import { Users, GraduationCap, HeartPulse, ShoppingBag, Landmark, PartyPopper } 
 interface NavButton {
   id: string;
   label: string;
-  icon: any;
+  icon: typeof HeartPulse;
   link: string;
   color: string;
 }

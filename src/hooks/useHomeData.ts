@@ -98,7 +98,6 @@ export function useHomeData(): HomeData {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
   // Intentionnellement sans dépendances — on ne veut s'exécuter qu'au montage
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return state;

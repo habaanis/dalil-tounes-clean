@@ -324,7 +324,7 @@ function expandCrossLingual(q: string, lang: Lang): string[] {
       })
     );
     if (match) {
-      (Object.entries(group) as Array<[Lang, string[]]>).forEach(([_, arr]) => {
+      (Object.entries(group) as Array<[Lang, string[]]>).forEach(([, arr]) => {
         arr?.forEach(v => out.push(v));
       });
     }

@@ -21,7 +21,7 @@ interface NavigationLog {
   to: string;
   reason: NavigationReason;
   blocked?: boolean;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 class NavigationLogger {
@@ -29,7 +29,7 @@ class NavigationLogger {
   private maxLogs = 50;
   private enabled = true;
 
-  log(from: string, to: string, reason: NavigationReason, metadata?: Record<string, any>) {
+  log(from: string, to: string, reason: NavigationReason, metadata?: Record<string, unknown>) {
     if (!this.enabled) return;
 
     const timestamp = new Date().toISOString();
@@ -61,7 +61,7 @@ class NavigationLogger {
     );
   }
 
-  blockNavigation(from: string, to: string, reason: NavigationReason, metadata?: Record<string, any>) {
+  blockNavigation(from: string, to: string, reason: NavigationReason, metadata?: Record<string, unknown>) {
     if (!this.enabled) return;
 
     const timestamp = new Date().toISOString();
@@ -88,7 +88,7 @@ class NavigationLogger {
     );
   }
 
-  allowNavigation(from: string, to: string, reason: NavigationReason, metadata?: Record<string, any>) {
+  allowNavigation(from: string, to: string, reason: NavigationReason, metadata?: Record<string, unknown>) {
     if (!this.enabled) return;
 
     console.log(
@@ -176,5 +176,5 @@ export const navigationLogger = new NavigationLogger();
 
 // Exposer dans window pour debugging en console
 if (typeof window !== 'undefined') {
-  (window as any).navigationLogger = navigationLogger;
+  (window as Window & { navigationLogger?: typeof navigationLogger }).navigationLogger = navigationLogger;
 }

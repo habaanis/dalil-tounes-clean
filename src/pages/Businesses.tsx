@@ -706,7 +706,6 @@ export const Businesses = ({
     }
 
     return unsub;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
@@ -796,7 +795,6 @@ export const Businesses = ({
         setSearchTerm(found.name || '');
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preselectedBusinessId, businesses]);
 
   const fetchBusinesses = async () => {
@@ -1065,7 +1063,7 @@ export const Businesses = ({
             [...exactResults, ...correctedResults].filter((row, index, rows) =>
               rows.findIndex(other => other.id === row.id) === index))
         : deduplicatedRows;
-      let mappedData = relevantRows.map((item: any) => ({
+      const mappedData = relevantRows.map((item: any) => ({
         id: item.id,
         name: extractFrenchName(item.nom),
         category: getCategoryLabel(item),

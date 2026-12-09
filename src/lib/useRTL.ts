@@ -45,6 +45,6 @@ export const rtl = (isRTL: boolean, rtlClass: string, ltrClass: string) => {
 };
 
 // Helper pour les valeurs RTL numériques (ex: margins, padding)
-export const rtlValue = (isRTL: boolean, rtlValue: any, ltrValue: any) => {
+export const rtlValue = <R, L>(isRTL: boolean, rtlValue: R, ltrValue: L) => {
   return isRTL ? rtlValue : ltrValue;
 };
