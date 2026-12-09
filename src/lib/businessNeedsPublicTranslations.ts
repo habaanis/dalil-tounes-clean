@@ -1,6 +1,6 @@
 import type { Language } from './i18n';
 
-const translations: Record<Language, any> = {
+const translations = {
   fr: {
     back: "Retour au Centre d'affaires", title: 'Besoins professionnels', intro: 'Découvrez les besoins publiés par les entreprises tunisiennes et identifiez de nouvelles opportunités.', search: 'Rechercher un besoin...', allTypes: 'Tous les types', published: 'publié', publishedPlural: 'publiés', empty: 'Aucun besoin publié pour le moment.', comeBack: 'Revenez bientôt pour découvrir de nouvelles opportunités.', from: 'À partir de', until: "Jusqu'à", deadline: 'Échéance', zone: 'Zone', locale: 'fr-TN', types: { supplier_search:'Recherche fournisseur', service_provider_search:'Recherche prestataire', equipment_purchase:'Achat matériel', equipment_sale:'Vente matériel', liquidation:'Liquidation', partnership:'Partenariat', business_opportunity:"Opportunité d'affaires", other:'Autre' }, urgency: { low:'Pas urgent', medium:'Moyen', high:'Urgent', critical:'Très urgent' }
   },
@@ -16,7 +16,7 @@ const translations: Record<Language, any> = {
   ru: {
     back: 'Назад в Бизнес-центр', title: 'Профессиональные потребности', intro: 'Ознакомьтесь с потребностями тунисских компаний и находите новые возможности.', search: 'Поиск потребностей...', allTypes: 'Все типы', published: 'опубликованная потребность', publishedPlural: 'опубликованные потребности', empty: 'Пока нет опубликованных потребностей.', comeBack: 'Загляните позже, чтобы найти новые возможности.', from: 'От', until: 'До', deadline: 'Срок', zone: 'Зона', locale: 'ru-RU', types: { supplier_search:'Поиск поставщика', service_provider_search:'Поиск подрядчика', equipment_purchase:'Покупка оборудования', equipment_sale:'Продажа оборудования', liquidation:'Ликвидация', partnership:'Партнерство', business_opportunity:'Деловая возможность', other:'Другое' }, urgency: { low:'Не срочно', medium:'Средняя', high:'Срочно', critical:'Очень срочно' }
   }
-};
+} satisfies Record<Language, object>;
 
 export function getBusinessNeedsPublicTranslations(language: Language) {
   return translations[language] || translations.fr;

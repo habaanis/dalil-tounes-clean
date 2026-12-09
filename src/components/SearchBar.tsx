@@ -81,12 +81,17 @@ type Props = {
   appliedCertificationFilter?: CertFilter;
 };
 
-export default function SearchBar({
+export default function SearchBar(props: Props) {
+  const { enabled = true } = props;
+  if (!enabled) return null;
+  return <SearchBarEnabled {...props} />;
+}
+
+function SearchBarEnabled({
   scope,
   intentEnabled = false,
   showSeeAllItem = true,
   className = '',
-  enabled = true,
   autoSearch = false,
   resultMode = 'redirectToDetail',
   onResultSelect,
@@ -94,8 +99,6 @@ export default function SearchBar({
   preferredSubtitle,
   appliedCertificationFilter,
 }: Props) {
-  if (!enabled) return null;
-
   const { language } = useLanguage();
   const navigate = useNavigate();
   const dir = isRTL(language as Lang) ? 'rtl' : 'ltr';
