@@ -14,7 +14,8 @@ REVOKE ALL ON distribution_private.fixture_maintenance FROM PUBLIC,anon,authenti
 CREATE FUNCTION distribution_private.bilateral_maintenance_ok(p_scope text)
 RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 BEGIN
- IF current_database()<>'distribution_auth_test_tn' OR current_setting('distribution.bilateral_review',true) IS DISTINCT FROM 'fixture-tn' THEN RETURN false; END IF;
+ -- HTTP calls are separate transactions; the installation latch must not be used here.
+ IF current_database()<>'distribution_auth_test_tn' THEN RETURN false; END IF;
  PERFORM 1 FROM distribution_private.fixture_maintenance t WHERE t.scope_id=p_scope AND t.enabled IS TRUE FOR SHARE;
  RETURN FOUND;
 END $$;
