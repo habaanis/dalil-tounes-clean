@@ -36,7 +36,7 @@ const q=v=>"'"+String(v).replaceAll("'","''")+"'",U=v=>q(v)+(scopes.has(v)?'::te
 const setup=[
  "SELECT set_config('distribution.installation_reviewed','fixture-tn',true);",
  "ALTER TABLE public.entreprise ADD COLUMN nom text NOT NULL DEFAULT 'Fixture';",
- "INSERT INTO public.entreprise(id,nom VALUES ("+U(a)+",'Individual fixture'),("+U(b)+",'Producer fixture'),("+U(c)+",'Retailer fixture');",
+ "INSERT INTO public.entreprise(id,nom) VALUES ("+U(a)+",'Individual fixture'),("+U(b)+",'Producer fixture'),("+U(c)+",'Retailer fixture');",
  "INSERT INTO public.professional_profile_access(user_id,entreprise_id) VALUES ("+U(A.id)+","+U(a)+"),("+U(B.id)+","+U(b)+"),("+U(C.id)+","+U(c)+"),("+U(D.id)+","+U(b)+");",
  "INSERT INTO public.dalil_business_connect_pilots(scope_id,enabled) VALUES ("+U(a)+",true),("+U(b)+",true),("+U(c)+",true);",
  "INSERT INTO public.dalil_boutique_products(id,entreprise_id,title,description) VALUES ("+U(pa)+","+U(a)+",'Individual fixture','Original product'),("+U(pb)+","+U(b)+",'Selected fixture','Selected product'),("+U(pb2)+","+U(b)+",'Other fixture','Must not be shared');",
@@ -44,7 +44,7 @@ const setup=[
 ].join('\n');
 
 const setupAgency=[
- "INSERT INTO public.entreprise(id,nom VALUES ("+U(e)+",'Agent fixture');",
+ "INSERT INTO public.entreprise(id,nom) VALUES ("+U(e)+",'Agent fixture');",
  "INSERT INTO public.professional_profile_access(user_id,entreprise_id) VALUES ("+U(E.id)+","+U(e)+");",
  "INSERT INTO public.dalil_business_connect_pilots(scope_id,enabled) VALUES ("+U(e)+",true);",
  "INSERT INTO public.dalil_business_connect_contacts(id,scope_id,name,company) VALUES ("+U(ca)+","+U(a)+",'Agent fixture','Agency fixture'),("+U(cba)+","+U(b)+",'Agent fixture','Agency fixture');",
