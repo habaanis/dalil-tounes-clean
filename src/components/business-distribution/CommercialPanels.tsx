@@ -57,3 +57,6 @@ export default function CommercialPanels({identity,locale:l,panel,getClient,gate
  {panel==='map'&&<><Records items={list(d.outlets)} empty={t('empty')} render={r=><><strong>{str(r.name)}</strong><p>{str(r.address)}</p><p>{r.published===true?t('public'):t('private')}</p>{r.side==='recipient'&&r.recipientApproved!==true&&<Btn disabled={busy} onClick={()=>run('outlet',()=>({kind:'approve',outletId:id(r.id),expectedVersion:version(r)}))}>{t('approve')}</Btn>}{r.side==='producer'&&r.recipientApproved===true&&r.producerApproved!==true&&<Btn disabled={busy} onClick={()=>run('outlet',()=>({kind:'publish',outletId:id(r.id),expectedVersion:version(r)}))}>{t('publish')}</Btn>}{(r.recipientApproved===true||r.producerApproved===true)&&<Btn disabled={busy} onClick={()=>run('outlet',()=>({kind:'withdraw',outletId:id(r.id),expectedVersion:version(r)}))}>{t('withdraw')}</Btn>}{r.published===true&&<PublicOutletMap key={String(r.id)+':'+String(r.version)} point={r} locale={l} load={async()=>{await gateway.verify();const current=rows(await port.read('outlets'));await gateway.verify();return current.filter(x=>x.id===r.id&&x.version===r.version&&x.published===true);}}/>}</>}/><p>{t('noMap')}</p></>}
  <p className="bc-meta">{t('notice')}</p></>}</div>;
 }
+
+// Existing form controls reused by independently gated advanced panels.
+export {ActionForm,Field,TextField,Btn};

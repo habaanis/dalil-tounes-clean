@@ -1,4 +1,6 @@
 import ConnectedDistribution from '../components/business-distribution/ConnectedDistribution';
+import ConnectedBilateralDistribution from '../components/business-distribution/ConnectedBilateralDistribution';
+import ConnectedNetworkPilots from '../components/business-distribution/ConnectedNetworkPilots';
 import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
@@ -354,6 +356,11 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
               </>}
             </nav>
             {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
+            {/* Independently server-verified private grants. Flags remain off by default. */}
+            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <>
+              <ConnectedBilateralDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+              <ConnectedNetworkPilots identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+            </>}
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
