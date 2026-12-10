@@ -6,7 +6,7 @@ export function archiveHandler({base,anon,service,market,profile,origin,fetcher=
  const url=new URL(base);if(url.username||url.password||url.search||url.hash||url.pathname!=='/'||!['https:','http:'].includes(url.protocol)||url.protocol==='http:'&&!['127.0.0.1','localhost','kong','supabase_kong'].includes(url.hostname))deny();
  if(!['fr','tn'].includes(market)||typeof profile!=='string'||typeof anon!=='string'||typeof service!=='string'||anon===service)deny();
  const prefix=market==='fr'?'lienora':'dalil',bucket=prefix+'-billing-preview';
- const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};
+ const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type, x-application-name','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};
  const reply=(status,x)=>new Response(JSON.stringify(x),{status,headers});
  return async req=>{
   if(req.headers.get('origin')!==origin)return reply(403,{error:'ARCHIVE_UNAVAILABLE'});
