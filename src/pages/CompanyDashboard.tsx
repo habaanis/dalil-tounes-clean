@@ -1,3 +1,6 @@
+import HostedBillingPilot from '../components/business-billing/HostedBillingPilot';
+import { previewAllowed } from '../components/business-billing/billing-preview-session.mjs';
+import { billingPilotHostAllowed } from '../components/business-billing/pilot-connection.mjs';
 import ConnectedDistribution from '../components/business-distribution/ConnectedDistribution';
 import ConnectedBilateralDistribution from '../components/business-distribution/ConnectedBilateralDistribution';
 import ConnectedNetworkPilots from '../components/business-distribution/ConnectedNetworkPilots';
@@ -556,6 +559,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     : stats.length===0 ? <p className="rounded-xl bg-[#fbf8f0] p-4 text-sm text-[#684d47]">{tr("Aucun établissement encore associé à ce compte. L’accès aux commandes nécessite une attribution vérifiée.", "لا توجد مؤسسة مرتبطة بهذا الحساب بعد. يتطلب الوصول إلى الطلبات إثبات الارتباط بالمؤسسة.")}</p>
                     : <div className="space-y-4">
                         {stats.map(record => <BoutiqueMerchantOrderAlerts key={record.entreprise_id} profileId={record.entreprise_id}/>)}
+                        {user && pilotScope && import.meta.env.VITE_BUSINESS_BILLING_HOSTED_PREVIEW==='true' && previewAllowed({flag:import.meta.env.VITE_BUSINESS_BILLING_PREVIEW,existingOwnerVerified:connectAvailable===true,individualAccount:clientAppMode===true,correctPilot:accountId===pilotScope&&pilotScope===businessConnectPilotScopeId,allowedMarket:billingPilotHostAllowed('tn',window.location.hostname)}) && <HostedBillingPilot key={user.id+':'+pilotScope} brand="tn" locale={ar?'ar':language==='en'?'en':'fr'} profileId={pilotScope} ownerId={user.id} getClient={getConnectClient} enabled={true}/>}
                         <BoutiqueCustomerOrders entrepriseIds={stats.map(record=>record.entreprise_id)} />
                       </div>}
                 </section>

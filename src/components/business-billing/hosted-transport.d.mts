@@ -1,0 +1,6 @@
+import type {FinanceClient} from './hosted-finance.mjs';
+export type HostedReadiness={available:false;environment:'simulation';canIssue:false;canTransmit:false}|{available:true;environment:'simulation';canIssue:false;canTransmit:false;market:'fr'|'tn';currency:'EUR'|'TND';scopeId:string;allowedContactId:string};
+export type HostedClient={auth:{getUser:()=>PromiseLike<{data?:{user?:{id?:string;is_anonymous?:boolean}|null};error?:unknown}>};rpc:(name:string,args:{p_profile:string;p_action:string;p_payload:unknown})=>PromiseLike<{data:unknown;error?:unknown}>};
+export function createHostedTransport(options:{market:'fr'|'tn';profileId:string;allowedUserId:string;allowedContactId:string;client:HostedClient;enabled?:boolean}):{readiness:()=>Promise<HostedReadiness>;finance:(scopeId:string)=>FinanceClient;quote:{creationStatus:(operationId:string)=>Promise<{status:'committed';quoteId:string}|{status:'unknown'}>;list:(id:string)=>Promise<unknown>;command:(command:unknown)=>Promise<unknown>};conversion:{read:(id:string)=>Promise<unknown>;command:(command:unknown)=>Promise<unknown>};close:()=>void};
+
+export function discoverHostedPilot(options:{market:'fr'|'tn';profileId:string;allowedUserId:string;client:HostedClient;enabled?:boolean}):Promise<HostedReadiness>;

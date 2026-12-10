@@ -1,0 +1,9 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createHostedTransport} from './hosted-transport.mjs';
+const user='11111111-1111-4111-8111-111111111111',scope='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333',other='44444444-4444-4444-8444-444444444444';
+for(const market of ['fr','tn']){
+ const simulation={environment:'simulation',canIssue:false,canTransmit:false};
+ function fixture(){let calls=0,reply={...simulation,available:true,market,currency:market==='fr'?'EUR':'TND',scopeId:scope,allowedContactId:contact};const t=createHostedTransport({market,profileId:scope,allowedUserId:user,allowedContactId:contact,enabled:true,client:{auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async()=>{calls++;return {data:reply}}}});return {t,calls:()=>calls,reply:r=>reply=r};}
+ test(`${market}: readiness requires exact server contact`,async()=>{const f=fixture();assert.equal((await f.t.readiness()).available,true);f.reply({...simulation,available:true,market,currency:market==='fr'?'EUR':'TND',scopeId:scope,allowedContactId:other});assert.equal((await f.t.readiness()).available,false);});
+ test(`${market}: wrong contact never reaches RPC`,async()=>{const f=fixture();await assert.rejects(f.t.quote.list(other));assert.equal((await f.t.quote.command({operationId:other,action:'create',quoteId:null,revision:null,fields:{contactId:other}})).code,'INVALID_COMMAND');assert.equal(f.calls(),0);});
+ test(`${market}: receipt verifies operation id and simulation`,async()=>{const f=fixture();f.reply({...simulation,status:'committed',operationId:other,quoteId:scope});assert.deepEqual(await f.t.quote.creationStatus(other),{status:'committed',quoteId:scope});await assert.rejects(f.t.quote.creationStatus(contact));f.reply({...simulation,status:'unknown',operationId:other,canIssue:true});await assert.rejects(f.t.quote.creationStatus(other));});
+}

@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHostedFinanceClient,amountMinor,checkedFinanceSummary} from './hosted-finance.mjs';
+const ids=Array.from({length:6},(_,i)=>`00000000-0000-4000-8000-00000000000${i+1}`);
+const [scopeId,contactId,ownerId,invoiceId,operationId,documentId]=ids;
+const flags={environment:'simulation',canIssue:false,canTransmit:false};
+function fixture(market){
+ const values=new Map(),calls=[];let summary={scope_id:scopeId,contact_id:contactId,invoice_id:invoiceId,currency:market==='fr'?'EUR':'TND',due_on:'2026-12-10',total_minor:10000,paid_minor:0,credit_minor:0,refunded_minor:0,balance_minor:10000,refundable_minor:0,revision:0,payment_status:'unpaid',overdue:false,environment:'simulation',can_issue:false,can_transmit:false};let committed=false,mode='ok',payments=[],docs=[],closed=false;const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};const locks={request:async(k,o,fn)=>fn()};const readiness=async()=>({...flags,available:!closed,scopeId,allowedContactId:contactId,market});
+ const invoke=async(action,payload)=>{calls.push([action,payload]);if(closed)throw Error('UNAVAILABLE');if(action==='finance-read')return {...flags,summary:{...summary},payments};if(action==='finance-status')return {...flags,invoiceId,operationId,status:committed?'committed':'unknown',...(committed?{revision:summary.revision}:{})};if(action==='documents-read')return {...flags,documents:docs};if(action==='finance-record'){if(mode==='rejected')throw Error('INVALID_COMMAND');if(mode==='unknown')throw Error('UNCONFIRMED');committed=true;summary={...summary,paid_minor:payload.amountMinor,balance_minor:10000-payload.amountMinor,revision:1,payment_status:'partially_paid'};payments=[{id:operationId,amount_minor:payload.amountMinor,remaining_minor:payload.amountMinor,revision:1}];if(mode==='lost')throw Error('UNCONFIRMED');return {...summary,...flags,ok:true,operation_id:operationId,replayed:false};}throw Error('UNEXPECTED');};
+ const pdf=new Blob(['%PDF-1.4 test'],{type:'application/pdf'});const options={market,scopeId,contactId,ownerId,invoke,readiness,storage,locks,makeId:()=>operationId,download:async()=>pdf};return {client:createHostedFinanceClient(options),options,values,calls,pdf,setMode:m=>mode=m,setDocs:d=>docs=d,close:()=>closed=true,setSummary:s=>summary={...summary,...s}};
+}
+
+for(const market of ['fr','tn']){
+ const doc={id:documentId,invoice_id:invoiceId,format:'pdf',mime_type:'application/pdf',object_name:`${scopeId}/${documentId}.pdf`,revision:1,byte_size:123,sha256:'a'.repeat(64)};
+ const receipt={...flags,id:documentId,revision:1};
+ test(`${market} archive button refreshes server list`,async()=>{const f=fixture(market);let calls=0;const c=createHostedFinanceClient({...f.options,generateArchive:async id=>{assert.equal(id,invoiceId);calls++;f.setDocs([doc]);return receipt;}});const r=await c.archiveCurrent(invoiceId);assert.equal(r.documents[0].id,documentId);assert.equal(r.pending,false);assert.equal(calls,1);assert.equal(f.calls.filter(x=>x[0]==='finance-record').length,0);});
+ test(`${market} no fiscal or unregistered archive accepted`,async()=>{const f=fixture(market);for(const r of [{...receipt,canIssue:true},receipt]){const c=createHostedFinanceClient({...f.options,generateArchive:async()=>r});await assert.rejects(c.archiveCurrent(invoiceId));}});
+ test(`${market} pending write blocks archive creation`,async()=>{const f=fixture(market);f.setMode('unknown');await f.client.record(invoiceId,'payment',100,null,true);let calls=0;const c=createHostedFinanceClient({...f.options,generateArchive:async()=>{calls++;return receipt;}});await assert.rejects(c.archiveCurrent(invoiceId));assert.equal(calls,0);});
+ test(`${market} revoked access during archive fails closed`,async()=>{const f=fixture(market);const c=createHostedFinanceClient({...f.options,generateArchive:async()=>{f.close();return receipt;}});await assert.rejects(c.archiveCurrent(invoiceId));});
+}
