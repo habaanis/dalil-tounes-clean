@@ -67,8 +67,8 @@ Deno.serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message ?? "Erreur serveur" }), {
+  } catch (err: unknown) {
+    return new Response(JSON.stringify({ error: (err as { message?: string }).message ?? "Erreur serveur" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

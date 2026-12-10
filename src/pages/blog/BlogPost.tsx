@@ -94,7 +94,7 @@ export default function BlogPost() {
   const { language } = useLanguage();
   const t = useTranslation(language);
   const isRTL = language === 'ar';
-  const blog = (t as any).blog;
+  const blog = (t as { blog?: Partial<Record<'readTime' | 'share', string>> }).blog;
   const ui = UI[(language as Lang)] || UI.fr;
 
   const article = blogArticles.find(a => a.slug === slug);
@@ -154,7 +154,7 @@ export default function BlogPost() {
     ],
   };
 
-  const schemas: any[] = [articleSchema, breadcrumbSchema];
+  const schemas: object[] = [articleSchema, breadcrumbSchema];
   if (article.faq && article.faq.length > 0) {
     schemas.push(generateFAQSchema(article.faq));
   }

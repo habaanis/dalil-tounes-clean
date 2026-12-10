@@ -1,4 +1,8 @@
 import * as React from 'react';
+import PaymentPanel from './PaymentPanel';
+import ConnectedBillingPanel from './ConnectedBillingPanel';
+import PersistentQuotePanel, {type QuoteConnection} from './PersistentQuotePanel';
+import type {ConnectedRecipe} from './connected-recipe.mjs';
 import { createPreviewSession, type Brand, type PreviewLine, type PreviewQuote, type PreviewPlan, type PreviewSession } from './billing-preview-session.mjs';
 import './businessBillingPreview.css';
 
@@ -8,7 +12,7 @@ const strings={
  en:{heading:'My quotes and invoices',preview:'Pilot preview',notice:'Fictional data only. No quote sent, no fiscal document issued, no data saved. Closing this preview clears the simulation.',open:'Open',close:'Close',client:'Fictional client',choose:'Choose a contact',source:'Quote source',manual:'New quote',request:'Quote request EX-01',confirm:'I confirm this fictional selection',lines:'Quote lines',description:'Description',quantity:'Quantity',price:'Unit price',discount:'Discount (%)',add:'Add line',remove:'Remove',total:'Indicative net, taxes unverified',create:'Create draft',edit:'Update draft',prepare:'Prepare quote (simulation)',response:'I simulate the client response',accept:'Simulate acceptance',refuse:'Simulate refusal',convert:'Simulate conversion to order',deposit:'Planned deposit',plan:'Calculate deposit and balance',balance:'Indicative balance',history:'Fictional contact history',reset:'Reset simulation',error:'Action unavailable. Check selection, amounts and status.',invalid:'Check amounts',draft:'Draft',prepared:'Prepared (not sent)',accepted:'Simulated acceptance',refused:'Simulated refusal',converted:'Draft order and invoice',busy:'Preparing…',buffet:'Sample buffet',delivery:'Sample delivery'},
  ar:{heading:'عروض الأسعار والفواتير',preview:'معاينة تجريبية',notice:'بيانات وهمية فقط. لا إرسال ولا إصدار ضريبي ولا حفظ للبيانات. إغلاق المعاينة يمحو المحاكاة.',open:'فتح',close:'إغلاق',client:'عميل وهمي',choose:'اختر جهة اتصال',source:'مصدر العرض',manual:'إنشاء مباشر',request:'طلب عرض سعر EX-01',confirm:'أؤكد هذا الاختيار التجريبي',lines:'بنود العرض',description:'الوصف',quantity:'الكمية',price:'سعر الوحدة',discount:'الخصم (%)',add:'إضافة بند',remove:'حذف',total:'المبلغ التقديري دون ضرائب مؤكدة',create:'إنشاء مسودة',edit:'تحديث المسودة',prepare:'إعداد العرض (محاكاة)',response:'أحاكي رد العميل',accept:'محاكاة القبول',refuse:'محاكاة الرفض',convert:'محاكاة التحويل إلى طلب',deposit:'الدفعة المقدمة المتوقعة',plan:'حساب الدفعة والباقي',balance:'الرصيد التقديري',history:'سجل جهة الاتصال الوهمية',reset:'إعادة المحاكاة',error:'تعذر الإجراء. تحقق من الاختيار والمبالغ والحالة.',invalid:'تحقق من المبالغ',draft:'مسودة',prepared:'معد (لم يرسل)',accepted:'قبول محاكى',refused:'رفض محاكى',converted:'طلب وفاتورة تحضيرية',busy:'جار الإعداد…',buffet:'مثال بوفيه',delivery:'مثال توصيل'}
 } as const;
-interface Props {brand:Brand;locale?:Locale}
+interface Props {brand:Brand;locale?:Locale;recipe?:ConnectedRecipe;quoteConnection?:QuoteConnection}
 interface State {contactId:string;fromRequest:boolean;confirmed:boolean;lines:PreviewLine[];discount:string;quote:PreviewQuote|null;responseConfirmed:boolean;deposit:string;plan:PreviewPlan|null;busy:boolean;error:boolean}
 function initial(brand:Brand,locale:Locale):State {const t=strings[locale];return {contactId:'',fromRequest:true,confirmed:false,lines:[{description:t.buffet,quantity:'30',unitPrice:brand==='fr'?'15':'45'},{description:t.delivery,quantity:'1',unitPrice:brand==='fr'?'50':'100'}],discount:'0',quote:null,responseConfirmed:false,deposit:'0',plan:null,busy:false,error:false};}
 class PreviewForm extends React.Component<Props,State>{
@@ -18,7 +22,8 @@ class PreviewForm extends React.Component<Props,State>{
  componentDidMount(){this.alive=true;}
  componentWillUnmount(){this.alive=false;}
  private run=async (work:()=>Promise<Partial<State>>|Partial<State>)=>{if(this.pending||!this.alive)return;this.pending=true;this.setState({busy:true,error:false});try{const next=await work();if(this.alive)this.setState(s=>({...s,...next,busy:false}));}catch{if(this.alive)this.setState({busy:false,error:true});}finally{this.pending=false;}};
- private reset=()=>{if(this.pending)return;this.session=createPreviewSession(this.props.brand);this.setState(initial(this.props.brand,this.props.locale??'fr'));};
+ private paymentEpoch=0;
+ private reset=()=>{if(this.pending)return;this.paymentEpoch++;this.session=createPreviewSession(this.props.brand);this.setState(initial(this.props.brand,this.props.locale??'fr'));};
  private setLine=(index:number,field:keyof PreviewLine,value:string)=>this.setState(s=>({lines:s.lines.map((l,i)=>i===index?{...l,[field]:value}:l),error:false}));
  private money=(minor:number)=>new Intl.NumberFormat(this.props.locale==='ar'?'ar-TN':this.props.locale==='en'?'en-GB':this.props.brand==='tn'?'fr-TN':'fr-FR',{style:'currency',currency:this.session.currency,minimumFractionDigits:this.props.brand==='tn'?3:2,maximumFractionDigits:this.props.brand==='tn'?3:2}).format(minor/(this.props.brand==='tn'?1000:100));
  private save=()=>this.run(async()=>{const s=this.state;return {quote:s.quote?this.session.edit(s.quote.id,s.lines,s.discount):await this.session.create({contactId:s.contactId,fromRequest:s.fromRequest,confirmed:s.confirmed,lines:s.lines,discountPercent:s.discount})};});
@@ -38,11 +43,12 @@ class PreviewForm extends React.Component<Props,State>{
    {q?.status==='converted'&&<fieldset disabled={s.busy}><legend>{t.deposit}</legend><label>{t.deposit}<input value={s.deposit} inputMode="decimal" maxLength={20} onChange={e=>this.setState({deposit:e.target.value,plan:null})}/></label><button type="button" onClick={()=>void this.run(()=>({plan:this.session.plan(q.id,s.deposit)}))}>{t.plan}</button>{s.plan&&<p role="status">{t.balance} : {this.money(s.plan.balanceMinor)}</p>}</fieldset>}
    {s.error&&<p role="alert">{t.error}</p>}
    {s.contactId&&<div><strong>{t.history}</strong><ul>{this.session.history(s.contactId).map(row=><li key={row.id}>{row.id} · {t[row.status]} · {this.money(row.amounts.netMinor)}</li>)}</ul></div>}
-   <button type="button" disabled={s.busy} onClick={this.reset}>{t.reset}</button>
+   <PaymentPanel key={this.paymentEpoch} brand={this.props.brand} locale={this.props.locale} contacts={this.session.contacts}/>
+ <button type="button" disabled={s.busy} onClick={this.reset}>{t.reset}</button>
  </div>;
  }
 }
 export default class BusinessBillingPreview extends React.Component<Props,{open:boolean}>{
  state={open:false};
- render(){const t=strings[this.props.locale??'fr'];return <section className="bb-preview" data-market={this.props.brand} dir={this.props.locale==='ar'?'rtl':'ltr'}><button type="button" className="bb-preview-toggle" aria-expanded={this.state.open} onClick={()=>this.setState(s=>({open:!s.open}))}><strong>{t.heading}</strong><small>{t.preview} · {this.state.open?t.close:t.open}</small></button>{this.state.open&&<PreviewForm key={`${this.props.brand}:${this.props.locale??'fr'}`} {...this.props}/>}</section>;}
+ render(){const t=strings[this.props.locale??'fr'];return <section className="bb-preview" data-market={this.props.brand} dir={this.props.locale==='ar'?'rtl':'ltr'}><button type="button" className="bb-preview-toggle" aria-expanded={this.state.open} onClick={()=>this.setState(s=>({open:!s.open}))}><strong>{t.heading}</strong><small>{t.preview} · {this.state.open?t.close:t.open}</small></button>{this.state.open&&this.props.recipe&&this.props.brand==='fr'&&typeof window!=='undefined'&&window.location.hostname==='127.0.0.1'&&<ConnectedBillingPanel recipe={this.props.recipe} locale={this.props.locale}/>}{this.state.open&&(this.props.quoteConnection?(this.props.quoteConnection.register.market===this.props.brand&&typeof window!=='undefined'&&window.location.hostname==='127.0.0.1'?<PersistentQuotePanel key={this.props.quoteConnection.register.instanceKey} connection={this.props.quoteConnection} locale={this.props.locale}/>:null):<PreviewForm key={`${this.props.brand}:${this.props.locale??'fr'}`} {...this.props}/>)}</section>;}
 }

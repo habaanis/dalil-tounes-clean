@@ -3,6 +3,13 @@ import { DebugSearch, rpcLog, selectLikeLog, supabaseUrl, supabaseAnonKey } from
 import { Tables, RPC } from '../lib/dbTables';
 import { Search, Play, Trash2, X } from 'lucide-react';
 
+interface DetectedSearchBar {
+  scope: string;
+  placeholder: string;
+  value: string;
+  component: string;
+}
+
 interface DebugTrace {
   id: string;
   timestamp: number;
@@ -11,7 +18,7 @@ interface DebugTrace {
   scope?: string;
   action: 'rpc' | 'select';
   endpoint: string;
-  payload: any;
+  payload: unknown;
   startedAt: number;
   durationMs?: number;
   rowCount?: number;
@@ -23,7 +30,7 @@ export default function DebugSearchPanel() {
   const [filterScope, setFilterScope] = useState<string>('');
   const [filterType, setFilterType] = useState<string>('');
   const [filterEndpoint, setFilterEndpoint] = useState<string>('');
-  const [detectedBars, setDetectedBars] = useState<any[]>([]);
+  const [detectedBars, setDetectedBars] = useState<DetectedSearchBar[]>([]);
 
   useEffect(() => {
     const logs = DebugSearch.get();
@@ -67,7 +74,7 @@ export default function DebugSearchPanel() {
   }, []);
 
   const detectSearchBars = () => {
-    const bars = Array.from(document.querySelectorAll('[data-search-bar="true"]')).map((el: any) => ({
+    const bars = Array.from(document.querySelectorAll<HTMLElement & { placeholder?: string; value?: string }>('[data-search-bar="true"]')).map((el) => ({
       scope: el.dataset.searchScope || 'unknown',
       placeholder: el.placeholder || '',
       value: el.value || '',
@@ -76,7 +83,7 @@ export default function DebugSearchPanel() {
     setDetectedBars(bars);
   };
 
-  const handleTestBar = async (bar: any) => {
+  const handleTestBar = async (bar: DetectedSearchBar) => {
     console.log('Testing bar:', bar);
     await testEntreprises();
   };

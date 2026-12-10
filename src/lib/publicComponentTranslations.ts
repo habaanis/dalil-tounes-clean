@@ -1,6 +1,6 @@
 import type { Language } from './i18n';
 
-const translations: Record<Language, any> = {
+const translations = {
   fr: {
     loadingProfile: 'Chargement de la fiche...', back: 'Retour', freeProfile: 'Fiche gratuite Dalil Tounes', backServices: 'Retour aux services', home: 'Accueil', reviewsLoading: 'Chargement des avis...', reviewsTitle: 'Avis clients', reviewsEmpty: 'Aucun avis pour le moment.', anonymous: 'Anonyme', previous: 'Précédent', next: 'Suivant', topRecommendedPrefix: 'Entreprises les plus recommandées par les clients à', topRecommendedSubtitle: 'Les mieux notées par la communauté', ratingUnavailable: 'Note non disponible', noProfessional: 'Aucun professionnel référencé pour le moment.', rankingInfo: "Les classements reposent sur des critères automatisés (avis publics, notes Google, volume d'avis).", learnMore: 'En savoir plus', googleReviews: 'Voir les avis Google', qrAlways: 'Votre QR toujours avec vous', installQr: 'Installer le CV Business', installIos: 'Sur iPhone : Safari → Partager → Ajouter à l’écran d’accueil.', installAndroid: 'Sur Android : Chrome → Menu → Installer l’application ou Ajouter à l’écran d’accueil.', qrNote: 'Ouvrez ce CV Business directement depuis votre écran d’accueil.',
   },
@@ -16,7 +16,7 @@ const translations: Record<Language, any> = {
   ru: {
     loadingProfile: 'Загрузка карточки...', back: 'Назад', freeProfile: 'Бесплатная карточка Dalil Tounes', backServices: 'Назад к услугам', home: 'Главная', reviewsLoading: 'Загрузка отзывов...', reviewsTitle: 'Отзывы клиентов', reviewsEmpty: 'Отзывов пока нет.', anonymous: 'Аноним', previous: 'Предыдущий', next: 'Следующий', topRecommendedPrefix: 'Компании, которые чаще всего рекомендуют клиенты в', topRecommendedSubtitle: 'Лучшие оценки сообщества', ratingUnavailable: 'Оценка недоступна', noProfessional: 'Пока нет зарегистрированных специалистов.', rankingInfo: 'Рейтинг формируется автоматически на основе публичных отзывов, оценок Google и их количества.', learnMore: 'Подробнее', googleReviews: 'Посмотреть отзывы Google', qrAlways: 'Ваш QR всегда с вами', installQr: 'Установить Business CV', installIos: 'На iPhone: Safari → Поделиться → На экран «Домой».', installAndroid: 'На Android: Chrome → Меню → Установить приложение или Добавить на главный экран.', qrNote: 'Открывайте этот Business CV прямо с главного экрана.',
   },
-};
+} satisfies Record<Language, object>;
 
 export function getPublicComponentTranslations(language: Language) {
   return translations[language] || translations.fr;

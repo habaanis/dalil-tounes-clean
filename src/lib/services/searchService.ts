@@ -1,5 +1,5 @@
 import { supabase } from '../supabaseClient';
-import { sortByRelevance } from '../searchRelevance';
+import { sortByRelevance, type ScorableItem } from '../searchRelevance';
 
 // Debug temporaire : active les logs de score côté console.
 // Passer à false (ou retirer) une fois validé.
@@ -26,6 +26,34 @@ interface SearchResult {
   visibility_status: string;
   created_at: string;
   updated_at?: string;
+}
+
+interface BusinessSearchRow extends ScorableItem {
+  id: string;
+  nom?: string;
+  categorie?: string;
+  ville?: string;
+  gouvernorat?: string;
+  description?: string;
+  telephone?: string;
+  site_web?: string;
+  image_url?: string;
+  created_at: string;
+}
+
+interface FeaturedEventRow {
+  id: string;
+  titre?: string;
+  ville?: string;
+  description?: string;
+  image_url?: string;
+  date_debut?: string;
+  created_at: string;
+}
+
+interface SearchSuggestion {
+  label: string;
+  value: string;
 }
 
 interface SearchFilters {
@@ -61,7 +89,7 @@ export const searchService = {
     });
 
     // Tri côté front : priorité (prefix > contient > description/tags)
-    const applySort = <T extends Record<string, any>>(rows: T[]): T[] =>
+    const applySort = <T extends ScorableItem>(rows: T[]): T[] =>
       sortByRelevance(rows, query, { debug: DEBUG_RELEVANCE }).slice(0, limit);
 
     if (error) {
@@ -74,7 +102,7 @@ export const searchService = {
 
       if (fallbackErr) throw fallbackErr;
 
-      return applySort(fallback || []).map((e: any) => ({
+      return applySort<BusinessSearchRow>(fallback || []).map((e) => ({
         id: e.id,
         item_type: 'entreprise',
         title: e.nom || '',
@@ -88,7 +116,7 @@ export const searchService = {
       }));
     }
 
-    return applySort(data || []).map((e: any) => ({
+    return applySort<BusinessSearchRow>(data || []).map((e) => ({
       id: e.id,
       item_type: 'entreprise',
       title: e.nom || '',
@@ -104,7 +132,9 @@ export const searchService = {
     }));
   },
 
-  async getLocationSuggestions(query: string, _language: string = 'fr'): Promise<any[]> {
+  async getLocationSuggestions(query: string, _language: string = 'fr'): Promise<SearchSuggestion[]> {
+    // Retained for compatibility with callers; the RPC currently uses the query only.
+    void _language;
     const { data, error } = await supabase.rpc('enterprise_cities_suggest', {
       p_q: query,
       p_limit: 10
@@ -115,13 +145,13 @@ export const searchService = {
       return [];
     }
 
-    return (data || []).map((row: any) => ({
+    return (data || []).map((row: { ville: string }) => ({
       label: row.ville,
       value: row.ville,
     }));
   },
 
-  async getCategorySuggestions(query: string): Promise<any[]> {
+  async getCategorySuggestions(query: string): Promise<SearchSuggestion[]> {
     const { data, error } = await supabase.rpc('enterprise_categories_suggest', {
       p_q: query,
       p_limit: 12
@@ -132,7 +162,7 @@ export const searchService = {
       return [];
     }
 
-    return (data || []).map((row: any) => ({
+    return (data || []).map((row: { categorie: string }) => ({
       label: row.categorie,
       value: row.categorie,
     }));
@@ -169,7 +199,7 @@ export const searchService = {
       return [];
     }
 
-    return (data || []).map((e: any) => ({
+    return (data || []).map((e: FeaturedEventRow) => ({
       id: e.id,
       item_type: 'evenement',
       title: e.titre || '',

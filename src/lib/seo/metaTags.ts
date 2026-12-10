@@ -238,7 +238,7 @@ export function generateMetaTags(
   }
 
   let title = options?.customTitle || template.title;
-  let description = options?.customDescription || template.description;
+  const description = options?.customDescription || template.description;
 
   // Ajouter la ville si fournie
   if (options?.city) {

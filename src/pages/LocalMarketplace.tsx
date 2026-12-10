@@ -277,7 +277,7 @@ export default function LocalMarketplace() {
       }
 
       setAnnouncements(data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error fetching announcements:', err);
       setError(t.errorLoading);
     } finally {
@@ -321,7 +321,7 @@ export default function LocalMarketplace() {
       }
 
       setAnnouncements(data || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error searching announcements:', err);
       setError(t.errorSearching);
     } finally {

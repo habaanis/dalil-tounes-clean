@@ -33,42 +33,43 @@ const FIELD_ALIASES: Record<string, string> = {
  * @returns La valeur traduite ou la valeur de fallback
  */
 export function getMultilingualField<T = string>(
-  data: any,
+  data: unknown,
   baseField: string,
   language: Language,
   fallbackToFrench: boolean = true
 ): T | string {
   if (!data) return '';
+  const row = data as Record<string, T | undefined>;
 
   const suffix = COLUMN_SUFFIXES[language];
 
   if (language !== 'fr') {
     // Try the direct column name first: baseField + suffix (e.g. "nom_ar")
     const directField = `${baseField}${suffix}`;
-    if (data[directField] && String(data[directField]).trim()) {
-      return data[directField];
+    if (row[directField] && String(row[directField]).trim()) {
+      return row[directField];
     }
 
     // Try the alias if one exists (e.g. "nom" -> "name" -> "name_ar")
     const alias = FIELD_ALIASES[baseField];
     if (alias) {
       const aliasField = `${alias}${suffix}`;
-      if (data[aliasField] && String(data[aliasField]).trim()) {
-        return data[aliasField];
+      if (row[aliasField] && String(row[aliasField]).trim()) {
+        return row[aliasField];
       }
     }
   }
 
   // For French, or fallback when no translation found
-  if (data[baseField] && String(data[baseField]).trim()) {
-    return data[baseField];
+  if (row[baseField] && String(row[baseField]).trim()) {
+    return row[baseField];
   }
 
   if (fallbackToFrench && language !== 'fr') {
-    return data[baseField] || '';
+    return row[baseField] || '';
   }
 
-  return data[baseField] || '';
+  return row[baseField] || '';
 }
 
 /**
@@ -78,7 +79,7 @@ export function getMultilingualField<T = string>(
  * @param language - La langue cible
  * @returns Un nouvel objet avec les champs traduits
  */
-export function mapMultilingualData<T extends Record<string, any>>(
+export function mapMultilingualData<T extends object>(
   data: T,
   fields: string[],
   language: Language
@@ -99,7 +100,7 @@ export function mapMultilingualData<T extends Record<string, any>>(
  * @param language - La langue cible
  * @returns Le tableau avec les objets traduits
  */
-export function mapMultilingualArray<T extends Record<string, any>>(
+export function mapMultilingualArray<T extends object>(
   items: T[],
   fields: string[],
   language: Language
@@ -143,7 +144,7 @@ export const PROCEDURE_MULTILINGUAL_FIELDS = [
 /**
  * Helper spécifique pour les entreprises
  */
-export function translateEntreprise<T extends Record<string, any>>(
+export function translateEntreprise<T extends object>(
   entreprise: T,
   language: Language
 ): T {
@@ -153,7 +154,7 @@ export function translateEntreprise<T extends Record<string, any>>(
 /**
  * Helper spécifique pour les événements
  */
-export function translateEvent<T extends Record<string, any>>(
+export function translateEvent<T extends object>(
   event: T,
   language: Language
 ): T {

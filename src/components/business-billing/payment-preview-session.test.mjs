@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPaymentPreviewSession as create} from './payment-preview-session.mjs';
+const d='2026-12-08', tomorrow='2026-12-09', c='DEMO-client-1-fr';
+const setup=()=>{const s=create('fr');return {s,r:s.register(c,12000,d,d)};};
+test('empty dashboard',()=>assert.equal(create('fr').dashboard(d).count,0));
+test('dashboard reconciles credits and receipts',()=>{let {s,r}=setup();s.record(r.invoiceId,{id:'DEMO-C1',kind:'credit',amountMinor:2400},d);s.record(r.invoiceId,{id:'DEMO-P1',kind:'payment',amountMinor:5000},d);let x=s.dashboard(d);assert.deepEqual([x.totalMinor,x.creditMinor,x.paidMinor,x.balanceMinor],[12000,2400,5000,4600]);});
+test('multiple clients aggregate but history isolated',()=>{let {s}=setup();s.register('DEMO-client-2-fr',3000,d,d);assert.equal(s.dashboard(d).totalMinor,15000);assert.equal(s.history(c,d).length,1);});
+test('due today no reminder',()=>assert.equal(setup().s.reminderCandidates(d).length,0));
+test('late reminder is explicitly non-sendable',()=>{let {s}=setup();let [r]=s.reminderCandidates(tomorrow);assert.equal(r.canSend,false);assert.equal(r.balanceMinor,12000);});
+test('settled excluded from late dashboard',()=>{let {s,r}=setup();s.record(r.invoiceId,{id:'DEMO-P1',kind:'payment',amountMinor:12000},d);assert.equal(s.dashboard(tomorrow).overdueCount,0);});
+test('TND precision unchanged',()=>{let s=create('tn');s.register('DEMO-client-1-tn',12345,d,d);assert.equal(s.dashboard(d).balanceMinor,12345);assert.equal(s.currency,'TND');});
+test('sessions isolated',()=>{setup();assert.equal(create('fr').dashboard(d).count,0);});
+test('real contact rejected',()=>assert.throws(()=>create('fr').register('actual-client',100,d,d)));
+test('invalid market rejected',()=>assert.throws(()=>create('xx')));
+test('dashboard refuses aggregate overflow',()=>{let s=create('fr');s.register(c,Number.MAX_SAFE_INTEGER,d,d);s.register(c,1,d,d);assert.throws(()=>s.dashboard(d));});
+test('failed payment preserves dashboard',()=>{let {s,r}=setup();assert.throws(()=>s.record(r.invoiceId,{id:'DEMO-P1',kind:'payment',amountMinor:12001},d));assert.equal(s.dashboard(d).balanceMinor,12000);});

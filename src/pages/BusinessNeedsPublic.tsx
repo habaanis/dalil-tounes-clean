@@ -142,7 +142,7 @@ export default function BusinessNeedsPublic() {
           <div className="grid gap-4">
             {filtered.map((need) => {
               const urgencyStyle = URGENCY_STYLES[need.urgency] || URGENCY_STYLES.medium;
-              const urgencyLabel = t.urgency[need.urgency] || t.urgency.medium;
+              const urgencyLabel = (t.urgency as Partial<Record<string, string>>)[need.urgency] || t.urgency.medium;
               const budget = formatBudget(need.budget_min, need.budget_max);
               return (
                 <div key={need.id} className="bg-white rounded-xl p-5 border border-gray-100 hover:border-[#D4AF37]/30 hover:shadow-sm transition-all">
@@ -171,7 +171,7 @@ export default function BusinessNeedsPublic() {
                     )}
                     <span className="flex items-center gap-1">
                       <Tag className="w-3.5 h-3.5" />
-                      {t.types[need.type] || need.type}
+                      {(t.types as Partial<Record<string, string>>)[need.type] || need.type}
                     </span>
                     {need.published_at && (
                       <span className="flex items-center gap-1">

@@ -99,7 +99,7 @@ export default function JobDetail({ jobId, onClose }: JobDetailProps) {
     return (
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div className="bg-[#1A1A1A] rounded-2xl shadow-2xl p-8 max-w-md border border-gray-700">
-          <h3 className="text-xl font-bold text-red-400 mb-4">{t.common?.error || 'Erreur'}</h3>
+          <h3 className="text-xl font-bold text-red-400 mb-4">{t.common.error.unexpected || 'Erreur'}</h3>
           <p className="text-gray-300 mb-6">{error}</p>
           <button
             onClick={onClose}
@@ -210,7 +210,7 @@ export default function JobDetail({ jobId, onClose }: JobDetailProps) {
           {/* Contact */}
           <div className="border-t border-gray-700 pt-6">
             <h3 className="text-lg font-bold text-gray-200 mb-3">
-              {t.common?.contact || 'Contact'}
+              {t.jobs.details.contact || 'Contact'}
             </h3>
             <div className="space-y-2">
               <div className="flex items-center gap-3 text-[#F5F5DC]">
@@ -230,7 +230,7 @@ export default function JobDetail({ jobId, onClose }: JobDetailProps) {
               <div className="flex items-center gap-3 text-[#F5F5DC] text-sm mt-4">
                 <Calendar className="w-4 h-4 text-[#D4AF37]" />
                 <span>
-                  {t.common?.publishedOn || 'Publié le'} {new Date(job.created_at).toLocaleDateString('fr-FR')}
+                  {t.jobs.details.posted || 'Publié le'} {new Date(job.created_at).toLocaleDateString('fr-FR')}
                 </span>
               </div>
             </div>
@@ -254,7 +254,7 @@ export default function JobDetail({ jobId, onClose }: JobDetailProps) {
                 onClick={() => window.location.href = `mailto:${job.email_contact || job.contact_email}?subject=Candidature: ${job.titre_poste || job.title}`}
                 className="w-full px-6 py-4 bg-white text-[#4A1D43] rounded-lg hover:shadow-[0_0_30px_rgba(212,175,55,0.5)] transition-all font-semibold text-lg border-2 border-[#D4AF37]"
               >
-                {t.common?.apply || 'Postuler à cette offre'}
+                {({ fr: 'Postuler à cette offre', ar: 'التقديم لهذه الوظيفة', en: 'Apply for this job', it: 'Candidati per questa offerta', ru: 'Откликнуться на эту вакансию' } as const)[language]}
               </button>
             )}
           </div>

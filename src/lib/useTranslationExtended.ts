@@ -28,21 +28,21 @@ export const useTranslationExtended = (language: Language) => {
     // Fonction helper pour accès sécurisé avec fallback
     get: <T = string>(path: string, fallback?: T): T | string => {
       const keys = path.split('.');
-      let value: any = t;
+      let value: unknown = t;
 
       for (const key of keys) {
         if (value && typeof value === 'object' && key in value) {
-          value = value[key];
+          value = (value as Record<string, unknown>)[key];
         } else {
           return fallback || path;
         }
       }
 
-      return value || fallback || path;
+      return (value as T) || fallback || path;
     },
 
     // Helper pour interpolation de variables
-    interpolate: (text: string, vars: Record<string, any>): string => {
+    interpolate: (text: string, vars: Record<string, unknown>): string => {
       return text.replace(/\{(\w+)\}/g, (match, key) => {
         return vars[key] !== undefined ? String(vars[key]) : match;
       });
@@ -59,11 +59,11 @@ export const getTranslation = (
   fallback?: string
 ): string => {
   const keys = path.split('.');
-  let value: any = translationExtensions[language];
+  let value: unknown = translationExtensions[language];
 
   for (const key of keys) {
     if (value && typeof value === 'object' && key in value) {
-      value = value[key];
+      value = (value as Record<string, unknown>)[key];
     } else {
       return fallback || path;
     }

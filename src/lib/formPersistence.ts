@@ -5,7 +5,7 @@
  */
 
 export interface FormData {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface FormPersistenceOptions {
@@ -225,7 +225,7 @@ export const formPersistence = new FormPersistenceManager();
 
 // Exposer dans window pour debugging
 if (typeof window !== 'undefined') {
-  (window as any).formPersistence = formPersistence;
+  (window as Window & { formPersistence?: typeof formPersistence }).formPersistence = formPersistence;
 }
 
 // Nettoyer les vieux formulaires au démarrage (> 7 jours)

@@ -168,7 +168,7 @@ export default function NegotiationModal({ announcementId, currentPrice, onClose
       setTimeout(() => {
         onClose();
       }, 2000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Erreur envoi offre:', err);
       setError(t.errorOccurred);
     } finally {

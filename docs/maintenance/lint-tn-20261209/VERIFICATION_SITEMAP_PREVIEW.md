@@ -1,0 +1,10 @@
+# Vérification du sitemap effectivement servi en preview — 9 décembre 2026
+
+Preview Vercel dpl_CTsmTa7xzeSWD8YXe6q1GEo1Bswq, SHA exact 09ec9027d22762b4bc12437f85888b0d6b801ca0, READY. Le propriétaire confirme l'affichage de l'accueil ; son onglet navigateur a été lu et présente les rubriques publiques attendues. Le propriétaire a ensuite ouvert le sitemap.xml de cette même preview. Lecture de son contenu XML rendu par le navigateur : 1 607 éléments loc, 1 607 URL distinctes, 1 333 URL entreprise, zéro URL entreprise de plus de deux segments après /entreprise/, zéro lien vers domaine de preview, zéro query/hash ; toutes les URL pointent sur https://dalil-tounes.com. Le chemin /citizens/admin est une rubrique citoyenne publique, pas une route de compte administrateur. Ce contrôle porte sur le sitemap servi ; il n'est pas une ouverture effective des 1 333 fiches.
+
+Les trois empreintes SHA-256 tronquées de canonical signalées par le propriétaire dans la reprise du SEO correspondent exactement aux URL suivantes, retrouvées dans les 1 333 liens de la preview (hachage vérifié sur vecteur abc) :
+- 9a911982826f2bf9 : /entreprise/sfax/re-max-city
+- 42367a307ba35053 : /entreprise/djerba-midoun/re-max-lotophages-djerba
+- 8b210ce701b25b7a : /entreprise/al-intileka/dr-youssef-bouaziz-clinic-emergencies-general-practitioner-home-visits
+
+Il reste à ouvrir ces trois chemins sur le domaine de preview et vérifier le rendu applicatif (pas simplement la présence de canonical ou du HTML statique). Les URL publiques de la production ne sont pas modifiées à ce stade. Ne pas modifier le routeur, normaliser de nouveau les autres slugs existants, ni fusionner avant vérification. La source BusinessDetail conserve un accès slug exact et un fallback par nom et ville ; la réussite de ce fallback sur ces fiches n'est pas présumée. Aucun accès privé, envoi, mutation, migration, CI distante, nouvelle compilation, modification de protection, fusion ou mise en production effectué dans ce contrôle. Le quota Vercel reste non chiffré. Le journal est un descendant documentaire ; la preview conserve le SHA exact ci-dessus.

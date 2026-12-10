@@ -8,7 +8,7 @@ import { CheckCircle, MapPin, Tag, Navigation, Maximize2, Minimize2, Filter, Ext
 import { useLanguage } from '../context/LanguageContext';
 
 // Fix Leaflet default marker icon
-delete (L.Icon.Default.prototype as any)._getIconUrl;
+delete (L.Icon.Default.prototype as L.Icon.Default & { _getIconUrl?: unknown })._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -91,7 +91,7 @@ export default function AdminSourcing() {
   const [isTracking, setIsTracking] = useState(false);
   const [proximityRadius] = useState(0.5); // 500m
   const [nearbyCount, setNearbyCount] = useState(0);
-  const mapRef = useRef<any>(null);
+  const mapRef = useRef<L.Map>(null);
   const watchIdRef = useRef<number | null>(null);
 
 

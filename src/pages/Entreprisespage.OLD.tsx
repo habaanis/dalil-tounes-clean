@@ -62,8 +62,17 @@ const CATEGORIES = [
   { value: 'Nettoyage', label: 'Nettoyage / Services', domain: 'Services' },
 ];
 
+interface LegacyDirectoryRow {
+  id: string;
+  nom?: string | null;
+  ville?: string | null;
+  categorie?: string | null;
+  sous_categories?: string | null;
+  page_categorie?: string | null;
+}
+
 export default function EntreprisesPage() {
-  const [rows, setRows] = React.useState<any[]>([]);
+  const [rows, setRows] = React.useState<LegacyDirectoryRow[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = React.useState('');

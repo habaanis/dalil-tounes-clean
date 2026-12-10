@@ -79,21 +79,26 @@ export function clearCache(): Promise<void> {
 
 export function isAppInstalled(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches ||
-         (window.navigator as any).standalone === true;
+         (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
 export function promptInstall(): Promise<void> {
   return new Promise((resolve, reject) => {
-    let deferredPrompt: any;
+    let deferredPrompt: BeforeInstallPromptEvent | null | undefined;
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
-      deferredPrompt = e;
+      deferredPrompt = e as BeforeInstallPromptEvent;
     });
 
     if (deferredPrompt) {
       deferredPrompt.prompt();
-      deferredPrompt.userChoice.then((choiceResult: any) => {
+      deferredPrompt.userChoice.then((choiceResult) => {
         if (choiceResult.outcome === 'accepted') {
           console.log('[PWA] Installation acceptée');
           resolve();

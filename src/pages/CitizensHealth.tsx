@@ -210,10 +210,11 @@ const COPY: Record<PublicLanguage, {
 };
 
 interface CitizensHealthProps {
-  onNavigate?: (page: any) => void;
+  onNavigate?: (page: never) => void;
 }
 
-export default function CitizensHealth({}: CitizensHealthProps) {
+export default function CitizensHealth(_props: CitizensHealthProps) {
+  void _props;
   const { language } = useLanguage();
   const t = useTranslation(language);
   const lang = (['fr', 'ar', 'en', 'it', 'ru'].includes(language) ? language : 'fr') as PublicLanguage;
@@ -222,7 +223,7 @@ export default function CitizensHealth({}: CitizensHealthProps) {
 
   const [transportCity, setTransportCity] = useState('');
   const [vehicleType, setVehicleType] = useState('');
-  const [transportProviders, setTransportProviders] = useState<any[]>([]);
+  const [transportProviders, setTransportProviders] = useState<React.ComponentProps<typeof MedicalTransportCard>['provider'][]>([]);
   const [loadingTransport, setLoadingTransport] = useState(false);
   const [hasSearchedTransport, setHasSearchedTransport] = useState(false);
   const [showTransportModal, setShowTransportModal] = useState(false);

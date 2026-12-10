@@ -328,7 +328,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
 
       if (error) throw error;
 
-      const result = data as any;
+      const result = data as { success: boolean; message: string; hours_remaining?: number };
       if (result.success) {
         showToastMessage('success', result.message);
         setTimeout(() => {
@@ -341,7 +341,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
           showToastMessage('error', result.message);
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Erreur bump:', error);
       showToastMessage('error', t.errorOccurred);
     } finally {
@@ -369,7 +369,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
 
       if (error) throw error;
 
-      const result = data as any;
+      const result = data as { success: boolean; message: string; hours_remaining?: number };
       if (result.success) {
         showToastMessage('success', result.message);
         setTimeout(() => {
@@ -382,7 +382,7 @@ export default function AnnouncementDetail({ announcementId, onClose }: Announce
           showToastMessage('error', result.message);
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Erreur urgent:', error);
       showToastMessage('error', t.errorOccurred);
     } finally {

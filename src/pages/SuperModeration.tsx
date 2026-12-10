@@ -1,5 +1,6 @@
 import { useLanguage } from '../context/LanguageContext';
 import { useState, useEffect } from 'react';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { Check, Trash2, RefreshCw, Star, Loader2 } from 'lucide-react';
 
@@ -21,7 +22,7 @@ export default function SuperModeration() {
   const [avis, setAvis] = useState<Avis[]>([]);
   const [entrepriseNames, setEntrepriseNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<PostgrestError | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
@@ -50,7 +51,7 @@ export default function SuperModeration() {
         .select('id, nom')
         .in('id', ids);
       const map: Record<string, string> = {};
-      (ents || []).forEach((e: any) => { if (e?.id) map[e.id] = e.nom || ''; });
+      (ents || []).forEach((e: { id: string | null; nom: string | null }) => { if (e?.id) map[e.id] = e.nom || ''; });
       setEntrepriseNames(map);
     } else {
       setEntrepriseNames({});

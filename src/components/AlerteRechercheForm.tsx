@@ -247,7 +247,7 @@ export default function AlerteRechercheForm() {
         categorie: '',
         type_annonce: ''
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Erreur création alerte:', error);
       showToastMessage('error', t.errorOccurred);
     } finally {

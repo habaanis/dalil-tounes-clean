@@ -29,7 +29,7 @@ export default function VehicleTypeAutocomplete({
 }: VehicleTypeAutocompleteProps) {
   const { language } = useLanguage();
   const lang = language as Lang;
-  const resolvedPlaceholder = placeholder || (t as any)(lang, 'healthExtra.vehicleTypePlaceholder') || 'Type de véhicule';
+  const resolvedPlaceholder = placeholder || t(lang, 'healthExtra.vehicleTypePlaceholder') || 'Type de véhicule';
   const [isOpen, setIsOpen] = useState(false);
   const [filteredOptions, setFilteredOptions] = useState(VEHICLE_TYPES);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);

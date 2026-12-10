@@ -25,7 +25,7 @@ interface Business {
   nom: string;
   ville: string;
   categories: string;
-  sous_categories?: string;
+  sous_categories?: string | string[];
   adresse?: string;
   telephone?: string;
   email?: string;
@@ -98,9 +98,9 @@ export default function BusinessDirectory({ mode, title, subtitle }: BusinessDir
       }
 
       setHasMore((data?.length || 0) === PAGE_SIZE && (count || 0) > (pageNum + 1) * PAGE_SIZE);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error loading businesses:', err);
-      setError(err.message || 'Impossible de charger les entreprises');
+      setError((err as { message?: string }).message || 'Impossible de charger les entreprises');
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -164,7 +164,7 @@ export default function BusinessDirectory({ mode, title, subtitle }: BusinessDir
           const citySet = new Set<string>();
           const catSet = new Set<string>();
 
-          data.forEach((row: any) => {
+          data.forEach((row: { ville?: string | null; categories?: string | null }) => {
             if (row.ville) citySet.add(row.ville);
             if (row.categories) {
               row.categories.split(/[,;]/).forEach((cat: string) => {
@@ -404,12 +404,12 @@ export default function BusinessDirectory({ mode, title, subtitle }: BusinessDir
                   )}
 
                   {/* Categories / Tags */}
-                  {(business as any).sous_categories && (
+                  {business.sous_categories && (
                     <div className="mb-4">
                       <div className="flex flex-wrap gap-1">
-                        {(Array.isArray((business as any).sous_categories)
-                          ? (business as any).sous_categories
-                          : ((business as any).sous_categories as string).split(/[,;]/)
+                        {(Array.isArray(business.sous_categories)
+                          ? business.sous_categories
+                          : (business.sous_categories as string).split(/[,;]/)
                         ).slice(0, 3).map((subCat: string, idx: number) => (
                           <span
                             key={idx}

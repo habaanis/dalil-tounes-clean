@@ -38,7 +38,7 @@ export default function TeacherSignupModal({ isOpen, onClose }: Props) {
     const { error } = await addTeacher(form);
     setLoading(false);
     if (error) {
-      setToastMessage(t.common.error);
+      setToastMessage(t.common.error.occurred);
       setToastType('error');
       setShowToast(true);
       return;

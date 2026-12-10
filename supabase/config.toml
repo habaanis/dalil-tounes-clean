@@ -37,3 +37,8 @@ verify_jwt = false
 
 [functions.dalil-boutique-merchant-orders]
 verify_jwt = false
+
+
+# Billing preview: authenticated private archive worker.
+[functions.dalil-billing-archive]
+verify_jwt = true

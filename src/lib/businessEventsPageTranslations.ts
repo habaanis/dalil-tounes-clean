@@ -1,6 +1,6 @@
 import type { Language } from './i18n';
 
-const translations: Record<Language, any> = {
+const translations = {
   fr: {
     loadError: 'Impossible de charger les événements pour le moment.',
     loadErrorGeneric: 'Une erreur est survenue lors du chargement des événements.',
@@ -21,7 +21,7 @@ const translations: Record<Language, any> = {
   ru: {
     loadError: 'Сейчас не удается загрузить мероприятия.', loadErrorGeneric: 'Произошла ошибка при загрузке мероприятий.', searchLabel: 'Найти мероприятие', searchPlaceholder: 'Найти мероприятие, город или компанию...', city: 'Город', allCities: 'Все города', category: 'Категория', allCategories: 'Все категории', upcomingOnly: 'Показывать только предстоящие мероприятия', loading: 'Загрузка мероприятий...', empty: 'По этим критериям мероприятия не найдены.', date: 'Дата', location: 'Место', organizer: 'Орг', from: 'С', to: 'по', formTitle: 'Запрос информации / регистрация', formIntro: 'Для запроса информации или регистрации заполните форму ниже.', formButton: 'Запрос информации / регистрация', formHelp: 'Для запроса информации или регистрации отправьте нам сообщение. Наша команда свяжется с вами напрямую.', titleLabel: 'Заголовок *', titlePlaceholder: 'Например: регистрация на мероприятие, запрос информации, партнерство...', phone: 'Телефон *', email: 'Email *', message: 'Сообщение *', messagePlaceholder: 'Опишите ваш запрос...',
   },
-};
+} satisfies Record<Language, object>;
 
 export function getBusinessEventsPageTranslations(language: Language) {
   return translations[language] || translations.fr;

@@ -1,5 +1,9 @@
-import BusinessBillingPreview from '../components/business-billing/BusinessBillingPreview';
+import HostedBillingPilot from '../components/business-billing/HostedBillingPilot';
 import { previewAllowed } from '../components/business-billing/billing-preview-session.mjs';
+import { billingPilotHostAllowed } from '../components/business-billing/pilot-connection.mjs';
+import ConnectedDistribution from '../components/business-distribution/ConnectedDistribution';
+import ConnectedBilateralDistribution from '../components/business-distribution/ConnectedBilateralDistribution';
+import ConnectedNetworkPilots from '../components/business-distribution/ConnectedNetworkPilots';
 import PlatformLegalLinks from '../components/PlatformLegalLinks';
 import BusinessServicesSettings, { businessServicesPilotScopeId } from '../components/business-services/BusinessServicesSettings';
 import BusinessConnectAccount, { businessConnectPilotScopeId, useBusinessConnectPilot } from '../components/business-connect/BusinessConnectAccount';
@@ -354,6 +358,12 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
               </button>
               </>}
             </nav>
+            {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
+            {/* Independently server-verified private grants. Flags remain off by default. */}
+            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <>
+              <ConnectedBilateralDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+              <ConnectedNetworkPilots identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+            </>}
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
@@ -549,7 +559,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     : stats.length===0 ? <p className="rounded-xl bg-[#fbf8f0] p-4 text-sm text-[#684d47]">{tr("Aucun établissement encore associé à ce compte. L’accès aux commandes nécessite une attribution vérifiée.", "لا توجد مؤسسة مرتبطة بهذا الحساب بعد. يتطلب الوصول إلى الطلبات إثبات الارتباط بالمؤسسة.")}</p>
                     : <div className="space-y-4">
                         {stats.map(record => <BoutiqueMerchantOrderAlerts key={record.entreprise_id} profileId={record.entreprise_id}/>)}
-                        {user && pilotScope && previewAllowed({flag:import.meta.env.VITE_BUSINESS_BILLING_PREVIEW,existingOwnerVerified:connectAvailable===true,individualAccount:clientAppMode===true,correctPilot:accountId===pilotScope&&pilotScope===businessConnectPilotScopeId,allowedMarket:true}) && <BusinessBillingPreview key={user.id+':'+pilotScope} brand="tn" locale={ar?'ar':language==='en'?'en':'fr'}/>}
+                        {user && pilotScope && import.meta.env.VITE_BUSINESS_BILLING_HOSTED_PREVIEW==='true' && previewAllowed({flag:import.meta.env.VITE_BUSINESS_BILLING_PREVIEW,existingOwnerVerified:connectAvailable===true,individualAccount:clientAppMode===true,correctPilot:accountId===pilotScope&&pilotScope===businessConnectPilotScopeId,allowedMarket:billingPilotHostAllowed('tn',window.location.hostname)}) && <HostedBillingPilot key={user.id+':'+pilotScope} brand="tn" locale={ar?'ar':language==='en'?'en':'fr'} profileId={pilotScope} ownerId={user.id} getClient={getConnectClient} enabled={true}/>}
                         <BoutiqueCustomerOrders entrepriseIds={stats.map(record=>record.entreprise_id)} />
                       </div>}
                 </section>

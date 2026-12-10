@@ -36,7 +36,18 @@ interface EntrepriseItem {
   categorie?: string;
   matiere?: string;
   _rank?: number;
+  _score?: number;
+  cv_business_status?: string | null;
+  cv_business_published_at?: string | null;
+  'Note Google Globale'?: string | number | null;
+  'Compteur Avis Google'?: string | number | null;
 }
+
+type SearchBusinessRow = Record<string, unknown> & Omit<EntrepriseItem, 'ville'> & {
+  id_airtable?: string | null;
+  ville?: string | null;
+  gouvernorat?: string | null;
+};
 
 interface AnnonceItem {
   id: string;
@@ -81,12 +92,17 @@ type Props = {
   appliedCertificationFilter?: CertFilter;
 };
 
-export default function SearchBar({
+export default function SearchBar(props: Props) {
+  const { enabled = true } = props;
+  if (!enabled) return null;
+  return <SearchBarEnabled {...props} />;
+}
+
+function SearchBarEnabled({
   scope,
   intentEnabled = false,
   showSeeAllItem = true,
   className = '',
-  enabled = true,
   autoSearch = false,
   resultMode = 'redirectToDetail',
   onResultSelect,
@@ -94,8 +110,6 @@ export default function SearchBar({
   preferredSubtitle,
   appliedCertificationFilter,
 }: Props) {
-  if (!enabled) return null;
-
   const { language } = useLanguage();
   const navigate = useNavigate();
   const dir = isRTL(language as Lang) ? 'rtl' : 'ltr';
@@ -113,13 +127,13 @@ export default function SearchBar({
   }
   const certFilter = certSelection.value;
   const setCertFilter = (value: CertFilter) => setCertSelection({ applied: appliedCertificationFilter, value });
-  const [ent, setEnt] = React.useState<ResultItem[]>([]);
+  const [ent, setEnt] = React.useState<EntrepriseItem[]>([]);
   const [suggested, setSuggested] = React.useState<SearchCorrection | null>(null);
   const [loadingEnt, setLoadingEnt] = React.useState(false);
   const [errEnt, setErrEnt] = React.useState<string | null>(null);
   const searchSequence = React.useRef(0);
   const tEnt = React.useRef<number | null>(null);
-  const cache = React.useRef<Map<string, ResultItem[]>>(new Map());
+  const cache = React.useRef<Map<string, EntrepriseItem[]>>(new Map());
   const formRef = React.useRef<HTMLFormElement>(null);
   const [dropdownRect, setDropdownRect] = React.useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
 
@@ -148,7 +162,7 @@ export default function SearchBar({
 
   const OR_SAFE_FIELDS = ['nom', 'sous_categories_texte', 'sous_categories_clean', 'services', 'keywords_fr', 'search_text', 'description'];
 
-  function trustPriority(row: any): number {
+  function trustPriority(row: Pick<EntrepriseItem, 'cv_business_status' | 'cv_business_published_at' | 'Note Google Globale' | 'Compteur Avis Google'>): number {
     if (String(row.cv_business_status || '').toLowerCase() === 'published' || row.cv_business_published_at) return 2;
     const rating = Number(row['Note Google Globale'] || 0);
     const reviews = Number(row['Compteur Avis Google'] || 0);
@@ -167,16 +181,12 @@ export default function SearchBar({
     }
 
     const cacheKey = `${normalizeText(trimmedValue)}-${cityValue}-${scope}-${cert}`;
-    if (false && cache.current.has(cacheKey)) {
-      setEnt(cache.current.get(cacheKey)!);
-      setLoadingEnt(false);
-      return;
-    }
+    // Cache reads remain intentionally disabled: always perform a fresh search.
 
     setLoadingEnt(true);
     setErrEnt(null);
     try {
-      let allResults: any[] = [];
+      let allResults: EntrepriseItem[] = [];
 
       if (scope === 'education' && /(?:professeur|enseignant|cours particuliers?|tuteur|teacher)/i.test(trimmedValue)) {
         const searchPattern = `%${trimmedValue}%`;
@@ -252,7 +262,7 @@ export default function SearchBar({
 
         // Keep name suggestions available when the broad multi-column query fails.
         // Avoid empty autocomplete due to one malformed/unsupported searchable field.
-        let searchRows: { id: string; id_airtable?: string | null }[] = resp.data || [];
+        let searchRows: SearchBusinessRow[] = resp.data || [];
         if (resp.error) {
           console.error('[Search] broad query error, attempting safe name fallback:', resp.error);
           const fallback = await supabase
@@ -275,9 +285,9 @@ export default function SearchBar({
         }
 
         console.log('[Search] raw Supabase results:', searchRows.length,
-          resp.data?.slice(0, 5).map((r: any) => ({ nom: r.nom, ville: r.ville, gouvernorat: r.gouvernorat })));
+          resp.data?.slice(0, 5).map((r: SearchBusinessRow) => ({ nom: r.nom, ville: r.ville, gouvernorat: r.gouvernorat })));
 
-        const rawRows = dedupeByAirtableId(searchRows as { id: string; id_airtable?: string | null }[]);
+        const rawRows = dedupeByAirtableId(searchRows);
 
         // Preserve exact company names. Use the spell-corrected occupation
         // only as a fallback (or in addition to Arabic search terms).
@@ -288,13 +298,13 @@ export default function SearchBar({
           : [...exactMatches, ...correctedMatches].filter((row, i, arr) =>
               arr.findIndex(candidate => candidate.id === row.id) === i
             );
-        let scored = ranked.map((row: any) => ({
+        let scored = ranked.map((row) => ({
           ...row,
           _score: row._searchRelevance,
           ville: row.ville || row.gouvernorat || '',
         }));
 
-        scored.sort((a: any, b: any) => {
+        scored.sort((a, b) => {
           const relevanceDiff = b._score - a._score;
           if (relevanceDiff) return relevanceDiff;
           const trustDiff = trustPriority(b) - trustPriority(a);
@@ -303,7 +313,7 @@ export default function SearchBar({
         });
 
         if (cert) {
-          scored = scored.filter((r: any) => {
+          scored = scored.filter((r) => {
             if (cert === 'certifie') return isCertifiedBusiness(r);
             if (cert === 'non_certifie') return !isCertifiedBusiness(r);
             return true;
@@ -311,7 +321,7 @@ export default function SearchBar({
         }
 
         allResults = scored.slice(0, 8);
-        console.log('[Search] scored results:', allResults.map((r: any) => ({ nom: r.nom, score: r._score, ville: r.ville })));
+        console.log('[Search] scored results:', allResults.map((r) => ({ nom: r.nom, score: r._score, ville: r.ville })));
       }
 
       if (requestId !== searchSequence.current) return;
@@ -332,7 +342,7 @@ export default function SearchBar({
     }
   }, [scope, metier]);
 
-  const onChangeQ = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onChangeQ = (e: { currentTarget: { value: string } }) => {
     const v = e.currentTarget.value ?? '';
     setQ(v);
     searchSequence.current += 1;
@@ -589,7 +599,7 @@ export default function SearchBar({
             className="w-full px-3 py-2 rounded-lg border border-[#D4AF37] bg-white text-sm focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] outline-none"
             value={q}
             onChange={onChangeQ}
-            onFocus={() => q.trim().length >= MIN_CHARS && onChangeQ({ currentTarget: { value: q } } as any)}
+            onFocus={() => q.trim().length >= MIN_CHARS && onChangeQ({ currentTarget: { value: q } })}
           />
         </div>
         <div className="relative z-10">
@@ -638,7 +648,7 @@ export default function SearchBar({
                 <li className="py-1 text-xs font-semibold text-gray-500 sticky top-0 bg-white">
                   Entreprises
                 </li>
-                {ent.slice(0, 5).map((item: any) => {
+                {ent.slice(0, 5).map((item) => {
                   const displayName = item.nom;
                   const displayCategory = item.matiere || item.categorie;
                   return (

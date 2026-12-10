@@ -145,7 +145,7 @@ export const SuggestionEntrepriseModal = ({ isOpen, onClose }: SuggestionEntrepr
       setTimeout(() => {
         onClose();
       }, 2000);
-    } catch (error: any) {
+    } catch {
       setToastMessage(message('erreur'));
       setToastType('error');
       setShowToast(true);

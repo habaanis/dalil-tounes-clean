@@ -1,0 +1,21 @@
+/* Scoped to distribution: preserve the existing Lienora and Dalil design systems. */
+.merchant-lienora .distribution-back-button {
+  display:inline-flex;align-items:center;gap:7px;min-height:44px;
+  max-width:100%;margin:7px 0 9px;padding:8px 13px;
+  border:1px solid #d6c49c;border-radius:12px;background:#fcf6eb;
+  color:#153d32;font:inherit;font-size:13px;font-weight:650;cursor:pointer;text-align:start;
+}
+.merchant-lienora .distribution-back-button:focus-visible {
+  outline:2px solid #a98338;outline-offset:3px;
+}
+.merchant-lienora .distribution-panel-title {
+  color:#153d32;font-size:1.15rem;line-height:1.35;margin:2px 0 12px;
+}
+.bc-preview .distribution-product-description {margin:5px 0 9px;min-width:0;}
+.bc-preview .distribution-product-description summary {cursor:pointer;line-height:1.45;overflow-wrap:anywhere;}
+.bc-preview .distribution-description-preview {display:block;font-weight:400;}
+.bc-preview .distribution-description-more,.bc-preview .distribution-description-less {display:inline-block;margin-top:3px;text-decoration:underline;text-underline-offset:2px;color:var(--bc-button);}
+.bc-preview .distribution-product-description:not([open]) .distribution-description-less,
+.bc-preview .distribution-product-description[open] .distribution-description-preview,
+.bc-preview .distribution-product-description[open] .distribution-description-more {display:none;}
+.bc-preview .distribution-product-description p {white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;}

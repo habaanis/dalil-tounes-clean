@@ -16,7 +16,11 @@ interface MeilleursItem {
   gouvernorat?: string;
   logo_url?: string;
   image_url?: string;
-  sous_categories?: string | string[];
+  sous_categories?: string | string[] | null;
+  horaires_ok?: string | null;
+  adresse?: string;
+  telephone?: string;
+  description?: string;
   slug?: string | null;
   qr_code_url?: string | null;
   'Note Google Globale'?: number | string | null;
@@ -80,7 +84,7 @@ export default function MeilleursSection({
   const navigate = useNavigate();
   const { language } = useLanguage();
   const lang = language as Lang;
-  const tx = (key: string, fallback: string) => (translate as any)(lang, `healthExtra.${key}`) || fallback;
+  const tx = (key: string, fallback: string) => translate(lang, `healthExtra.${key}`) || fallback;
   const [topItems, setTopItems] = useState<MeilleursItem[]>([]);
   const [allItems, setAllItems] = useState<MeilleursItem[]>([]);
   const [loadingTop, setLoadingTop] = useState(true);
@@ -133,7 +137,7 @@ export default function MeilleursSection({
           console.error('[MeilleursSection] Supabase error:', fetchError.message);
         }
 
-        const mappedItems: MeilleursItem[] = (data || []).map((item: any) => ({
+        const mappedItems: MeilleursItem[] = (data || []).map((item: MeilleursItem & { sous_categories_texte?: string | string[] | null }) => ({
           ...item,
           nom: extractFrenchName(item.nom),
           sous_categories: item.sous_categories_texte || item.sous_categories || null,
@@ -208,7 +212,7 @@ export default function MeilleursSection({
   const serviceOptions = publicDirectory ? optionsFor(allItems.flatMap(serviceLabels)) : [];
   const queryTokens = normalizeDirectory(directoryQuery).split(' ').filter(Boolean);
   const directoryResults = publicDirectory ? allItems.filter(item => {
-    const text = normalizeDirectory([item.nom, item.ville, item.gouvernorat, ...serviceLabels(item), (item as any).adresse, item.nom.includes('Municipalité') ? 'mairie baladiya بلدية' : ''].filter(Boolean).join(' '));
+    const text = normalizeDirectory([item.nom, item.ville, item.gouvernorat, ...serviceLabels(item), item.adresse, item.nom.includes('Municipalité') ? 'mairie baladiya بلدية' : ''].filter(Boolean).join(' '));
     return (!directoryRegion || normalizeDirectory(item.gouvernorat) === normalizeDirectory(directoryRegion))
       && (!directoryService || serviceLabels(item).some(label => normalizeDirectory(label) === normalizeDirectory(directoryService)))
       && queryTokens.every(token => text.includes(token));
@@ -289,16 +293,16 @@ export default function MeilleursSection({
                   logo_url: item.logo_url || item.image_url,
                   'Note Google Globale': typeof item['Note Google Globale'] === 'string' ? parseFloat(String(item['Note Google Globale']).replace(',', '.')) : (item['Note Google Globale'] as number | null),
                   'Compteur Avis Google': typeof item['Compteur Avis Google'] === 'string' ? parseInt(String(item['Compteur Avis Google']).replace(/[^\d]/g, ''), 10) : (item['Compteur Avis Google'] as number | null),
-                  horaires_ok: (item as any).horaires_ok ?? null,
-                  statut_abonnement: (item as any).statut_abonnement ?? null,
+                  horaires_ok: item.horaires_ok ?? null,
+                  statut_abonnement: item.statut_abonnement ?? null,
                   statut_carte: item.statut_carte ?? null,
                   cv_business_status: item.cv_business_status,
-                  is_premium: (item as any).is_premium ?? false,
-                  description: (item as any).description,
-                  adresse: (item as any).adresse,
-                  telephone: (item as any).telephone,
+                  is_premium: item.is_premium ?? false,
+                  description: item.description,
+                  adresse: item.adresse,
+                  telephone: item.telephone,
                   slug: item.slug ?? undefined,
-                } as any}
+                } as React.ComponentProps<typeof SeoBusinessCard>['business']}
               />
             ))}
           </div>
@@ -375,16 +379,16 @@ export default function MeilleursSection({
                         logo_url: item.logo_url || item.image_url,
                         'Note Google Globale': typeof item['Note Google Globale'] === 'string' ? parseFloat(String(item['Note Google Globale']).replace(',', '.')) : (item['Note Google Globale'] as number | null),
                         'Compteur Avis Google': typeof item['Compteur Avis Google'] === 'string' ? parseInt(String(item['Compteur Avis Google']).replace(/[^\d]/g, ''), 10) : (item['Compteur Avis Google'] as number | null),
-                        horaires_ok: (item as any).horaires_ok ?? null,
-                        statut_abonnement: (item as any).statut_abonnement ?? null,
+                        horaires_ok: item.horaires_ok ?? null,
+                        statut_abonnement: item.statut_abonnement ?? null,
                         statut_carte: item.statut_carte ?? null,
                         cv_business_status: item.cv_business_status,
-                        is_premium: (item as any).is_premium ?? false,
-                        description: (item as any).description,
-                        adresse: (item as any).adresse,
-                        telephone: (item as any).telephone,
+                        is_premium: item.is_premium ?? false,
+                        description: item.description,
+                        adresse: item.adresse,
+                        telephone: item.telephone,
                         slug: item.slug ?? undefined,
-                      } as any}
+                      } as React.ComponentProps<typeof SeoBusinessCard>['business']}
                     />
                   </motion.div>
                 ))}

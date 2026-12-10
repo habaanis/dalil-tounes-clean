@@ -5879,19 +5879,20 @@ export const translations = {
 };
 
 // Deep merge récursif pour fusionner les objets de traductions
-const deepMerge = (target: any, source: any): any => {
+const deepMerge = (target: unknown, source: unknown): unknown => {
   if (!source || typeof source !== 'object') return target;
   if (!target || typeof target !== 'object') return source;
   if (Array.isArray(source)) return source;
 
-  const result: any = { ...target };
+  const sourceFields = source as Record<string, unknown>;
+  const result: Record<string, unknown> = { ...target };
 
-  for (const key of Object.keys(source)) {
-    if (source[key] !== undefined) {
-      if (typeof source[key] === 'object' && !Array.isArray(source[key]) && source[key] !== null) {
-        result[key] = deepMerge(result[key] || {}, source[key]);
+  for (const key of Object.keys(sourceFields)) {
+    if (sourceFields[key] !== undefined) {
+      if (typeof sourceFields[key] === 'object' && !Array.isArray(sourceFields[key]) && sourceFields[key] !== null) {
+        result[key] = deepMerge(result[key] || {}, sourceFields[key]);
       } else {
-        result[key] = source[key];
+        result[key] = sourceFields[key];
       }
     }
   }
@@ -5899,29 +5900,53 @@ const deepMerge = (target: any, source: any): any => {
   return result;
 };
 
-const deepMergeWithFallback = (target: any, fallback: any): any => {
+const deepMergeWithFallback = (target: unknown, fallback: unknown): unknown => {
   if (!target || typeof target !== 'object') {
     return target !== undefined ? target : fallback;
   }
   if (Array.isArray(target)) {
     return target;
   }
-  const result: any = {};
-  const allKeys = new Set([...Object.keys(target || {}), ...Object.keys(fallback || {})]);
+  const targetFields = target as Record<string, unknown>;
+  const fallbackFields = fallback as Record<string, unknown> | null | undefined;
+  const result: Record<string, unknown> = {};
+  const allKeys = new Set([...Object.keys(targetFields || {}), ...Object.keys(fallbackFields || {})]);
 
   for (const key of allKeys) {
-    if (target[key] === undefined) {
-      result[key] = fallback[key];
-    } else if (typeof target[key] === 'object' && !Array.isArray(target[key])) {
-      result[key] = deepMergeWithFallback(target[key], fallback?.[key]);
+    if (targetFields[key] === undefined) {
+      result[key] = fallbackFields![key];
+    } else if (typeof targetFields[key] === 'object' && !Array.isArray(targetFields[key])) {
+      result[key] = deepMergeWithFallback(targetFields[key], fallbackFields?.[key]);
     } else {
-      result[key] = target[key];
+      result[key] = targetFields[key];
     }
   }
   return result;
 };
 
-export const useTranslation = (lang: Language) => {
+// The French copy is the fallback for every language. Dictionary overlays win.
+// Arrays are replaced, not recursively merged.
+type MergeCopy<A, B> = {
+  [K in keyof A | keyof B]: K extends keyof B
+    ? K extends keyof A
+      ? B[K] extends readonly unknown[] ? B[K]
+        : B[K] extends object ? A[K] extends object ? MergeCopy<A[K], B[K]> : B[K]
+        : B[K]
+      : B[K]
+    : K extends keyof A ? A[K] : never;
+};
+type FrenchCopy = MergeCopy<typeof translations.fr, typeof dictionary.fr>;
+type HealthExtras = {
+  subtitle?: string;
+  filters?: Partial<Record<'clinique' | 'laboratoire' | 'pharmacie' | 'cabinet_dentaire' | 'centre_imagerie' | 'urgence_privee' | 'transport_medical', string>>;
+  noResults?: string;
+  cta?: { title: string; description: string; button: string };
+  emergency?: { medical?: string; civilProtection?: string };
+};
+// Some non-French dictionaries supply additional health labels.
+export type TranslationCopy = Omit<FrenchCopy, 'health'> & { health: FrenchCopy['health'] & HealthExtras };
+
+export const useTranslation = (lang: Language): TranslationCopy => {
   // Deep merge de translations[lang] avec dictionary[lang]
   const baseTranslations = translations[lang] || {};
   const dictionaryTranslations = (typeof dictionary !== 'undefined' && dictionary?.[lang]) ? dictionary[lang] : {};
@@ -5933,10 +5958,10 @@ export const useTranslation = (lang: Language) => {
   const fallbackTranslations = deepMerge(baseFallback, dictionaryFallback);
 
   if (lang === 'fr') {
-    return currentLangTranslations;
+    return currentLangTranslations as TranslationCopy;
   }
 
-  return deepMergeWithFallback(currentLangTranslations, fallbackTranslations);
+  return deepMergeWithFallback(currentLangTranslations, fallbackTranslations) as TranslationCopy;
 };
 
 // +++ À COMPLÉTER dans vos dictionnaires existants +++
@@ -6575,23 +6600,25 @@ export const RTL_LANGS: Record<Lang, boolean> = {
 };
 
 // Système de tracking des clés i18n manquantes
+type I18nTrackingWindow = Window & { __MISSING_I18N__?: Record<string, boolean> };
 if (typeof window !== 'undefined') {
-  (window as any).__MISSING_I18N__ = (window as any).__MISSING_I18N__ || {};
+  const tracking = window as I18nTrackingWindow;
+  tracking.__MISSING_I18N__ = tracking.__MISSING_I18N__ || {};
 }
 
 export function t(lang: Lang, path: string, fallback?: string): string {
   const segs = path.split('.');
-  let cur: any = translations[lang] || translations.fr;
+  let cur: unknown = translations[lang] || translations.fr;
   for (const s of segs) {
-    cur = cur?.[s];
+    cur = (cur as Record<string, unknown> | null | undefined)?.[s];
   }
 
   // Si la clé n'existe pas, on la track
   if (cur === undefined && typeof window !== 'undefined') {
-    (window as any).__MISSING_I18N__[path] = true;
+    (window as I18nTrackingWindow).__MISSING_I18N__![path] = true;
   }
 
-  return (cur ?? fallback ?? path);
+  return ((cur ?? fallback ?? path) as string);
 }
 
 export function isRTL(lang: Lang): boolean {
