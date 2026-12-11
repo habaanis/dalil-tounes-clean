@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer';
 // Candidate same-origin recipient screen. Not registered in any production router.
 // Host must supply trusted private descriptor reader and distributed rate limiter.
 import {readFileSync} from 'node:fs';
@@ -18,9 +19,20 @@ const token=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
 const actions=['confirm','withdraw'];
 const descriptorValid=d=>d&&typeof d.businessName==='string'&&d.businessName.trim().length>0&&d.businessName.length<=120&&['email','whatsapp'].includes(d.channel)&&typeof d.noticeVersion==='string'&&d.noticeVersion.length>0&&d.noticeVersion.length<=100;
 const safe=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function page(brand,lang){
- const t=copy[lang];const attrs=Object.entries(t).map(([k,v])=>' data-'+k+'="'+safe(v)+'"').join('');
- return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+safe(t.heading)+' · '+safe(brand)+'</title><link rel="stylesheet" href="/consentement/style.css"><script defer src="/consentement/client.js"></script></head><body data-brand="'+safe(brand)+'"'+attrs+'><main><header><span class="brand">'+safe(brand)+'</span></header><h1>'+safe(t.heading)+'</h1><p>'+safe(t.intro)+'</p><p id="status" role="status" aria-live="polite">'+safe(t.loading)+'</p><section id="choice" hidden aria-labelledby="business"><h2 id="business"></h2><p id="channel"></p><p id="notice"></p><label id="accept-row" hidden><input id="accept" type="checkbox"> <span>'+safe(t.accept)+'</span></label><p class="legal">'+safe(t.legal)+'</p><button id="submit" type="button" disabled></button></section><nav aria-label="Languages"><a href="?lang=fr" data-lang="fr">FR</a><a href="?lang=en" data-lang="en">EN</a><a href="?lang=ar" data-lang="ar">العربية</a></nav></main></body></html>';
+const emailCopy={
+ fr:{requestHeading:'Vérifier mon adresse e-mail',requestHint:'Vous pouvez demander un e-mail de vérification. Cela ne vaut pas consentement.',requestButton:'Demander mon code',requeststatus:'Si la demande est admissible, un e-mail de vérification vous sera adressé. Aucun consentement n’a été enregistré.',codeHeading:'Vous avez reçu un code ?',codeLabel:'Code de confirmation ou de retrait',codeButton:'Vérifier le code',codeHint:'Copiez le code complet reçu par e-mail. Aucun compte n’est nécessaire.'},
+ en:{requestHeading:'Verify my email address',requestHint:'You may request a verification email. This does not grant consent.',requestButton:'Request my code',requeststatus:'If the request is eligible, a verification email will be sent. No consent has been recorded.',codeHeading:'Received a code?',codeLabel:'Confirmation or withdrawal code',codeButton:'Check code',codeHint:'Paste the complete code received by email. No account is needed.'},
+ ar:{requestHeading:'التحقق من بريدي الإلكتروني',requestHint:'يمكنك طلب رسالة تحقق. هذا لا يعني الموافقة.',requestButton:'طلب الرمز',requeststatus:'إذا كان الطلب مؤهلاً، ستصلك رسالة تحقق. لم يتم تسجيل أي موافقة.',codeHeading:'هل تلقيت رمزاً؟',codeLabel:'رمز التأكيد أو إلغاء الاشتراك',codeButton:'التحقق من الرمز',codeHint:'ألصق الرمز الكامل الذي تلقيته بالبريد الإلكتروني. لا حاجة إلى حساب.'}
+};
+function emailControls(brand,lang,enabled){
+ if(brand!=='Dalil Tounes')return '';
+ const t=emailCopy[lang],e=safe;
+ return (enabled?'<section id="email-request" hidden><h2>'+e(t.requestHeading)+'</h2><p>'+e(t.requestHint)+'</p><label for="request-address">'+e(copy[lang].email)+'</label><input id="request-address" type="email" autocomplete="email" maxlength="254" required><button id="request-code" type="button">'+e(t.requestButton)+'</button></section>':'')+
+ '<section id="code-entry" hidden><h2>'+e(t.codeHeading)+'</h2><p>'+e(t.codeHint)+'</p><label for="consent-code">'+e(t.codeLabel)+'</label><input id="consent-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="52"><button id="check-code" type="button">'+e(t.codeButton)+'</button></section>';
+}
+function page(brand,lang,emailEnabled){
+ const t=copy[lang];const attrs=Object.entries({...t,...emailCopy[lang]}).map(([k,v])=>' data-'+k+'="'+safe(v)+'"').join('');
+ return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+safe(t.heading)+' · '+safe(brand)+'</title><link rel="stylesheet" href="/consentement/style.css"><script defer src="/consentement/client.js"></script></head><body data-brand="'+safe(brand)+'"'+attrs+'><main><header><span class="brand">'+safe(brand)+'</span></header><h1>'+safe(t.heading)+'</h1><p>'+safe(t.intro)+'</p><p id="status" role="status" aria-live="polite">'+safe(t.loading)+'</p><section id="choice" hidden aria-labelledby="business"><h2 id="business"></h2><p id="channel"></p><p id="notice"></p><label id="accept-row" hidden><input id="accept" type="checkbox"> <span>'+safe(t.accept)+'</span></label><p class="legal">'+safe(t.legal)+'</p><button id="submit" type="button" disabled></button></section>'+emailControls(brand,lang,emailEnabled)+'<nav aria-label="Languages"><a href="?lang=fr" data-lang="fr">FR</a><a href="?lang=en" data-lang="en">EN</a><a href="?lang=ar" data-lang="ar">العربية</a></nav></main></body></html>';
 }
 async function smallBody(request){
  if(!request.body)return null;
@@ -28,7 +40,7 @@ async function smallBody(request){
  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>2048){await reader.cancel();return null;}chunks.push(Buffer.from(value));}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return null;}finally{reader.releaseLock();}
 }
-export function createRecipientConsentHandler({origin,brand,secret,lifecycle,describe,allowRequest,manualWithdrawal,clock=()=>Date.now()}){
+export function createRecipientConsentHandler({origin,brand,secret,lifecycle,describe,allowRequest,manualWithdrawal,requestEmail,clock=()=>Date.now()}){
  const url=new URL(origin);
  if(url.origin!==origin||!['https:','http:'].includes(url.protocol)||url.protocol==='http:'&&url.hostname!=='127.0.0.1'||!['Dalil Tounes','Lienora France'].includes(brand)||!Buffer.isBuffer(secret)||secret.length<32||typeof describe!=='function'||typeof allowRequest!=='function'||typeof lifecycle?.act!=='function')throw Error('invalid-context');
  const seal=(action,digest,d,bucket)=>createHmac('sha256',secret).update(JSON.stringify(['recipient-view-v1',brand,origin,action,digest,d.businessName,d.channel,d.noticeVersion,bucket])).digest('hex');
@@ -37,16 +49,22 @@ export function createRecipientConsentHandler({origin,brand,secret,lifecycle,des
   try{
    const u=new URL(request.url);if(u.origin!==origin)return fail(403);
    if(request.method==='GET'){
-    if(u.pathname==='/consentement'){const q=u.searchParams.get('lang');return response(page(brand,Object.hasOwn(copy,q)?q:'fr'),'text/html; charset=utf-8');}
+    if(u.pathname==='/consentement'){const q=u.searchParams.get('lang');return response(page(brand,Object.hasOwn(copy,q)?q:'fr',brand==='Dalil Tounes'&&typeof requestEmail==='function'),'text/html; charset=utf-8');}
     if(u.pathname==='/consentement/style.css')return response(css,'text/css; charset=utf-8');
     if(u.pathname==='/consentement/client.js')return response(js,'application/javascript; charset=utf-8');
     return fail(404);
    }
    if(request.method!=='POST'||u.pathname!=='/consentement/action')return fail(405);
    if(u.search||request.headers.get('origin')!==origin||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(403);
-   // No client IP from arbitrary forwarded headers. The hosting adapter must supply trusted rate-limit context.
-   if(await allowRequest(networkContext)!==true)return fail(429);
    const p=await smallBody(request);
+   if(p?.operation==='request-email'){
+    if(brand!=='Dalil Tounes'||typeof requestEmail!=='function')return fail(503);
+    if(!p||Array.isArray(p)||typeof p!=='object'||Object.keys(p).length!==4||!['operation','email','invitation','language'].every(k=>Object.hasOwn(p,k)))return fail();
+    const result=await requestEmail({email:p.email,invitation:p.invitation,language:p.language});
+    return result?.status==='received'?json({status:'received'}):fail(503);
+   }
+   // Existing distributed limiter remains mandatory for inspect/apply; intake has its own check.
+   if(await allowRequest(networkContext)!==true)return fail(429);
    if(!p||Array.isArray(p)||typeof p!=='object'||!['inspect','apply'].includes(p.operation)||!actions.includes(p.action)||!token(p.value))return fail();
    const allowed=p.operation==='inspect'?['operation','action','value']:['operation','action','value','explicit','receipt'];
    if(Object.keys(p).some(k=>!allowed.includes(k)))return fail();

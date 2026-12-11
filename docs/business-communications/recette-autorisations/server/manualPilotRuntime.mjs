@@ -1,4 +1,4 @@
-// Scoped candidate; there is no recipient acquisition or send endpoint.
+// Optional scoped acquisition; never commercial delivery.
 // Keep withdrawal separately available when a professional or manual mode is suspended.
 import {createManualHandoff} from './manualHandoff.mjs';
 import {destinationKey} from './individualPreparation.mjs';
@@ -8,7 +8,7 @@ import {createRecipientConsentHandler} from './recipientConsentHandler.mjs';
 const domains={'Dalil Tounes':'https://dalil-tounes.com','Lienora France':'https://lienora.fr'};
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 const blocked=()=>({status:'blocked',sent:false,deliveryVerified:false});
-export function createManualPilotRuntime({brand,scopeId,verifySession,queryPrivate,allowProfessional,allowRecipient,enabled=false,config}){
+export function createManualPilotRuntime({brand,scopeId,verifySession,queryPrivate,allowProfessional,allowRecipient,emailIntake=null,enabled=false,config}){
  if(!Object.hasOwn(domains,brand)||!uuid(scopeId)||typeof verifySession!=='function'||typeof queryPrivate!=='function'||typeof allowProfessional!=='function'||typeof allowRecipient!=='function')throw Error('invalid-context');
  const origin=domains[brand];
  if(config?.recipientEnabled!==true)return Object.freeze({recipient:null,prepare:null});
@@ -17,9 +17,12 @@ export function createManualPilotRuntime({brand,scopeId,verifySession,queryPriva
  const withdraw=digest=>queryPrivate('pilot_withdraw_consent',[scopeId,digest]);
  const resolver=createManualWithdrawalResolver({brand,secret:withdrawalSecret,readConfirmedChallenge:id=>queryPrivate('pilot_manual_challenge',[scopeId,id]),withdraw});
  const recipient=createRecipientConsentHandler({origin,brand,secret,manualWithdrawal:resolver,
-  describe:({action,digest})=>action==='withdraw'?queryPrivate('pilot_withdraw_descriptor',[scopeId,digest]):null,
+  requestEmail:emailIntake?input=>emailIntake.request(input):undefined,
+  describe:({action,digest})=>action==='withdraw'?queryPrivate('pilot_withdraw_descriptor',[scopeId,digest]):emailIntake?.describe({action,digest})??null,
   lifecycle:{async act({method,action,value,explicit}){
-   if(method!=='POST'||action!=='withdraw'||explicit!==true)return {status:'unconfirmed'};
+   if(method!=='POST'||explicit!==true)return {status:'unconfirmed'};
+   if(action==='confirm')return emailIntake?emailIntake.act({method,action,value,explicit}):{status:'unconfirmed'};
+   if(action!=='withdraw')return {status:'unconfirmed'};
    try{return await withdraw(consentTokenHash(secret,brand,'withdraw',value))===true?{status:'withdrawn'}:{status:'unconfirmed'};}catch{return {status:'unconfirmed'};}
   }},
   allowRequest:()=>allowRecipient({kind:'recipient-consent'})

@@ -18,9 +18,10 @@ async function boundedBody(req){
  const data=new Uint8Array(size);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.length;}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
 }
-export function createHostedCommunicationsHttp({brand,scopeId,verifySession,makeProfessional,resolveCampaign,recipient,campaignsEnabled=false,recipientEnabled=false,manualEnabled=false,recipientRouteVerified=false,recipientIntakeVerified=false}){
+export function createHostedCommunicationsHttp({brand,scopeId,verifySession,makeProfessional,resolveCampaign,recipient,campaignsEnabled=false,recipientEnabled=false,manualEnabled=false,recipientRouteVerified=false,recipientIntakeVerified=false,emailIntakeEnabled=false}){
  const c=Object.hasOwn(hostedCommunicationsBrands,brand)?hostedCommunicationsBrands[brand]:null;
  if(!c||scopeId!==c.scopeId||typeof verifySession!=='function'||typeof makeProfessional!=='function'||campaignsEnabled===true&&typeof resolveCampaign!=='function'||recipientEnabled===true&&typeof recipient!=='function')throw Error('invalid-context');
+ const emailReady=brand==='Dalil Tounes'&&emailIntakeEnabled===true&&recipientEnabled===true&&recipientRouteVerified===true;
  const manualReady=manualEnabled===true&&recipientEnabled===true&&recipientRouteVerified===true&&recipientIntakeVerified===true;
  return async function handle(req){
   try{
@@ -49,20 +50,21 @@ export function createHostedCommunicationsHttp({brand,scopeId,verifySession,make
    if(!kind)return gone();
    if(!c.professionalOrigins.includes(u.origin)||req.headers.get('origin')!==u.origin||req.headers.get('sec-fetch-site')==='cross-site')return reply(403,{error:'unavailable'});
    if(req.method!=='POST'||u.search)return reply(405,{error:'invalid'});
-   if(kind==='campaign'?campaignsEnabled!==true:!manualReady)return reply(503,{error:'unavailable'});
+   if(kind==='campaign'?campaignsEnabled!==true:!manualReady&&!emailReady)return reply(503,{error:'unavailable'});
    const authorization=req.headers.get('authorization');if(!validToken(authorization))return reply(401,{error:'unauthorized'});
    if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')??''))return reply(415,{error:'invalid'});
    let input;try{input=await boundedBody(req);}catch{return reply(400,{error:'invalid'});}
    if(!input||typeof input!=='object'||Array.isArray(input)||input.scopeId!==scopeId)return reply(400,{error:'invalid'});
-   const fields=kind==='campaign'?({list:['operation','scopeId'],create:['operation','scopeId','targetId','label'],revoke:['operation','scopeId','code']}):({inspect:['operation','scopeId','draftId','revision','language'],open:['operation','scopeId','draftId','revision','language','receipt','explicit']});
+   const fields=kind==='campaign'?({list:['operation','scopeId'],create:['operation','scopeId','targetId','label'],revoke:['operation','scopeId','code']}):({invite:['operation','scopeId','contactId','language'],inspect:['operation','scopeId','draftId','revision','language'],open:['operation','scopeId','draftId','revision','language','receipt','explicit']});
    if(!Object.hasOwn(fields,input.operation)||Object.keys(input).length!==fields[input.operation].length||fields[input.operation].some(k=>!Object.hasOwn(input,k)))return reply(400,{error:'invalid'});
+   if(kind==='manual'&&(input.operation==='invite'?!emailReady:!manualReady))return reply(503,{error:'unavailable'});
    const ctx=await verifySession({authorization,scopeId});
    if(!ctx||ctx.brand!==brand||ctx.scopeId!==scopeId||!uuid(ctx.ownerId)||!uuid(ctx.sessionId)||ctx.sessionVerified!==true||ctx.anonymous!==false||ctx.enabled!==true||ctx.connectEnabled!==true)return reply(403,{error:'unavailable'});
    const service=await makeProfessional({context:ctx,authorization,origin:u.origin});
    const method=kind==='campaign'?service?.manageCampaign:service?.prepareManual;
    if(typeof method!=='function')return reply(503,{error:'unavailable'});
    const result=await method(input);
-   const statuses=kind==='campaign'?({list:'ready',create:'created',revoke:'revoked'}):({inspect:'ready',open:'composer-ready'});
+   const statuses=kind==='campaign'?({list:'ready',create:'created',revoke:'revoked'}):({invite:'invitation-ready',inspect:'ready',open:'composer-ready'});
    if(result?.status!==statuses[input.operation]||kind==='manual'&&(result.sent!==false||result.deliveryVerified!==false))return reply(403,{error:'unavailable'});
    return reply(200,{data:result});
   }catch{return reply(503,{error:'unavailable'});}

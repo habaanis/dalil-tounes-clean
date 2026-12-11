@@ -1,8 +1,9 @@
-// Inactive candidate. Manual consent acquisition is not implemented.
+// Inactive candidate. Recipient email acquisition wired; provider and release remain locked.
 import {Buffer} from 'node:buffer';
 import {randomBytes} from 'node:crypto';
 import {createRecipientConsentHandler} from './runtime/docs/business-communications/recette-autorisations/server/recipientConsentHandler.mjs';
 import {createDalilRecipientRouteProof} from './recipientRouteProof.mjs';
+import {createBrevoConsentDelivery} from './runtime/docs/business-communications/recette-autorisations/server/recipientEmailIntake.mjs';
 import {createClient} from 'npm:@supabase/supabase-js@2.112.2';
 import {createHostedCampaignManualRuntime} from './runtime/docs/business-communications/recette-autorisations/server/hostedCampaignManualRuntime.mjs';
 import {createCommunicationsEdgeBridge} from './runtime/docs/business-communications/recette-autorisations/server/hostedCommunicationsTransport.mjs';
@@ -13,6 +14,7 @@ const flag=(name:string)=>Deno.env.get('DALIL_COMMUNICATIONS_'+name)==='true';
 let handle:(req:Request)=>Promise<Response>|Response=unavailable;
 // The hold remains absolute for all actions. The optional proof exposes only static GET assets.
 const hostedReleaseHold=true;
+const emailProviderReleaseHold=true;
 try{
  if(hostedReleaseHold&&flag('RECIPIENT_ROUTE_PROOF_ENABLED')){
   const recipient=createRecipientConsentHandler({brand,origin:'https://dalil-tounes.com',secret:randomBytes(32),
@@ -30,7 +32,15 @@ try{
    if(!a||!b||!/^[a-f0-9]{64}$/.test(a)||!/^[a-f0-9]{64}$/.test(b)||a===b)throw Error('unavailable');
    manualConfig={secret:Buffer.from(a,'hex'),withdrawalSecret:Buffer.from(b,'hex'),noticeVersion:'communications-marketing-v1'};
   }
-  const runtime=createHostedCampaignManualRuntime({brand,scopeId,rpc:(n:string,a:Record<string,unknown>)=>db.rpc(n,a),getUser:(t:string)=>auth.auth.getUser(t),campaignsEnabled:flag('CAMPAIGNS_HTTP_ENABLED'),recipientEnabled,manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false,manualConfig});
+  // No provider credentials are read until a separate, explicitly authorized release.
+  let emailConfig;
+  if(!emailProviderReleaseHold&&recipientEnabled&&flag('EMAIL_INTAKE_ENABLED')){
+   const invitation=Deno.env.get('DALIL_COMMUNICATIONS_INVITATION_SECRET');
+   if(!invitation||!/^[a-f0-9]{64}$/.test(invitation))throw Error('unavailable');
+   const delivery=createBrevoConsentDelivery({brand,apiKey:Deno.env.get('DALIL_COMMUNICATIONS_BREVO_API_KEY'),sender:Deno.env.get('DALIL_COMMUNICATIONS_BREVO_SENDER'),mode:'pilot',senderVerified:flag('EMAIL_SENDER_VERIFIED'),freeQuotaVerified:flag('EMAIL_FREE_QUOTA_VERIFIED')});
+   emailConfig={enabled:true,invitationSecret:Buffer.from(invitation,'hex'),delivery};
+  }
+  const runtime=createHostedCampaignManualRuntime({brand,scopeId,rpc:(n:string,a:Record<string,unknown>)=>db.rpc(n,a),getUser:(t:string)=>auth.auth.getUser(t),campaignsEnabled:flag('CAMPAIGNS_HTTP_ENABLED'),recipientEnabled,manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false,manualConfig,emailConfig});
   handle=createCommunicationsEdgeBridge({brand,handle:runtime,enabled:true});
  }
 }catch{handle=unavailable;}
