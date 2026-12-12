@@ -5,6 +5,9 @@ import {
   type SuggestionRow,
 } from '../_shared/airtableSuggestion.ts';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RECORD = /^rec[a-zA-Z0-9]{14}$/;
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -32,15 +35,37 @@ Deno.serve(async (request: Request) => {
       return json({ success: false, error: 'Server configuration error' }, 500);
     }
 
-    const body = await request.json() as { id?: unknown; record?: { id?: unknown } };
+    const body = await request.json() as { id?: unknown; record?: { id?: unknown }; background_retry?: unknown; delivery_token?: unknown };
+    const background = body.background_retry === true;
+    if (background && (request.headers.get('authorization') !== `Bearer ${serviceRoleKey}` || typeof body.delivery_token !== 'string' || !UUID.test(body.delivery_token))) {
+      return json({ success: false, error: 'Background retry forbidden' }, 403);
+    }
     const suggestionId = String(body.id ?? body.record?.id ?? '').trim();
-    if (!/^[0-9a-f-]{36}$/i.test(suggestionId)) {
+    if (!UUID.test(suggestionId)) {
       return json({ success: false, error: 'Missing or invalid suggestion id' }, 400);
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    // Durable jobs use the same lease for initial delivery, manual retry and
+    // scheduled retry. Legacy non-registration callers keep their original path.
+    const job = await supabase.from('dalil_registration_integration_jobs')
+      .select('status,lease_token,lease_expires_at')
+      .eq('suggestion_id', suggestionId).eq('channel', 'airtable').maybeSingle();
+    if (job.error) return json({ success: false, error: 'Delivery state unavailable' }, 503);
+    if (job.data || background) {
+      if (request.headers.get('authorization') !== `Bearer ${serviceRoleKey}` ||
+          typeof body.delivery_token !== 'string' || !UUID.test(body.delivery_token)) {
+        return json({ success: false, error: 'Delivery lease required' }, 403);
+      }
+      const remaining = Date.parse(job.data?.lease_expires_at || '') - Date.now();
+      if (!job.data || job.data.status !== 'running' || job.data.lease_token !== body.delivery_token ||
+          !Number.isFinite(remaining) || remaining < (background ? 50_000 : 15_000)) {
+        return json({ success: false, error: 'Delivery lease unavailable' }, 409);
+      }
+    }
 
     const fetched = await supabase
       .from('suggestions_entreprises')
@@ -54,12 +79,12 @@ Deno.serve(async (request: Request) => {
     }
 
     const record = fetched.data as SuggestionRow;
-    if (record.synced_to_airtable && record.airtable_record_id) {
+    if (record.synced_to_airtable && record.airtable_record_id && RECORD.test(record.airtable_record_id)) {
       return json({ success: true, skipped: true, airtable_record_id: record.airtable_record_id }, 200);
     }
 
     const airtableUrl = `https://api.airtable.com/v0/${airtableBaseId}/${encodeURIComponent(airtableTableName)}`;
-    const existing = await findExistingAirtableRecord(airtableUrl, airtableToken, record.id);
+    const existing = await findExistingAirtableRecord(airtableUrl, airtableToken, record.id, background ? 20_000 : job.data ? 4_000 : 10_000);
     if (!existing.ok) {
       console.error('[sync-suggestion-to-airtable] Idempotency lookup failed', existing.error);
       return json({ success: false, error: 'Airtable lookup failed' }, 502);
@@ -74,30 +99,32 @@ Deno.serve(async (request: Request) => {
       return json({ success: true, skipped: true, airtable_record_id: existing.id }, 200);
     }
 
+    // Do not create a replacement if a previous Airtable link is present.
+    if (record.airtable_record_id) {
+      return json({ success: false, error: 'Existing Airtable link needs review' }, 409);
+    }
+
     const airtablePayload = {
       records: [{ fields: buildAirtableFields(record) }],
       typecast: true,
     };
 
-    const airtableResponse = await fetchWithTimeout(airtableUrl, {
+    const { response: airtableResponse, result: airtableResult } = await fetchWithTimeout(airtableUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${airtableToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(airtablePayload),
-    }, 15_000);
-
-    const airtableResult = await safeJson(airtableResponse);
+    }, background ? 15_000 : job.data ? 5_000 : 15_000);
     if (!airtableResponse.ok) {
-      console.error('[sync-suggestion-to-airtable] Airtable create failed', airtableResponse.status, airtableResult);
+      console.error('[sync-suggestion-to-airtable] Airtable create failed', airtableResponse.status);
       return json({ success: false, error: 'Airtable sync failed' }, 502);
     }
 
-    const airtableRecordId = String(
-      (airtableResult as { records?: Array<{ id?: string }> }).records?.[0]?.id || '',
-    );
-    if (!airtableRecordId) {
+    const created = (airtableResult as { records?: Array<{ id?: unknown }> } | null)?.records;
+    const airtableRecordId = Array.isArray(created) && created.length === 1 ? created[0]?.id : null;
+    if (typeof airtableRecordId !== 'string' || !RECORD.test(airtableRecordId)) {
       console.error('[sync-suggestion-to-airtable] Airtable response has no record id');
       return json({ success: false, error: 'Invalid Airtable response' }, 502);
     }
@@ -130,23 +157,27 @@ async function findExistingAirtableRecord(
   tableUrl: string,
   token: string,
   suggestionId: string,
+  timeoutMs: number,
 ): Promise<AirtableLookupResult> {
-  const formula = `{Notes internes} = "ID Supabase: ${suggestionId}"`;
-  const lookupUrl = `${tableUrl}?maxRecords=1&filterByFormula=${encodeURIComponent(formula)}`;
+  // Retain the original marker even when an administrator appends notes.
+  const formula = `FIND("ID Supabase: ${suggestionId}", {Notes internes})`;
+  const lookupUrl = `${tableUrl}?maxRecords=2&filterByFormula=${encodeURIComponent(formula)}`;
 
   try {
-    const response = await fetchWithTimeout(lookupUrl, {
+    const { response, result } = await fetchWithTimeout(lookupUrl, {
       headers: { Authorization: `Bearer ${token}` },
-    }, 10_000);
-    const body = await safeJson(response) as { records?: Array<{ id?: string }> };
-
-    if (!response.ok) {
-      return { ok: false, error: `${response.status}: ${JSON.stringify(body).slice(0, 800)}` };
+    }, timeoutMs);
+    if (!response.ok) return { ok: false, error: `airtable_lookup_http_${response.status}` };
+    const body = result as { records?: Array<{ id?: unknown }>; offset?: unknown } | null;
+    if (!body || !Array.isArray(body.records) || body.offset || body.records.length > 1) {
+      return { ok: false, error: 'airtable_lookup_ambiguous_or_invalid' };
     }
-
-    return { ok: true, id: body.records?.[0]?.id || null };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    if (!body.records.length) return { ok: true, id: null };
+    const id = body.records[0]?.id;
+    if (typeof id !== 'string' || !RECORD.test(id)) return { ok: false, error: 'airtable_lookup_invalid_record' };
+    return { ok: true, id };
+  } catch {
+    return { ok: false, error: 'airtable_lookup_unconfirmed' };
   }
 }
 
@@ -162,20 +193,24 @@ async function markSynced(
       synced_at: new Date().toISOString(),
       airtable_record_id: airtableRecordId,
     })
-    .eq('id', suggestionId);
-  return result.error || null;
+    .eq('id', suggestionId)
+    .or(`airtable_record_id.is.null,airtable_record_id.eq.${airtableRecordId}`)
+    .select('id').maybeSingle();
+  return result.error || (result.data ? null : 'airtable_link_conflict');
 }
 
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
-): Promise<Response> {
+): Promise<{ response: Response; result: unknown }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const result = await safeJson(response);
+    return { response, result };
   } finally {
     clearTimeout(timeout);
   }

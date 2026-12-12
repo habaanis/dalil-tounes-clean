@@ -46,3 +46,46 @@ PGLITE_MODULE=/chemin/@electric-sql/pglite/dist/index.js node scripts/test-regis
 ```
 
 La première suite exécute les vrais adaptateurs clients et handlers transpilés, en simulant chaque accès externe. La seconde applique la vraie migration dans PostgreSQL PGlite isolé et vérifie permissions, idempotence, rollback atomique, leases et conservation des résultats incertains. Aucune demande réelle, aucun paiement, aucun email et aucune modification de données de production ne sont nécessaires pour ces tests.
+
+
+## 2026-12-12 — Incident Airtable et récupération automatique (candidat)
+
+Une inscription a été sauvegardée et notifiée, mais la recherche préalable Airtable a expiré (HTTP 502). La fiche a été récupérée et la liaison Supabase régularisée. Les trois demandes historiques sans jobs et les erreurs des automatisations inverses de novembre restent à rapprocher ; aucune réémission automatique.
+
+Le candidat ajoute un worker dédié au canal Airtable : trois jobs maximum par passage, délais de 5/15/30/60 minutes après échec, cinq tentatives automatiques au total, contrôle de la lease et du marqueur Airtable, refus des recherches invalides ou ambiguës. Aucune reprise automatique des notifications originales. Alerte administrative distincte via le fournisseur existant après épuisement, sous interrupteur dédié ; envoi incertain non rejoué. Les anciennes demandes sans jobs ne sont pas intégrées automatiquement. Les délais plus longs sont réservés au worker.
+
+Branche : fix/registration-airtable-recovery-20261212. Les précédents comptes rendus mentionnent 79 assertions simulées ; le script de recette ciblée joint doit être exécuté et les résultats confirmés pour le commit livré. Aucune validation hébergée ni compilation globale confirmée. Aucune fusion ou activation dans cette livraison.
+
+### Mise en service — non exécutée
+
+1. Vérifier la compatibilité des fonctions effectivement hébergées, des appels historiques et des permissions. Déployer le helper mis à jour avec submit-company-registration et retry-company-registration-integrations, puis le connecteur compatible ; garder le worker désactivé. Prévoir retour arrière coordonné. Aucun secret dans Git.
+2. Préparer un secret aléatoire dédié dans Vault et la même valeur dans DALIL_REGISTRATION_AIRTABLE_RETRY_SECRET côté Edge. Garder DALIL_REGISTRATION_AIRTABLE_RETRY_ENABLED et DALIL_REGISTRATION_AIRTABLE_RETRY_ALERTS_ENABLED à false. Conserver verify_jwt=true et utiliser un JWT passerelle valide conservé dans Vault, jamais dans la commande cron en clair.
+3. Après autorisation, planifier une tâche toutes les cinq minutes via pg_cron et pg_net, avec lecture des secrets depuis Vault, uniquement si un job Airtable est éligible. Ne pas modifier les autres tâches. Contrôler le nom unique, le résultat HTTP et le journal cron. Tester le worker désactivé et les refus d'accès. Arrêt : désactiver les deux interrupteurs puis la tâche cron dédiée.
+4. Recette isolée : dossier fictif, échec de recherche, reprise sans doublon, leases concurrentes, rejet et résultat inconnu de l'alerte, absence de renvoi client. Valider le transfert uniquement dans un périmètre de test autorisé, puis nettoyage. Vérifier quotas et coût avant activation ; aucun changement d'abonnement.
+5. Clôturer seulement après preuve de fusion, versions hébergées, relance planifiée effective, rapprochement historique, journal et validation propriétaire.
+
+
+### Rapprochement historique du 12 décembre 2026
+
+Les trois demandes anciennes ont déjà été prises en charge le 8 novembre. Les deux demandes KBK correspondent à un seul candidat dans la table entreprise a verifier (recB0hp1Mv5CcLe3h), dont les notes contiennent les deux références originales. Bouzidi Fathi figure dans Suivi clients (recfkE1vShI8vMWK4), référence originale présente. Ne pas recréer ni marquer ces sources comme livrées dans la table Demande d'inscription : il s'agit d'un traitement manuel distinct. Wahid est synchronisé dans cette dernière table. Aucun contact client ou publication déclenché par le rapprochement.
+
+Historique disponible des deux automatisations inverses : 63 échecs de création et 100 de modification renvoyés par Airtable, dont 51 créations le 5 novembre, 6 le 3 novembre, 39 modifications le 3 novembre et 1 le 6 novembre. Les 71 notifications initiales ne représentent donc pas l'intégralité des échecs disponibles. Les détails d'erreur sont limités aux dernières exécutions et ne suffisent pas à identifier chaque fiche. Le rapprochement fiche par fiche reste ouvert.
+
+Le script scripts/sql/install-registration-airtable-retry-cron.sql installe uniquement une tâche inactive dans une transaction. Il ne contient aucun secret et ne fait aucun appel HTTP à l'installation. Il doit être testé en environnement isolé avant toute exécution hébergée. Activation distincte après recette, avec les secrets Vault et les deux interrupteurs Edge. Les contrôles Vercel du premier commit ont réussi, mais ne valident pas ce script ni les fonctions Edge.
+
+
+### Recette et rapprochement — 12 décembre 2026
+
+- Le propriétaire a exécuté la recette locale du SQL exact dbd5e13 (blob 3558eb4d3d8155ee78e51dbbf80759375fdb98dc) sur PostgreSQL 17.12 : 46/46 contrôles réussis selon le journal Terminal communiqué. Cron, Vault et HTTP simulés ; aucun réseau, aucun déploiement, conteneur nettoyé. Les 79 assertions JS annoncées antérieurement ne disposent pas toutes de journaux reproductibles dans ce suivi ; ne pas assimiler cette mention à une recette hébergée.
+- Vercel : les deux previews du commit dbd5e13 sont réussies. PR 603 brouillon, fusion possible, non fusionnée. Table des jobs : RLS activée, lecture et modification refusées aux rôles anon/authenticated, modification service_role autorisée. Aucun cron de reprise installé.
+- Comparaison intégrale des identifiants : 2800 fiches Airtable entreprise, 2838 lignes Supabase entreprise dont 2804 identifiants Airtable valides et distincts. 2793 correspondances exactes ; 7 uniquement Airtable, 11 uniquement Supabase. 34 lignes Supabase sans identifiant Airtable valide ne constituent pas automatiquement des erreurs. Les 163 exécutions historiques échouées ne sont pas 163 fiches distinctes ; les journaux disponibles ne permettent pas de les associer toutes individuellement.
+- Airtable seul : recfQMCuKcJ3uEAYu, rechY8E5ayv9ANt30, rect6JuqgVYMqwTl4, recvJzRMgFudOAxxK, recx0qYcMKvCK8MVW sont marquées publiées dans Airtable. Aucun résultat Supabase par nom ni par téléphone normalisé pour ces cinq et recjehOIjw9YzZHcw (saisie à terminer). recC9lOUkcdSHb7uk est vide pour les champs examinés. Ne pas publier la fiche incomplète ou vide ; vérifier règles d'éligibilité et mapping exact avant reprise des cinq autres.
+- Supabase seul : recZuJ5x3mo5raUoz est archivée ; une autre fiche Clinique les Violettes est approuvée avec un identifiant différent. Conserver l'archive. recVpdhFXxYAb4jCw est approuvée ; préserver sa publication. Les neuf autres références ne sont pas approuvées explicitement (rec1zcMNIEDlRWwFK, recbhF2GYXqgmAtCB, reckmNzrOlsIHZCgO, recqyR3oAXrqejsSq, recr23RyZ9d93NcEG, recRPEWlwuC4KEOCZ, recuc8IWvSa7vBFxW, recuSzuIQkaLNJGRG, recw0OARh2vg39hxw). Conserver sans recréation, suppression ni modification aveugle.
+- Mise en service encore soumise à autorisation : vérifier disponibilité des secrets et du quota fournisseur sans afficher leurs valeurs ; déployer les deux appelants avec helper compatible avant le nouveau connecteur ; worker désactivé ; installation cron inactive ; recette contrôlée sans message client ni modification de données réelles non autorisée ; activation séparée et preuve de livraison. Ne pas confondre succès Vercel avec déploiement Edge.
+
+
+### Preuves reproductibles du candidat
+
+Recette Node locale effectivement exécutée sur les blobs identiques au candidat : 44/44 scénarios worker (scripts/test-registration-airtable-retry-worker.cjs) et 30/30 scénarios connecteur/helper (scripts/test-registration-airtable-recovery.mjs). Transpilation TypeScript, contrôle strict du worker avec déclaration Deno simulée, aucune requête réseau. Les scénarios se recouvrent en partie ; ce ne sont pas 74 propriétés indépendantes. Avec la recette SQL 46/46 rapportée par le propriétaire, 120 exécutions de scénarios réussies. Les anciennes affirmations 79/79 ne sont pas retenues comme preuve distincte. Exécution depuis la racine du dépôt avec les dépendances existantes : node scripts/test-registration-airtable-retry-worker.cjs puis node scripts/test-registration-airtable-recovery.mjs. Les API REST, Airtable, Resend, Vault et cron restent simulées dans ces recettes.
+
+Vérification en lecture seule : les entrées hébergées submit-company-registration v21, retry-company-registration-integrations v10 et sync-suggestion-to-airtable v36, ainsi que le helper partagé des deux appelants, correspondent à main 9083c0d. Les dépendances non modifiées n'ont pas toutes été comparées à cette étape. JWT activé sur les trois. Déployer les appelants compatibles en premier, puis le connecteur, puis le worker fermé, après autorisation. Ne pas modifier le canal notification. Aucun appel hébergé de recette, aucun secret créé, aucun cron installé.
