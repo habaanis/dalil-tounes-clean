@@ -3,6 +3,7 @@ import {Buffer} from 'node:buffer';
 import {randomBytes} from 'node:crypto';
 import {createRecipientConsentHandler} from './runtime/docs/business-communications/recette-autorisations/server/recipientConsentHandler.mjs';
 import {createDalilRecipientRouteProof} from './recipientRouteProof.mjs';
+import {createRestrictedEmailPilot} from './restrictedEmailPilot.mjs';
 import {createBrevoConsentDelivery} from './runtime/docs/business-communications/recette-autorisations/server/recipientEmailIntake.mjs';
 import {createClient} from 'npm:@supabase/supabase-js@2.112.2';
 import {createHostedCampaignManualRuntime} from './runtime/docs/business-communications/recette-autorisations/server/hostedCampaignManualRuntime.mjs';
@@ -34,13 +35,16 @@ try{
   }
   // No provider credentials are read until a separate, explicitly authorized release.
   let emailConfig;
+  let rpc:(n:string,a:Record<string,unknown>)=>PromiseLike<{data:unknown,error:unknown}>=(n,a)=>db.rpc(n,a);
   if(!emailProviderReleaseHold&&recipientEnabled&&flag('EMAIL_INTAKE_ENABLED')){
    const invitation=Deno.env.get('DALIL_COMMUNICATIONS_INVITATION_SECRET');
    if(!invitation||!/^[a-f0-9]{64}$/.test(invitation))throw Error('unavailable');
    const delivery=createBrevoConsentDelivery({brand,apiKey:Deno.env.get('DALIL_COMMUNICATIONS_BREVO_API_KEY'),sender:Deno.env.get('DALIL_COMMUNICATIONS_BREVO_SENDER'),mode:'pilot',senderVerified:flag('EMAIL_SENDER_VERIFIED'),freeQuotaVerified:flag('EMAIL_FREE_QUOTA_VERIFIED')});
-   emailConfig={enabled:true,invitationSecret:Buffer.from(invitation,'hex'),delivery};
+   const pilot=createRestrictedEmailPilot({contactId:Deno.env.get('DALIL_COMMUNICATIONS_EMAIL_PILOT_CONTACT_ID'),address:Deno.env.get('DALIL_COMMUNICATIONS_EMAIL_PILOT_ADDRESS'),rpc,delivery});
+   rpc=pilot.rpc;
+   emailConfig={enabled:true,invitationSecret:Buffer.from(invitation,'hex'),delivery:pilot.delivery};
   }
-  const runtime=createHostedCampaignManualRuntime({brand,scopeId,rpc:(n:string,a:Record<string,unknown>)=>db.rpc(n,a),getUser:(t:string)=>auth.auth.getUser(t),campaignsEnabled:flag('CAMPAIGNS_HTTP_ENABLED'),recipientEnabled,manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false,manualConfig,emailConfig});
+  const runtime=createHostedCampaignManualRuntime({brand,scopeId,rpc,getUser:(t:string)=>auth.auth.getUser(t),campaignsEnabled:flag('CAMPAIGNS_HTTP_ENABLED'),recipientEnabled,manualEnabled:false,recipientRouteVerified:flag('RECIPIENT_ROUTE_VERIFIED'),recipientIntakeVerified:false,manualConfig,emailConfig});
   handle=createCommunicationsEdgeBridge({brand,handle:runtime,enabled:true});
  }
 }catch{handle=unavailable;}
