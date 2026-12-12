@@ -5,7 +5,7 @@ const fields={
  campaigns:{list:['operation','scopeId'],create:['operation','scopeId','targetId','label'],revoke:['operation','scopeId','code']},
  reminders:{status:['operation','scopeId','endpoint','p256dh','auth'],set:['operation','scopeId','endpoint','p256dh','auth','enabled','noticeVersion']},
  results:{read:['operation','scopeId']},
- manual:{inspect:['operation','scopeId','draftId','revision','language'],open:['operation','scopeId','draftId','revision','language','receipt','explicit']}
+ manual:{invite:['operation','scopeId','contactId','language'],inspect:['operation','scopeId','draftId','revision','language'],open:['operation','scopeId','draftId','revision','language','receipt','explicit']}
 };
 export function createCommunicationsPilotClient({brand,scopeId,ownerId,apiOrigin,browserOrigin,getClient,enabled=false,allowLoopback=false,fetchImpl=globalThis.fetch}){
  if(!Object.hasOwn(origins,brand)||!uuid(scopeId)||!uuid(ownerId)||typeof getClient!=='function'||typeof fetchImpl!=='function')throw Error('invalid-context');
@@ -30,5 +30,12 @@ export function createCommunicationsPilotClient({brand,scopeId,ownerId,apiOrigin
  };}
  const manual=command('manual');
  const prepareManual=request=>{if(!request||typeof request!=='object'||Array.isArray(request)||Object.hasOwn(request,'scopeId'))return Promise.reject(Error('invalid-request'));return manual({...request,scopeId});};
- return Object.freeze({campaignCommand:command('campaigns'),reminderCommand:command('reminders'),orderResultsCommand:command('results'),prepareManual});
+ const issueEmailInvitation=async request=>{
+  if(brand!=='Dalil Tounes'||!request||typeof request!=='object'||Array.isArray(request)||Object.keys(request).length!==2||!uuid(request.contactId)||!['fr','en','ar'].includes(request.language))throw Error('invalid-request');
+  const r=await manual({operation:'invite',scopeId,contactId:request.contactId,language:request.language});
+  const base='https://dalil-tounes.com/consentement?lang='+request.language+'#invite.';
+  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==4||r.status!=='invitation-ready'||r.sent!==false||r.deliveryVerified!==false||typeof r.url!=='string'||!r.url.startsWith(base)||!/^[A-Za-z0-9_-]{43}$/.test(r.url.slice(base.length)))throw Error('unconfirmed');
+  return Object.freeze({status:'invitation-ready',url:r.url,sent:false,deliveryVerified:false});
+ };
+ return Object.freeze({campaignCommand:command('campaigns'),reminderCommand:command('reminders'),orderResultsCommand:command('results'),prepareManual,issueEmailInvitation});
 }

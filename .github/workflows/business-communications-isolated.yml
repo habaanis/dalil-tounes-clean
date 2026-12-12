@@ -9,6 +9,12 @@ on:
       - 'src/lib/businessCommunications*.d.mts'
       - 'src/components/business-communications/**'
       - 'scripts/test-business-communications*.mjs'
+      - 'scripts/test-dalil-communications*.mjs'
+      - 'scripts/test-dalil-restricted-email-pilot.mjs'
+      - 'scripts/test-dalil-email-invitation-client.mjs'
+      - 'supabase/functions/dalil-business-communications-links/**'
+      - 'api/communications-public.mjs'
+      - 'api/communications/**'
       - '.github/workflows/business-communications-isolated.yml'
 permissions:
   contents: read
@@ -43,6 +49,9 @@ jobs:
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsTransport.mjs
           node docs/business-communications/recette-autorisations/server/test-recipientEmailIntake.mjs
           node scripts/test-business-communications-hosted-composition.mjs dalil
+          node scripts/test-dalil-communications-email-http-composition.mjs
+          node scripts/test-dalil-restricted-email-pilot.mjs
+          node scripts/test-dalil-email-invitation-client.mjs
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsVercel.mjs
       - name: Browser test on loopback only
         run: |

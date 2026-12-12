@@ -100,6 +100,6 @@ try{
  }
  check(attemptedExternal,0,'no external network');assert.ok(network>0,'bridge exercised');
  const entry=readFileSync(new URL(`../supabase/functions/${prefix}-business-communications-links/index.ts`,import.meta.url),'utf8');
- check(entry.includes('manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false'),true,'entrypoint hard lock');
+ check(brand==='Dalil Tounes'?entry.includes('const hostedReleaseHold=true;')&&entry.includes('const emailProviderReleaseHold=true;')&&entry.includes("manualEnabled:false,recipientRouteVerified:flag('RECIPIENT_ROUTE_VERIFIED'),recipientIntakeVerified:false"):entry.includes('manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false'),true,'entrypoint hard lock');
  console.log(`${assertions} hosted composition assertions passed (${brand}; real modules, mocked Auth/RPC, no network)`);
 }finally{globalThis.fetch=originalFetch;}

@@ -6,7 +6,8 @@ import type {ReminderPermissionCommand,ReminderSubscriptionReader} from '../../l
 import type {CampaignCommand} from './BusinessCommunicationsCampaignPanel';
 import type {ManualPrepare,ManualOpen} from './BusinessCommunicationsManualPanel';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import {createCommunicationsPilotClient} from '../../lib/businessCommunicationsPilotClient.mjs';
+import {createCommunicationsPilotClient,type EmailInvitationCommand} from '../../lib/businessCommunicationsPilotClient.mjs';
+import BusinessCommunicationsEmailInvitation from './BusinessCommunicationsEmailInvitation';
 import { createCommunicationsPersistence } from '../../lib/businessCommunicationsPersistence.mjs';
 import type { PersistenceStore } from '../../lib/businessCommunicationsPersistentWorkspace.mjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -18,7 +19,7 @@ import { loadPublishedCommunicationsShares } from '../../lib/businessCommunicati
 import type { ShareOption } from '../../lib/businessCommunicationsSharing.mjs';
 
 type Locale = 'fr'|'en'|'ar';
-type Props = {brand:CommunicationsBrand;ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Locale;onOpenContacts:()=>void;onOpenAgenda?:()=>void;loadShares?:()=>Promise<ShareOption[]>;loadPersistence?:()=>Promise<PersistenceStore>;prepareManual?:ManualPrepare;openComposer?:ManualOpen;campaignCommand?:CampaignCommand;reminderCommand?:ReminderPermissionCommand;readReminderSubscription?:ReminderSubscriptionReader;orderResultsCommand?:OrderResultsCommand};
+type Props = {brand:CommunicationsBrand;ownerId:string;scopeId:string;getClient:()=>SupabaseClient|Promise<SupabaseClient>;language?:Locale;onOpenContacts:()=>void;onOpenAgenda?:()=>void;loadShares?:()=>Promise<ShareOption[]>;loadPersistence?:()=>Promise<PersistenceStore>;issueEmailInvitation?:EmailInvitationCommand;prepareManual?:ManualPrepare;openComposer?:ManualOpen;campaignCommand?:CampaignCommand;reminderCommand?:ReminderPermissionCommand;readReminderSubscription?:ReminderSubscriptionReader;orderResultsCommand?:OrderResultsCommand};
 const copy={
  fr:{title:'Mes communications',subtitle:'Ma journée commerciale',private:'Prévisualisation privée · sans envoi',hint:'Les relances proviennent de votre carnet Mes contacts. Aucun message ne peut être envoyé depuis cette version.',loading:'Vérification de vos relances…',unavailable:'Accès indisponible ou non autorisé.',paused:'Ce pilote est suspendu.',error:'Impossible de vérifier les relances.',retry:'Actualiser',contacts:'Mes contacts',count:'Contacts',overdue:'En retard',today:'Aujourd’hui',none:'Aucune relance arrivée à échéance.',due:'Relances à effectuer',unknown:'Contact sans nom',more:'relances supplémentaires. Retrouvez-les dans Mes contacts.',privacy:'Aucune autorisation de prospection n’est déduite des coordonnées. Les devis et rendez-vous seront raccordés séparément.'},
  en:{title:'My communications',subtitle:'My sales day',private:'Private preview · no sending',hint:'Follow-ups come from your existing My contacts address book. No message can be sent from this version.',loading:'Checking your follow-ups…',unavailable:'Access unavailable or unauthorized.',paused:'This pilot is paused.',error:'Unable to verify follow-ups.',retry:'Refresh',contacts:'My contacts',count:'Contacts',overdue:'Overdue',today:'Today',none:'No follow-ups due.',due:'Follow-ups to complete',unknown:'Unnamed contact',more:'additional follow-ups. Find them in My contacts.',privacy:'Marketing permission is never inferred from contact details. Quotes and appointments will be connected separately.'},
@@ -33,6 +34,7 @@ export const businessCommunicationsPersistenceEnabled = import.meta.env.VITE_BUS
 export const businessCommunicationsHttpPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_HTTP_PILOT === 'true';
 export const businessCommunicationsResultsPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_RESULTS_PILOT === 'true';
 export const businessCommunicationsRemindersPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_REMINDERS_PILOT === 'true';
+export const businessCommunicationsEmailPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_EMAIL_PILOT === 'true';
 export const businessCommunicationsManualPilotEnabled = import.meta.env.VITE_BUSINESS_COMMUNICATIONS_MANUAL_PILOT === 'true';
 type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:string;status:'ready';data:CommunicationsContext};
 
@@ -40,7 +42,7 @@ type State = {key:string;status:'loading'|'unavailable'|'paused'|'error'}|{key:s
 export function BusinessCommunicationsAccountView(props:Props){
  return <BusinessCommunicationsAccountScoped key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props}/>;
 }
-function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts,onOpenAgenda,loadShares,loadPersistence,prepareManual,openComposer,campaignCommand,reminderCommand,readReminderSubscription,orderResultsCommand}:Props){
+function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,language='fr',onOpenContacts,onOpenAgenda,loadShares,loadPersistence,issueEmailInvitation,prepareManual,openComposer,campaignCommand,reminderCommand,readReminderSubscription,orderResultsCommand}:Props){
  const t=copy[language], heading=useId();
  const [revision,setRevision]=useState(0);
  const key=JSON.stringify([brand,ownerId,scopeId,revision]);
@@ -82,6 +84,7 @@ function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,la
       {data.actions.length>rows.length&&<p>{data.actions.length-rows.length} {t.more}</p>}
    </div>}
    {data&&<BusinessCommunicationsReminderPanel key={key + ":ReminderPanel"} scopeId={scopeId} language={language} command={reminderCommand} readSubscription={readReminderSubscription??(reminderCommand?readExistingReminderSubscription:undefined)}/>}
+   {data&&brand==='Dalil Tounes'&&issueEmailInvitation&&<BusinessCommunicationsEmailInvitation key={key+':email:'+language} contacts={data.contacts} language={language} issue={issueEmailInvitation}/>}
    {data&&<BusinessCommunicationsWorkspace key={key + ":Workspace"} orderResultsScopeId={scopeId} orderResultsCommand={orderResultsCommand} scope={key} brand={brand} contacts={data.contacts} language={language} loadPersistence={loadPersistence} prepareManual={prepareManual} openComposer={openComposer}/>}
    {data&&loadShares&&<BusinessCommunicationsSharePanel key={key + ":SharePanel"} brand={brand} scopeId={scopeId} language={language} load={loadShares} onOpenAgenda={onOpenAgenda} campaignCommand={campaignCommand}/>}
    <p className="bcc-privacy">{t.privacy}</p>
@@ -108,5 +111,5 @@ export default function BusinessCommunicationsAccount(props:Props){
   window.location.assign(url);
  },[]);
  const loadPersistence=useCallback(async()=>createCommunicationsPersistence({client:await getClient(),brand,ownerId,scopeId,enabled:businessCommunicationsPersistenceEnabled}),[getClient,brand,ownerId,scopeId]);
- return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} prepareManual={businessCommunicationsManualPilotEnabled?transport?.prepareManual:undefined} openComposer={businessCommunicationsManualPilotEnabled&&transport?openManualComposer:undefined} campaignCommand={transport?.campaignCommand} reminderCommand={reminderCommand??transport?.reminderCommand} readReminderSubscription={undefined} orderResultsCommand={hostedResults??transport?.orderResultsCommand} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
+ return businessCommunicationsPilotEnabled?<BusinessCommunicationsAccountView key={JSON.stringify([props.brand,props.ownerId,props.scopeId])} {...props} issueEmailInvitation={businessCommunicationsEmailPilotEnabled?transport?.issueEmailInvitation:undefined} prepareManual={businessCommunicationsManualPilotEnabled?transport?.prepareManual:undefined} openComposer={businessCommunicationsManualPilotEnabled&&transport?openManualComposer:undefined} campaignCommand={transport?.campaignCommand} reminderCommand={reminderCommand??transport?.reminderCommand} readReminderSubscription={undefined} orderResultsCommand={hostedResults??transport?.orderResultsCommand} loadPersistence={businessCommunicationsPersistenceEnabled?loadPersistence:undefined} loadShares={()=>Promise.resolve(props.getClient()).then(client=>loadPublishedCommunicationsShares({client,brand:props.brand,ownerId:props.ownerId,scopeId:props.scopeId}))}/>:null;
 }

@@ -61,6 +61,6 @@ try{
  ok((await rec({operation:'apply',action:'withdraw',value:withdrawalToken,explicit:true,receipt:r.data.receipt},closed)).data.status==='withdrawn'&&withdrawn,'withdraw through independent route');
  ok(delivered.length===1,'no commercial delivery');
  const entry=readFileSync(new URL('../supabase/functions/dalil-business-communications-links/index.ts',import.meta.url),'utf8');
- ok(entry.includes('const hostedReleaseHold=true;')&&entry.includes('const emailProviderReleaseHold=true;')&&entry.includes('manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false'),'both release locks preserved');
+ ok(entry.includes('const hostedReleaseHold=true;')&&entry.includes('const emailProviderReleaseHold=true;')&&entry.includes("manualEnabled:false,recipientRouteVerified:flag('RECIPIENT_ROUTE_VERIFIED'),recipientIntakeVerified:false"),'both release locks preserved');
  console.log(count+' Dalil email HTTP composition assertions passed (Auth/RPC/provider simulated; no network)');
 }finally{globalThis.fetch=nativeFetch;}
