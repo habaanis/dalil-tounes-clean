@@ -45,7 +45,7 @@ async function send(channel: DeliveryChannel, claim: Claim, id: string, url: str
     const response = await fetch(`${url}/functions/v1/${channel === 'airtable' ? 'sync-suggestion-to-airtable' : 'notify-form'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify(channel === 'airtable' ? claim.payload : { registration_id: id, delivery_token: claim.token }),
+      body: JSON.stringify(channel === 'airtable' ? { ...claim.payload, id, delivery_token: claim.token } : { registration_id: id, delivery_token: claim.token }),
       signal: controller.signal,
     });
     let body: Record<string, unknown>;

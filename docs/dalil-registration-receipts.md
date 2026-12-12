@@ -46,3 +46,20 @@ PGLITE_MODULE=/chemin/@electric-sql/pglite/dist/index.js node scripts/test-regis
 ```
 
 La première suite exécute les vrais adaptateurs clients et handlers transpilés, en simulant chaque accès externe. La seconde applique la vraie migration dans PostgreSQL PGlite isolé et vérifie permissions, idempotence, rollback atomique, leases et conservation des résultats incertains. Aucune demande réelle, aucun paiement, aucun email et aucune modification de données de production ne sont nécessaires pour ces tests.
+
+
+## 2026-12-12 — Incident Airtable et récupération automatique (candidat)
+
+Une inscription a été sauvegardée et notifiée, mais la recherche préalable Airtable a expiré (HTTP 502). La fiche a été récupérée et la liaison Supabase régularisée. Les trois demandes historiques sans jobs et les erreurs des automatisations inverses de novembre restent à rapprocher ; aucune réémission automatique.
+
+Le candidat ajoute un worker dédié au canal Airtable : trois jobs maximum par passage, délais de 5/15/30/60 minutes après échec, cinq tentatives automatiques au total, contrôle de la lease et du marqueur Airtable, refus des recherches invalides ou ambiguës. Aucune reprise automatique des notifications originales. Alerte administrative distincte via le fournisseur existant après épuisement, sous interrupteur dédié ; envoi incertain non rejoué. Les anciennes demandes sans jobs ne sont pas intégrées automatiquement. Les délais plus longs sont réservés au worker.
+
+Branche : fix/registration-airtable-recovery-20261212. Les précédents comptes rendus mentionnent 79 assertions simulées ; le script de recette ciblée joint doit être exécuté et les résultats confirmés pour le commit livré. Aucune validation hébergée ni compilation globale confirmée. Aucune fusion ou activation dans cette livraison.
+
+### Mise en service — non exécutée
+
+1. Vérifier la compatibilité des fonctions effectivement hébergées, des appels historiques et des permissions. Déployer le helper mis à jour avec submit-company-registration et retry-company-registration-integrations, puis le connecteur compatible ; garder le worker désactivé. Prévoir retour arrière coordonné. Aucun secret dans Git.
+2. Préparer un secret aléatoire dédié dans Vault et la même valeur dans DALIL_REGISTRATION_AIRTABLE_RETRY_SECRET côté Edge. Garder DALIL_REGISTRATION_AIRTABLE_RETRY_ENABLED et DALIL_REGISTRATION_AIRTABLE_RETRY_ALERTS_ENABLED à false. Conserver verify_jwt=true et utiliser un JWT passerelle valide conservé dans Vault, jamais dans la commande cron en clair.
+3. Après autorisation, planifier une tâche toutes les cinq minutes via pg_cron et pg_net, avec lecture des secrets depuis Vault, uniquement si un job Airtable est éligible. Ne pas modifier les autres tâches. Contrôler le nom unique, le résultat HTTP et le journal cron. Tester le worker désactivé et les refus d'accès. Arrêt : désactiver les deux interrupteurs puis la tâche cron dédiée.
+4. Recette isolée : dossier fictif, échec de recherche, reprise sans doublon, leases concurrentes, rejet et résultat inconnu de l'alerte, absence de renvoi client. Valider le transfert uniquement dans un périmètre de test autorisé, puis nettoyage. Vérifier quotas et coût avant activation ; aucun changement d'abonnement.
+5. Clôturer seulement après preuve de fusion, versions hébergées, relance planifiée effective, rapprochement historique, journal et validation propriétaire.

@@ -42,3 +42,7 @@ verify_jwt = false
 # Billing preview: authenticated private archive worker.
 [functions.dalil-billing-archive]
 verify_jwt = true
+
+# Registration retry: private scheduler secret required in addition to the JWT.
+[functions.dalil-registration-airtable-retry-worker]
+verify_jwt = true
