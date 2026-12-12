@@ -1,4 +1,4 @@
-// A Vercel rewrite may expose the destination path/query or the original URL.
+// A rewrite can expose the destination URL or retain the original path with rewrite query fields.
 // This adapter reconstructs only the six fixed public route shapes. No arbitrary path or host.
 import {createCommunicationsSiteProxy} from './hostedCommunicationsTransport.mjs';
 const origin='https://dalil-tounes.com';
@@ -7,11 +7,11 @@ export function createVercelPublicCommunicationsProxy(options={}){
  const proxy=createCommunicationsSiteProxy({...options,brand:'Dalil Tounes'});
  return async request=>{try{
   const u=new URL(request.url);if(u.origin!==origin||u.username||u.password||u.hash)return bad();
-  if(u.pathname!=='/api/communications-public'){
+  const q=u.searchParams,route=q.get('__comm_route'),alias=u.pathname==='/api/communications-public';
+  if(!alias&&!q.has('__comm_route')){
    if(!u.pathname.startsWith('/c/')&&u.pathname!=='/consentement'&&!u.pathname.startsWith('/consentement/'))return bad();
    return proxy(request);
   }
-  const q=u.searchParams,route=q.get('__comm_route');
   const fields=route==='link'?['__comm_route','__comm_code']:route==='page'?['__comm_route','lang']:['__comm_route'];
   const keys=[...q.keys()];if(keys.some(k=>!fields.includes(k))||new Set(keys).size!==keys.length)return bad();
   const target=new URL(origin);
@@ -21,6 +21,9 @@ export function createVercelPublicCommunicationsProxy(options={}){
   else if(route==='script')target.pathname='/consentement/client.js';
   else if(route==='action')target.pathname='/consentement/action';
   else return bad();
+  // On the original path, accept only an exactly matching route/code.
+  // Reserved rewrite fields never reach the canonical transport.
+  if(!alias&&u.pathname!==target.pathname)return bad();
   return proxy(new Request(target,request));
  }catch{return bad();}};
 }

@@ -11,4 +11,20 @@ let old=seen.length;
 for(const path of ['/api/communications-public?__comm_route=link&__comm_code=bad','/api/communications-public?__comm_route=link&__comm_code=Abc12345Efgh&token=bad','/api/communications-public?__comm_route=page&lang=xx','/api/communications-public?__comm_route=page&lang=fr&lang=en','/api/communications-public?__comm_route=page&__comm_route=action','/api/communications-public?__comm_route=worker','/api/communications-public?__comm_route=style&path=https://evil.invalid','/api/communications/campaigns','/other'])ok((await get(path)).status===404,'bad alias denied');
 ok((await handler(new Request('https://app.dalil-tounes.com/api/communications-public?__comm_route=page'))).status===404,'public only canonical host');
 ok(old===seen.length,'bad aliases never call upstream');
+// Regression: the host may retain the source path and append rewrite fields.
+for(const lang of ['fr','en','ar']){
+ const r=await get('/consentement?lang='+lang+'&__comm_route=page');
+ ok(r.status===200&&seen.at(-1).url===origin+'/consentement?lang='+lang,'source path with matching page marker');
+}
+for(const [path,route,status] of [['/consentement','page',200],['/consentement/style.css','style',200],['/consentement/client.js','script',200],['/c/Abc12345Efgh','link&__comm_code=Abc12345Efgh',302]]){
+ const r=await get(path+'?__comm_route='+route);
+ ok(r.status===status&&seen.at(-1).url===origin+path,'source path canonicalized without rewrite fields');
+}
+const mixed=await handler(new Request(origin+'/consentement/action?__comm_route=action',{method:'POST',headers:{origin,'content-type':'application/json'},body}));
+ok(mixed.status===200&&seen.at(-1).url===origin+'/consentement/action'&&seen.at(-1).body===body,'source path POST preserves body and strips marker');
+old=seen.length;
+for(const path of ['/consentement?__comm_route=style','/consentement/style.css?__comm_route=script','/consentement?__comm_route=page&__comm_route=page','/consentement?__comm_route=page&lang=fr&lang=en','/consentement?__comm_route=page&lang=xx','/consentement?__comm_route=page&token=bad','/consentement?__comm_route=page&__comm_code=Abc12345Efgh','/consentement/style.css?__comm_route=style&lang=fr','/c/Abc12345Efgh?__comm_route=link&__comm_code=Zbc12345Efgh','/c/Abc12345Efgh?__comm_route=link','/consentement?__comm_code=Abc12345Efgh','/other?__comm_route=page','/api/communications/manual?__comm_route=page','/consentement/action?__comm_route=action'])ok((await get(path)).status===404,'conflicting or invalid source route rejected');
+ok((await handler(new Request('https://app.dalil-tounes.com/consentement?__comm_route=page'))).status===404,'source path still requires canonical host');
+for(const headers of [{origin:'https://evil.invalid','content-type':'application/json'},{origin,'content-type':'application/json','sec-fetch-site':'cross-site'}])ok((await handler(new Request(origin+'/consentement/action?__comm_route=action',{method:'POST',headers,body}))).status===403,'source path does not bypass origin checks');
+ok(seen.length===old,'all conflicting source paths blocked before forwarding');
 console.log(count+' Vercel rewrite adapter assertions passed');
