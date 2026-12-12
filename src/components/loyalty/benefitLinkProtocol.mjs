@@ -1,0 +1,4 @@
+const validScope=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(v);
+const secret=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
+export function parseBenefitLink(fragment){if(typeof fragment!=='string'||fragment.length>180||!fragment.startsWith('#'))return null;const p=new URLSearchParams(fragment.slice(1));const business=p.get('business'),token=p.get('benefit');return [...p.keys()].length===2&&validScope(business)&&secret(token)?{business,token}:null;}
+export function parseBenefitView(d){if(!d||!['gift','pack','coupon'].includes(d.kind)||d.currency!=='TND'||!Number.isSafeInteger(d.initial)||d.initial<1||d.initial>1000000000||!Number.isSafeInteger(d.remaining)||d.remaining<0||d.remaining>d.initial||typeof d.proof!=='boolean'||(d.kind==='coupon'&&d.initial!==1)||(d.kind==='pack'&&d.initial>1000))throw Error('Invalid benefit');return {kind:d.kind,currency:d.currency,initial:d.initial,remaining:d.remaining,proof:d.proof};}

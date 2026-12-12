@@ -22,6 +22,7 @@ import OwnerShowcaseMedia from '../components/OwnerShowcaseMedia';
 import JobPostForm from '../components/forms/JobPostForm';
 import BoutiqueProductManagement from '../components/boutique/BoutiqueProductManagement';
 import SalesLoyaltyManagement from '../components/boutique/SalesLoyaltyManagement';
+import DalilLoyaltyPilot from '../components/loyalty/DalilLoyaltyPilot';
 import BoutiqueCustomerOrders from '../components/boutique/BoutiqueCustomerOrders';
 import BoutiqueMerchantOrderAlerts from '../components/boutique/BoutiqueMerchantOrderAlerts';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
@@ -495,6 +496,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     {boutiquePanel==='manage' && user &&
                       <BoutiqueProductManagement entrepriseIds={stats.map(record => record.entreprise_id)} userId={user.id} />}
                     {boutiquePanel==='sales' && <SalesLoyaltyManagement entrepriseIds={stats.map(record => record.entreprise_id)} />}
+                    {boutiquePanel==='sales' && clientAppMode && accountId && user && stats.some(row=>row.entreprise_id===accountId) && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'}/>}
                   </>}
                   {activeTab === 'boutique' && boutiquePanel==='create' && stats.length > 0 && !statsLoading && !statsError && <div className="mt-3 rounded-xl border border-[#dfcda8] bg-white p-4 sm:p-5">
                     <h3 className="mb-2 font-semibold text-[#62212a]">{tr("Proposer un produit, un pack ou une carte cadeau", "اقتراح منتج أو حزمة هدايا أو بطاقة هدية")}</h3>

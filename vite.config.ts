@@ -10,6 +10,7 @@ import path from 'path';
 const nonBlockingCssPlugin = {
   name: 'non-blocking-css',
   transformIndexHtml(html: string) {
+    if (html.includes('name="dalil-private-loyalty"')) return html;
     return html.replace(
       /<link rel="stylesheet"([^>]*?)>/g,
       (match: string) => {
@@ -73,6 +74,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: { index: path.resolve(__dirname, 'index.html'), fidelite: path.resolve(__dirname, 'fidelite.html') },
       output: {
         manualChunks(id) {
           // Contextes React globaux : DOIVENT rester dans le chunk principal
