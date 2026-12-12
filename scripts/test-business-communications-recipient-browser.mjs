@@ -65,8 +65,22 @@ export async function runRecipientConsentBrowser({brand,secret,flow,describe,iss
   ok(eventCount()===baseline+2&&preview(fixtureId).status==='blocked','browser withdrawal stores denial and blocks preview');
   await page.goto(link('withdraw',withdrawalToken));await withdraw.waitFor();await withdraw.click();await page.getByText('Votre désabonnement est enregistré.',{exact:true}).waitFor();
   ok(eventCount()===baseline+2,'repeated browser unsubscribe is idempotent');
-  await page.goto(origin+'/consentement');await page.getByText('Ce lien ne permet pas de confirmer votre choix.',{exact:false}).waitFor();
-  ok(!(await page.locator('#choice').isVisible()),'missing token fails closed');
+  const beforeCode=eventCount(),actionCalls=()=>requests.filter(u=>u===origin+'/consentement/action').length,opened=actionCalls();
+  await page.goto(origin+'/consentement');
+  if(brand==='Dalil Tounes'){
+   // The new email-code entry replaces the old link-only error on an empty URL.
+   // Merely visiting the page must never request a code, inspect a token or grant consent.
+   const entry=page.locator('#code-entry'),code=page.locator('#consent-code'),checkCode=page.locator('#check-code');
+   await entry.waitFor({state:'visible'});
+   ok(await entry.isVisible()&&!(await page.locator('#email-request').count())&&actionCalls()===opened&&eventCount()===beforeCode,'empty URL opens code entry without invitation, HTTP action or proof');
+   await code.fill('not-a-code');await checkCode.click();await page.getByText('Ce lien ne permet pas de confirmer votre choix.',{exact:false}).waitFor();
+   ok(await code.inputValue()===''&&actionCalls()===opened&&eventCount()===beforeCode&&!(await page.locator('#choice').isVisible()),'invalid manual code fails closed without network or evidence');
+   await code.fill('withdraw.'+withdrawalToken);await checkCode.click();await withdraw.waitFor();
+   ok(await code.inputValue()===''&&eventCount()===beforeCode&&!(await page.locator('#accept-row').isVisible()),'manual withdrawal code inspects without granting or storing another event');
+   await withdraw.click();await page.getByText('Votre désabonnement est enregistré.',{exact:true}).waitFor();
+   ok(eventCount()===beforeCode&&preview(fixtureId).status==='blocked','manual repeated withdrawal is idempotent and stays blocked');
+  }else await page.getByText('Ce lien ne permet pas de confirmer votre choix.',{exact:false}).waitFor();
+  ok(!(await page.locator('#choice').isVisible())&&eventCount()===beforeCode,'missing token fails closed');
   ok(external.length===0&&errors.length===0&&!requests.some(u=>u.includes(confirmationToken)||u.includes(withdrawalToken)),'no external traffic, URL token leakage or script error');
   await context.close();
   console.log(n+' recipient browser and HTTP assertions passed');
