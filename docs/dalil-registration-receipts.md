@@ -63,3 +63,12 @@ Branche : fix/registration-airtable-recovery-20261212. Les précédents comptes 
 3. Après autorisation, planifier une tâche toutes les cinq minutes via pg_cron et pg_net, avec lecture des secrets depuis Vault, uniquement si un job Airtable est éligible. Ne pas modifier les autres tâches. Contrôler le nom unique, le résultat HTTP et le journal cron. Tester le worker désactivé et les refus d'accès. Arrêt : désactiver les deux interrupteurs puis la tâche cron dédiée.
 4. Recette isolée : dossier fictif, échec de recherche, reprise sans doublon, leases concurrentes, rejet et résultat inconnu de l'alerte, absence de renvoi client. Valider le transfert uniquement dans un périmètre de test autorisé, puis nettoyage. Vérifier quotas et coût avant activation ; aucun changement d'abonnement.
 5. Clôturer seulement après preuve de fusion, versions hébergées, relance planifiée effective, rapprochement historique, journal et validation propriétaire.
+
+
+### Rapprochement historique du 12 décembre 2026
+
+Les trois demandes anciennes ont déjà été prises en charge le 8 novembre. Les deux demandes KBK correspondent à un seul candidat dans la table entreprise a verifier (recB0hp1Mv5CcLe3h), dont les notes contiennent les deux références originales. Bouzidi Fathi figure dans Suivi clients (recfkE1vShI8vMWK4), référence originale présente. Ne pas recréer ni marquer ces sources comme livrées dans la table Demande d'inscription : il s'agit d'un traitement manuel distinct. Wahid est synchronisé dans cette dernière table. Aucun contact client ou publication déclenché par le rapprochement.
+
+Historique disponible des deux automatisations inverses : 63 échecs de création et 100 de modification renvoyés par Airtable, dont 51 créations le 5 novembre, 6 le 3 novembre, 39 modifications le 3 novembre et 1 le 6 novembre. Les 71 notifications initiales ne représentent donc pas l'intégralité des échecs disponibles. Les détails d'erreur sont limités aux dernières exécutions et ne suffisent pas à identifier chaque fiche. Le rapprochement fiche par fiche reste ouvert.
+
+Le script scripts/sql/install-registration-airtable-retry-cron.sql installe uniquement une tâche inactive dans une transaction. Il ne contient aucun secret et ne fait aucun appel HTTP à l'installation. Il doit être testé en environnement isolé avant toute exécution hébergée. Activation distincte après recette, avec les secrets Vault et les deux interrupteurs Edge. Les contrôles Vercel du premier commit ont réussi, mais ne valident pas ce script ni les fonctions Edge.
