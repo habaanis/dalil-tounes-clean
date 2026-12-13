@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import AdminEssentialRequests from '../components/AdminEssentialRequests';
 import { BUSINESS_SECTORS } from '../lib/businessRegistrationValidation';
 import { useAdminArchive, ArchiveControls, ArchiveButton } from '../components/AdminArchive';
 import { buildClientAppUrl } from '../lib/clientAppUrl';
@@ -355,7 +356,8 @@ function AdminMiniApps() {
 
 export default function AdminPremium() {
   const location = useLocation();
-  return new URLSearchParams(location.search).get('vue') === 'mini-apps' ? <AdminMiniApps /> : <AdminRegistrationList />;
+  const view = new URLSearchParams(location.search).get('vue');
+  return view === 'essentiel' ? <AdminEssentialRequests /> : view === 'mini-apps' ? <AdminMiniApps /> : <AdminRegistrationList />;
 }
 
 function AdminRegistrationList() {

@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { excludeManagedEssential } from "./essentialLegacyGuard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -734,6 +735,12 @@ Deno.serve(async (req: Request) => {
       records = records.slice(0, limit);
     }
 
+    // Never let the legacy importer change a managed Essential registration.
+    const guarded = await excludeManagedEssential(records, (name, args) => supabase.rpc(name, args));
+    records = guarded.records;
+    if (guarded.excluded > 0 && records.length === 0) {
+      return respond({ source: "airtable", synced: false, excludedManagedEssential: guarded.excluded, message: "Managed Essential records excluded; no legacy upsert." });
+    }
     const mapped = records.map(mapRecord);
     const existingByAirtableId = await fetchExistingEntreprises(
       supabase,
@@ -750,6 +757,7 @@ Deno.serve(async (req: Request) => {
         dryRun: true,
         previousSupabaseCount: currentCount,
         totalAirtable: records.length,
+        excludedManagedEssential: guarded.excluded,
         analysis,
         guardViolations: violations,
         unknownAirtableFields,
@@ -765,6 +773,7 @@ Deno.serve(async (req: Request) => {
           synced: false,
           previousSupabaseCount: currentCount,
           totalAirtable: records.length,
+        excludedManagedEssential: guarded.excluded,
           analysis,
           guardViolations: violations,
           unknownAirtableFields,
@@ -802,6 +811,7 @@ Deno.serve(async (req: Request) => {
       message: `Import terminé: ${upsertedCount} / ${records.length} fiches synchronisées.`,
       count: upsertedCount,
       totalAirtable: records.length,
+        excludedManagedEssential: guarded.excluded,
       previousSupabaseCount: currentCount,
       analysis,
       guardViolations: violations,

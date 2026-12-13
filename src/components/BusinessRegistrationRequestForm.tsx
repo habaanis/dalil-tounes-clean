@@ -1,4 +1,5 @@
 import { siteStructureCopy } from '../lib/siteStructureCopy';
+import { essentialReceiptCopy } from '../lib/essentialReceiptCopy';
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { CheckCircle2, Send, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -454,6 +455,7 @@ export function BusinessRegistrationRequestForm({
   }));
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [receiptId, setReceiptId] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
   const setField = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -554,6 +556,7 @@ export function BusinessRegistrationRequestForm({
           content_name: isSubscription ? 'Information request' : 'Business registration',
         });
       }
+      if (!isSubscription) setReceiptId(response.id);
       setSubmitted(true);
       onSuccess?.();
     } catch (error) {
@@ -574,19 +577,22 @@ export function BusinessRegistrationRequestForm({
   const resetForm = () => {
     setForm({ ...INITIAL_PUBLIC_STATE, title: selectedPlan ? `Demande abonnement ${selectedPlan}` : '' });
     setSubmitted(false);
+    setReceiptId('');
     setErrorMessage('');
     startedAtRef.current = Date.now();
     requestIdRef.current = createRequestId();
   };
 
-  if (submitted && !isSubscription) {
+  const receipt = essentialReceiptCopy(language, receiptId);
+  if (submitted && !isSubscription && receipt) {
     return (
       <div className="rounded-3xl border border-green-200 bg-white p-7 text-center shadow-sm sm:p-10" role="status">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
           <CheckCircle2 className="h-9 w-9 text-green-700" aria-hidden="true" />
         </div>
-        <h2 className="mt-5 text-2xl font-bold text-[#292725]">{text.successTitle}</h2>
-        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-gray-600">{text.successText}</p>
+        <h2 className="mt-5 text-2xl font-bold text-[#292725]">{receipt.title}</h2>
+        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-gray-600">{receipt.message}</p>
+        <p className="mt-4 text-sm text-gray-700">{receipt.reference} : <span dir="ltr" className="break-all font-mono font-semibold">{receipt.id}</span></p>
         <button
           type="button"
           onClick={resetForm}
