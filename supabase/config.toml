@@ -60,3 +60,15 @@ verify_jwt = false
 # Registration retry: private scheduler secret required in addition to the JWT.
 [functions.dalil-registration-airtable-retry-worker]
 verify_jwt = true
+
+[functions.admin-essential-preflight]
+verify_jwt = true
+
+[functions.admin-essential-reserve]
+verify_jwt = true
+
+[functions.essential-publication-tick]
+verify_jwt = true
+
+[functions.essential-receipt-tick]
+verify_jwt = true

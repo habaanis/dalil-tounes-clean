@@ -130,7 +130,9 @@ Deno.serve(async (request: Request) => {
       const user = await adminClient.auth.getUser(bearer);
       if (!user.error && user.data.user) requesterUserId = user.data.user.id;
     }
-    const stored = await adminClient.rpc('dalil_registration_store', {
+    const essentialReceipt = form.sourcePage === 'inscription-entreprise' && form.selectedPlan === '' && form.consent === true;
+    const stored = await adminClient.rpc(essentialReceipt ? 'dalil_essential_store_with_receipt' : 'dalil_registration_store', {
+      ...(essentialReceipt ? { p_processing_consent: true } : {}),
       p_request_id: await registrationAttemptId(form.requestId),
       p_fingerprint: await registrationFingerprint(form),
       p_row: row,
