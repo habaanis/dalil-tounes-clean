@@ -51,6 +51,7 @@ jobs:
           node scripts/test-business-communications-hosted-composition.mjs dalil
           node scripts/test-dalil-communications-email-http-composition.mjs
           node scripts/test-dalil-restricted-email-pilot.mjs
+          node scripts/test-dalil-asa-release-mode.mjs
           node scripts/test-dalil-email-invitation-client.mjs
           node docs/business-communications/recette-autorisations/server/test-hostedCommunicationsVercel.mjs
       - name: Browser test on loopback only

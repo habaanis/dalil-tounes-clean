@@ -1,0 +1,1678 @@
+-- DOCUMENT DE REVUE UNIQUEMENT, PAS UNE MIGRATION EXECUTABLE.
+-- Les droits reels, le schema complet et les tests de transition restent a verifier.
+-- Garde volontaire: toute execution accidentelle de ce fichier est interrompue.
+BEGIN;
+DO $review_guard$ BEGIN RAISE EXCEPTION 'REVUE UNIQUEMENT - NE PAS EXECUTER'; END $review_guard$;
+-- Garde complementaire, a valider avant toute autorisation de migration.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+DO $release_precheck$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_namespace WHERE nspname IN ('dalil_loyalty_internal','dalil_loyalty_bridge')) THEN RAISE EXCEPTION 'Schema pilote deja present'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname='public' AND left(f.proname,20)='dalil_loyalty_pilot_') THEN RAISE EXCEPTION 'RPC pilote deja presente'; END IF;
+ IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('entreprise', 'professional_profile_access', 'dalil_business_connect_contacts', 'dalil_boutique_customer_orders', 'dalil_sales_programs', 'dalil_sales_loyalty_cards', 'dalil_sales_gift_cards', 'dalil_sales_operations', 'dalil_sales_loyalty_lookup_limits', 'dalil_sales_promo_sent', 'dalil_sales_promo_subscriptions') AND c.relkind IN ('r','p') AND c.relrowsecurity) <> 11 THEN RAISE EXCEPTION 'Socle natif ou RLS different'; END IF;
+ IF (SELECT count(*) FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname='public' AND left(f.proname,12)='dalil_sales_')<>9 THEN RAISE EXCEPTION 'Inventaire RPC historique different'; END IF;
+ IF EXISTS(SELECT 1 FROM (VALUES ('dalil_sales_archive_loyalty','0fd76f7b6d3b235c59ee5dd211ded13f'),
+  ('dalil_sales_assign_loyalty_code','8b29caa33d12ace440b62d1ce4c44272'),
+  ('dalil_sales_card_status','30321d4e94c6eb7639c9f140d56326e0'),
+  ('dalil_sales_delete_loyalty_card','a8c64bb61a9bc7c49162f25da7453e60'),
+  ('dalil_sales_gift_action','6e911f4fb08acd46061a78fb6c1f502d'),
+  ('dalil_sales_loyalty_check_private','9c26bc4cfa3c0841521a91445463a6f6'),
+  ('dalil_sales_operation_log','6956ed92b88455e75ce7f489e004475e'),
+  ('dalil_sales_stamp','140d01bbd243779958155830a901c781'),
+  ('dalil_sales_stamp_batch','09567c81897d85923ef56bed7c91869f')) AS expected(name,fingerprint) WHERE NOT EXISTS(SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname='public' AND f.proname=expected.name AND md5(pg_get_functiondef(f.oid))=expected.fingerprint)) THEN RAISE EXCEPTION 'Fonction historique modifiee depuis la revue'; END IF;
+ IF (SELECT count(*) FROM pg_roles WHERE rolname ~* 'whalesync' AND NOT rolcanlogin)<>10 OR EXISTS(SELECT 1 FROM pg_roles WHERE rolname ~* 'whalesync' AND rolcanlogin) OR EXISTS(SELECT 1 FROM pg_stat_activity WHERE usename ~* 'whalesync') THEN RAISE EXCEPTION 'Etat Whalesync different'; END IF;
+ IF (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='dalil_sales_loyalty_cards' AND policyname IN ('Loyalty owner create','Loyalty owner read'))<>2 OR NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='dalil_sales_gift_cards' AND policyname='Gift owner read') THEN RAISE EXCEPTION 'Politiques historiques differentes'; END IF;
+END $release_precheck$;
+LOCK TABLE public.dalil_sales_programs, public.dalil_sales_loyalty_cards, public.dalil_sales_gift_cards, public.dalil_sales_operations, public.dalil_sales_loyalty_lookup_limits, public.dalil_sales_promo_sent, public.dalil_sales_promo_subscriptions IN SHARE ROW EXCLUSIVE MODE;
+DO $release_consistency$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.dalil_sales_loyalty_cards c LEFT JOIN public.dalil_sales_programs p ON p.id=c.program_id WHERE p.id IS NULL OR p.entreprise_id IS DISTINCT FROM c.entreprise_id OR p.kind IS DISTINCT FROM 'loyalty') OR EXISTS(SELECT 1 FROM public.dalil_sales_gift_cards c LEFT JOIN public.dalil_sales_programs p ON p.id=c.program_id WHERE p.id IS NULL OR p.entreprise_id IS DISTINCT FROM c.entreprise_id OR p.kind IS DISTINCT FROM 'gift_card') THEN RAISE EXCEPTION 'Carte historique incoherente'; END IF;
+END $release_consistency$;
+CREATE TEMP TABLE loyalty_release_snapshot(table_name text PRIMARY KEY, row_count bigint, digest text) ON COMMIT DROP;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_programs',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_programs t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_loyalty_cards',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_loyalty_cards t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_gift_cards',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_gift_cards t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_operations',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_operations t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_loyalty_lookup_limits',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_loyalty_lookup_limits t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_promo_sent',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_promo_sent t;
+INSERT INTO loyalty_release_snapshot SELECT 'dalil_sales_promo_subscriptions',count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) FROM public.dalil_sales_promo_subscriptions t;
+
+
+-- ===== Source recette A =====
+-- CANDIDAT DE RECETTE UNIQUEMENT. Ne pas appliquer en production.
+-- Dalil Tounes: durcissement du socle historique, sans modification de donnees.
+
+-- Conserver les signatures, les proprietaires et les ACL existants.
+ALTER FUNCTION public.dalil_sales_archive_loyalty(uuid,boolean) SET search_path = '';
+ALTER FUNCTION public.dalil_sales_assign_loyalty_code() SET search_path = '';
+ALTER FUNCTION public.dalil_sales_card_status(text,text,uuid) SET search_path = '';
+ALTER FUNCTION public.dalil_sales_gift_action(uuid,text,numeric) SET search_path = '';
+ALTER FUNCTION public.dalil_sales_loyalty_check_private(text,text,text) SET search_path = '';
+ALTER FUNCTION public.dalil_sales_operation_log() SET search_path = '';
+ALTER FUNCTION public.dalil_sales_stamp(uuid,boolean) SET search_path = '';
+ALTER FUNCTION public.dalil_sales_stamp_batch(uuid,integer) SET search_path = '';
+-- Interdire les compteurs initiaux arbitraires. La cle est attribuee par le trigger historique.
+ALTER POLICY "Loyalty owner create" ON public.dalil_sales_loyalty_cards
+ WITH CHECK (stamps = 0 AND rewards_given = 0 AND archived_at IS NULL
+ AND EXISTS (SELECT 1 FROM public.professional_profile_access a
+ WHERE a.entreprise_id = dalil_sales_loyalty_cards.entreprise_id AND a.user_id = (SELECT auth.uid()))
+ AND EXISTS (SELECT 1 FROM public.dalil_sales_programs p
+ WHERE p.id = dalil_sales_loyalty_cards.program_id AND p.entreprise_id = dalil_sales_loyalty_cards.entreprise_id AND p.kind = 'loyalty' AND p.active));
+-- Limiter le chemin UUID historique aux cartes consultables. Aucun nom client renvoye.
+CREATE OR REPLACE FUNCTION public.dalil_sales_card_status(p_business text,p_kind text,p_code uuid)
+ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE response jsonb;
+BEGIN
+ IF p_business IS NULL OR length(p_business)>64 OR p_kind IS NULL OR p_kind NOT IN ('loyalty','gift_card') OR p_code IS NULL THEN RETURN NULL; END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.entreprise e WHERE e.id=p_business AND e.approved IS TRUE AND e.statut_publication='Publié' AND e.statut_validation='publie') THEN RETURN NULL; END IF;
+ IF p_kind='loyalty' THEN
+  SELECT jsonb_build_object('kind','loyalty','title',left(p.title,120),'reward',left(p.description,500),'stamps',c.stamps,'target',p.value,'rewards_given',c.rewards_given) INTO response
+  FROM public.dalil_sales_loyalty_cards c JOIN public.dalil_sales_programs p ON p.id=c.program_id
+  WHERE c.id=p_code AND c.entreprise_id=p_business AND p.entreprise_id=p_business AND p.kind='loyalty' AND p.active AND c.archived_at IS NULL;
+ ELSE
+  -- Les cartes cadeaux deja emises conservent leur droit, meme si le programme n'est plus vendu.
+  SELECT jsonb_build_object('kind','gift_card','title',left(p.title,120),'balance',c.balance,'value',c.face_value,'state',c.state) INTO response
+  FROM public.dalil_sales_gift_cards c JOIN public.dalil_sales_programs p ON p.id=c.program_id
+  WHERE c.id=p_code AND c.entreprise_id=p_business AND p.entreprise_id=p_business AND p.kind='gift_card';
+ END IF;
+ RETURN response;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.dalil_sales_card_status(text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.dalil_sales_card_status(text,text,uuid) TO anon,authenticated;
+-- Ne plus effacer le journal via la suppression d'une carte archivee ayant des mouvements.
+CREATE OR REPLACE FUNCTION public.dalil_sales_delete_loyalty_card(p_card uuid)
+ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_business text;
+BEGIN
+ IF (SELECT auth.uid()) IS NULL THEN RAISE EXCEPTION 'Connexion requise'; END IF;
+ SELECT c.entreprise_id INTO v_business FROM public.dalil_sales_loyalty_cards c
+ WHERE c.id=p_card AND c.archived_at IS NOT NULL AND EXISTS (SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=(SELECT auth.uid())) FOR UPDATE OF c;
+ IF v_business IS NULL THEN RAISE EXCEPTION 'Carte non archivee ou acces refuse'; END IF;
+ IF EXISTS (SELECT 1 FROM public.dalil_sales_operations o WHERE o.kind='loyalty' AND o.entreprise_id=v_business AND o.card_id=p_card) THEN RAISE EXCEPTION 'Historique a conserver : carte maintenue archivee'; END IF;
+ DELETE FROM public.dalil_sales_loyalty_cards WHERE id=p_card AND entreprise_id=v_business AND archived_at IS NOT NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Suppression impossible'; END IF;
+ RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.dalil_sales_delete_loyalty_card(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.dalil_sales_delete_loyalty_card(uuid) TO authenticated;
+-- Ne pas changer les autres droits historiques avant recette comparative.
+
+-- ===== Source recette B =====
+-- CANDIDAT DE RECETTE, jamais a executer sur une base hebergee.
+-- Idempotence des nouvelles demandes manuelles seulement. Aucune preuve d'achat reel.
+-- Reutilise les RPC historiques et leur journal; ne change ni les ACL ni l'interface existantes.
+
+CREATE SCHEMA dalil_loyalty_internal;
+REVOKE ALL ON SCHEMA dalil_loyalty_internal FROM PUBLIC,anon,authenticated;
+GRANT USAGE ON SCHEMA dalil_loyalty_internal TO authenticated;
+CREATE TABLE dalil_loyalty_internal.manual_receipts (
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL,
+ card_id uuid NOT NULL REFERENCES public.dalil_sales_loyalty_cards(id) ON DELETE RESTRICT,
+ actor uuid NOT NULL,
+ action text NOT NULL CHECK(action IN ('stamp','reward')),
+ quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 30),
+ result jsonb,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(entreprise_id,request_id),
+ CHECK(action <> 'reward' OR quantity=1)
+);
+ALTER TABLE dalil_loyalty_internal.manual_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE dalil_loyalty_internal.manual_receipts FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.apply_manual(p_card uuid,p_request uuid,p_action text,p_quantity integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_actor uuid := auth.uid(); v_card public.dalil_sales_loyalty_cards; v_old dalil_loyalty_internal.manual_receipts; v_result jsonb; v_claim integer; v_target integer;
+BEGIN
+ IF v_actor IS NULL OR p_card IS NULL OR p_request IS NULL OR p_action IS NULL OR p_action NOT IN ('stamp','reward') OR p_quantity IS NULL OR p_quantity NOT BETWEEN 1 AND 30 OR (p_action='reward' AND p_quantity<>1) THEN RAISE EXCEPTION 'Demande invalide ou non autorisee'; END IF;
+ SELECT c.* INTO v_card FROM public.dalil_sales_loyalty_cards c
+ WHERE c.id=p_card AND EXISTS (SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=v_actor)
+ FOR UPDATE OF c;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Carte introuvable ou acces refuse'; END IF;
+ -- Claim before side effects: same merchant + same request UUID cannot execute twice.
+ INSERT INTO dalil_loyalty_internal.manual_receipts(entreprise_id,request_id,card_id,actor,action,quantity)
+ VALUES(v_card.entreprise_id,p_request,p_card,v_actor,p_action,p_quantity)
+ ON CONFLICT(entreprise_id,request_id) DO NOTHING;
+ GET DIAGNOSTICS v_claim = ROW_COUNT;
+ IF v_claim=0 THEN
+  SELECT * INTO STRICT v_old FROM dalil_loyalty_internal.manual_receipts WHERE entreprise_id=v_card.entreprise_id AND request_id=p_request;
+  IF v_old.card_id<>p_card OR v_old.actor<>v_actor OR v_old.action<>p_action OR v_old.quantity<>p_quantity OR v_old.result IS NULL THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+  RETURN v_old.result || jsonb_build_object('replayed',true);
+ END IF;
+ IF v_card.archived_at IS NOT NULL THEN RAISE EXCEPTION 'Carte archivee'; END IF;
+ -- Prevent concurrent changes to the program during the existing operation.
+ SELECT p.value::integer INTO v_target FROM public.dalil_sales_programs p
+ WHERE p.id=v_card.program_id AND p.entreprise_id=v_card.entreprise_id AND p.kind='loyalty' AND p.active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Programme inactif ou invalide'; END IF;
+ IF p_action='reward' THEN
+  SELECT * INTO v_card FROM public.dalil_sales_stamp(p_card,true);
+ ELSE
+  SELECT * INTO v_card FROM public.dalil_sales_stamp_batch(p_card,p_quantity);
+ END IF;
+ v_result := jsonb_build_object('request_id',p_request,'stamps',v_card.stamps,'rewards_given',v_card.rewards_given,'replayed',false);
+ UPDATE dalil_loyalty_internal.manual_receipts SET result=v_result WHERE entreprise_id=v_card.entreprise_id AND request_id=p_request;
+ RETURN v_result;
+END $$;
+REVOKE EXECUTE ON FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer) TO authenticated;
+
+-- ===== Source recette C =====
+-- Prototype isolated: never apply to hosted databases.
+
+-- Explicit association attested by a future trusted backend. No browser writes.
+CREATE TABLE dalil_loyalty_internal.order_links (
+ order_id uuid PRIMARY KEY REFERENCES public.dalil_boutique_customer_orders(id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES public.dalil_sales_loyalty_cards(id) ON DELETE RESTRICT,
+ attested_at timestamptz NOT NULL DEFAULT now(),
+ revoked_at timestamptz
+);
+ALTER TABLE dalil_loyalty_internal.order_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.order_links FROM PUBLIC,anon,authenticated;
+CREATE TABLE dalil_loyalty_internal.order_receipts (
+ order_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.order_links(order_id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES public.dalil_sales_loyalty_cards(id) ON DELETE RESTRICT,
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ actor uuid NOT NULL,
+ result jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE dalil_loyalty_internal.order_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.order_receipts FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.claim_order(p_order uuid,p_card uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+ a uuid := auth.uid(); o public.dalil_boutique_customer_orders;
+ c public.dalil_sales_loyalty_cards; l dalil_loyalty_internal.order_links;
+ r dalil_loyalty_internal.order_receipts; result_json jsonb;
+BEGIN
+ IF a IS NULL OR p_order IS NULL OR p_card IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ -- Always acquire order -> attested link -> card -> program, in that order.
+ SELECT x.* INTO o FROM public.dalil_boutique_customer_orders x
+ WHERE x.id=p_order AND EXISTS(SELECT 1 FROM public.professional_profile_access p WHERE p.entreprise_id=x.entreprise_id AND p.user_id=a)
+ FOR UPDATE OF x;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT * INTO l FROM dalil_loyalty_internal.order_links WHERE order_id=p_order FOR SHARE;
+ IF NOT FOUND OR l.card_id IS DISTINCT FROM p_card OR l.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'Lien non atteste'; END IF;
+ SELECT * INTO c FROM public.dalil_sales_loyalty_cards WHERE id=p_card AND entreprise_id=o.entreprise_id FOR UPDATE;
+ IF NOT FOUND OR c.archived_at IS NOT NULL THEN RAISE EXCEPTION 'Carte indisponible'; END IF;
+ IF o.kind IS DISTINCT FROM 'order' OR o.status IS DISTINCT FROM 'completed' OR o.currency IS DISTINCT FROM 'TND'
+ OR o.payment_status IS DISTINCT FROM 'paid' OR o.amount_total IS NULL OR o.amount_total<=0 OR o.paid_amount IS DISTINCT FROM o.amount_total
+ OR o.payment_verified_at IS NULL OR nullif(btrim(o.payment_provider),'') IS NULL OR nullif(btrim(o.payment_reference),'') IS NULL
+ OR o.deleted_at IS NOT NULL OR o.merchant_removed_at IS NOT NULL THEN RAISE EXCEPTION 'Commande non admissible'; END IF;
+ PERFORM 1 FROM public.entreprise e WHERE e.id=o.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commerce indisponible'; END IF;
+ PERFORM 1 FROM public.dalil_sales_programs p WHERE p.id=c.program_id AND p.entreprise_id=c.entreprise_id AND p.kind='loyalty' AND p.active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Programme indisponible'; END IF;
+ SELECT * INTO r FROM dalil_loyalty_internal.order_receipts WHERE order_id=p_order;
+ IF FOUND THEN
+  IF r.card_id IS DISTINCT FROM p_card OR r.entreprise_id IS DISTINCT FROM o.entreprise_id THEN RAISE EXCEPTION 'Conflit'; END IF;
+  RETURN r.result || jsonb_build_object('replayed',true);
+ END IF;
+ SELECT * INTO c FROM public.dalil_sales_stamp(p_card,false);
+ result_json:=jsonb_build_object('order_id',p_order,'stamps',c.stamps,'rewards_given',c.rewards_given,'replayed',false);
+ INSERT INTO dalil_loyalty_internal.order_receipts(order_id,card_id,entreprise_id,actor,result) VALUES(p_order,p_card,o.entreprise_id,a,result_json);
+ RETURN result_json;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.claim_order(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.claim_order(uuid,uuid) TO authenticated;
+-- Internal reconciliation only; does not debit balances or issue refunds.
+CREATE VIEW dalil_loyalty_internal.order_review WITH (security_invoker=true) AS
+SELECT r.order_id,r.card_id,r.entreprise_id
+FROM dalil_loyalty_internal.order_receipts r JOIN public.dalil_boutique_customer_orders o ON o.id=r.order_id
+JOIN dalil_loyalty_internal.order_links l ON l.order_id=r.order_id
+WHERE o.payment_status IS DISTINCT FROM 'paid' OR o.status IS DISTINCT FROM 'completed' OR o.paid_amount IS DISTINCT FROM o.amount_total
+ OR o.deleted_at IS NOT NULL OR o.merchant_removed_at IS NOT NULL OR l.revoked_at IS NOT NULL;
+REVOKE ALL ON dalil_loyalty_internal.order_review FROM PUBLIC,anon,authenticated;
+
+-- ===== Source recette D =====
+-- Prototype de recette uniquement. Aucun paiement, remboursement financier ou appel externe.
+
+CREATE TABLE dalil_loyalty_internal.refund_receipts (
+ order_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.order_receipts(order_id) ON DELETE RESTRICT,
+ actor uuid NOT NULL,
+ outcome text NOT NULL CHECK(outcome IN ('stamp_reversed','review_required')),
+ reason text NOT NULL CHECK(reason IN ('unused_credit','reward_or_balance_changed','archived_card','refund_amount_unclear')),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE dalil_loyalty_internal.refund_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.refund_receipts FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.reconcile_refund(p_order uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid:=auth.uid(); o public.dalil_boutique_customer_orders;
+ r dalil_loyalty_internal.order_receipts; c public.dalil_sales_loyalty_cards;
+ f dalil_loyalty_internal.refund_receipts; v_out text; v_reason text;
+BEGIN
+ IF a IS NULL OR p_order IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ -- Same lock order as C: source order first, then card. No financial write.
+ SELECT x.* INTO o FROM public.dalil_boutique_customer_orders x WHERE x.id=p_order
+ AND EXISTS(SELECT 1 FROM public.professional_profile_access p WHERE p.entreprise_id=x.entreprise_id AND p.user_id=a) FOR UPDATE OF x;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT * INTO r FROM dalil_loyalty_internal.order_receipts WHERE order_id=p_order AND entreprise_id=o.entreprise_id;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Aucun credit de fidelite'; END IF;
+ SELECT * INTO f FROM dalil_loyalty_internal.refund_receipts WHERE order_id=p_order;
+ IF FOUND THEN RETURN jsonb_build_object('outcome',f.outcome,'reason',f.reason,'replayed',true); END IF;
+ IF o.payment_status IS DISTINCT FROM 'refunded' OR o.payment_verified_at IS NULL
+ OR nullif(btrim(o.payment_provider),'') IS NULL OR nullif(btrim(o.payment_reference),'') IS NULL
+ THEN RAISE EXCEPTION 'Remboursement non atteste'; END IF;
+ SELECT * INTO c FROM public.dalil_sales_loyalty_cards WHERE id=r.card_id AND entreprise_id=r.entreprise_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Carte introuvable'; END IF;
+ v_out:='review_required';
+ IF o.paid_amount IS DISTINCT FROM 0::numeric THEN v_reason:='refund_amount_unclear';
+ ELSIF c.archived_at IS NOT NULL THEN v_reason:='archived_card';
+ ELSIF c.stamps<=0 OR c.rewards_given IS DISTINCT FROM (r.result->>'rewards_given')::integer THEN v_reason:='reward_or_balance_changed';
+ ELSE
+  UPDATE public.dalil_sales_loyalty_cards SET stamps=stamps-1 WHERE id=c.id;
+  -- The historical trigger logs the negative delta; this receipt identifies its refund origin.
+  v_out:='stamp_reversed'; v_reason:='unused_credit';
+ END IF;
+ INSERT INTO dalil_loyalty_internal.refund_receipts(order_id,actor,outcome,reason) VALUES(p_order,a,v_out,v_reason);
+ RETURN jsonb_build_object('outcome',v_out,'reason',v_reason,'replayed',false);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.reconcile_refund(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.reconcile_refund(uuid) TO authenticated;
+
+-- ===== Source recette E =====
+-- RECETTE ONLY. Not a migration ready for production. No money movement.
+
+CREATE TABLE dalil_loyalty_internal.gift_links (
+ order_id uuid PRIMARY KEY REFERENCES public.dalil_boutique_customer_orders(id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL UNIQUE REFERENCES public.dalil_sales_gift_cards(id) ON DELETE RESTRICT,
+ attested_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz
+);
+ALTER TABLE dalil_loyalty_internal.gift_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.gift_links FROM PUBLIC,anon,authenticated;
+CREATE TABLE dalil_loyalty_internal.gift_receipts (
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL, order_id uuid NOT NULL REFERENCES dalil_loyalty_internal.gift_links(order_id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES public.dalil_sales_gift_cards(id) ON DELETE RESTRICT,
+ actor uuid NOT NULL, action text NOT NULL CHECK(action IN ('activate','redeem')),
+ amount numeric NOT NULL CHECK(amount>=0 AND amount=round(amount,3)),
+ result jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(entreprise_id,request_id), CHECK((action='activate' AND amount=0) OR (action='redeem' AND amount>0))
+);
+CREATE UNIQUE INDEX gift_one_activation ON dalil_loyalty_internal.gift_receipts(card_id) WHERE action='activate';
+ALTER TABLE dalil_loyalty_internal.gift_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.gift_receipts FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.apply_gift(p_order uuid,p_card uuid,p_request uuid,p_action text,p_amount numeric DEFAULT 0)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a uuid:=auth.uid(); o public.dalil_boutique_customer_orders; l dalil_loyalty_internal.gift_links;
+ c public.dalil_sales_gift_cards; r dalil_loyalty_internal.gift_receipts; j jsonb;
+BEGIN
+ IF a IS NULL OR p_order IS NULL OR p_card IS NULL OR p_request IS NULL OR p_action IS NULL OR p_action NOT IN ('activate','redeem')
+ OR p_amount IS NULL OR p_amount::text IN ('NaN','Infinity','-Infinity') OR p_amount<>round(p_amount,3)
+ OR (p_action='activate' AND p_amount<>0) OR (p_action='redeem' AND p_amount<=0) THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+ -- order -> link -> gift card -> program; same source lock for activation and redemption.
+ SELECT x.* INTO o FROM public.dalil_boutique_customer_orders x WHERE x.id=p_order
+ AND EXISTS(SELECT 1 FROM public.professional_profile_access p WHERE p.entreprise_id=x.entreprise_id AND p.user_id=a) FOR UPDATE OF x;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT * INTO l FROM dalil_loyalty_internal.gift_links WHERE order_id=p_order FOR SHARE;
+ IF NOT FOUND OR l.card_id IS DISTINCT FROM p_card OR l.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'Lien non atteste'; END IF;
+ SELECT * INTO c FROM public.dalil_sales_gift_cards WHERE id=p_card AND entreprise_id=o.entreprise_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Carte indisponible'; END IF;
+ IF o.kind IS DISTINCT FROM 'order' OR o.status IS DISTINCT FROM 'completed' OR o.currency IS DISTINCT FROM 'TND'
+ OR o.payment_status IS DISTINCT FROM 'paid' OR o.amount_total IS DISTINCT FROM c.face_value OR o.paid_amount IS DISTINCT FROM c.face_value
+ OR c.face_value::text IN ('NaN','Infinity','-Infinity') OR c.face_value<=0 OR c.face_value<>round(c.face_value,3) OR o.payment_verified_at IS NULL
+ OR nullif(btrim(o.payment_provider),'') IS NULL OR nullif(btrim(o.payment_reference),'') IS NULL
+ OR o.deleted_at IS NOT NULL OR o.merchant_removed_at IS NOT NULL THEN RAISE EXCEPTION 'Paiement non admissible'; END IF;
+ IF EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_links WHERE order_id=p_order) THEN RAISE EXCEPTION 'Commande deja rattachee a la fidelite'; END IF;
+ PERFORM 1 FROM public.entreprise e WHERE e.id=o.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commerce indisponible'; END IF;
+ PERFORM 1 FROM public.dalil_sales_programs p WHERE p.id=c.program_id AND p.entreprise_id=c.entreprise_id AND p.kind='gift_card' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Programme invalide'; END IF;
+ SELECT * INTO r FROM dalil_loyalty_internal.gift_receipts WHERE entreprise_id=c.entreprise_id AND request_id=p_request;
+ IF FOUND THEN
+  IF r.order_id<>p_order OR r.card_id<>p_card OR r.actor<>a OR r.action<>p_action OR r.amount<>p_amount THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+  RETURN r.result || jsonb_build_object('replayed',true);
+ END IF;
+ IF p_action='activate' THEN
+  IF c.state<>'pending' OR c.balance<>c.face_value OR c.activated_at IS NOT NULL THEN RAISE EXCEPTION 'Activation invalide'; END IF;
+  PERFORM 1 FROM public.dalil_sales_programs p WHERE p.id=c.program_id AND p.active FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Programme suspendu'; END IF;
+  SELECT * INTO c FROM public.dalil_sales_gift_action(p_card,'activate',NULL);
+ ELSE
+  IF NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.gift_receipts WHERE card_id=p_card AND action='activate' AND order_id=p_order) THEN RAISE EXCEPTION 'Activation non attestee'; END IF;
+  SELECT * INTO c FROM public.dalil_sales_gift_action(p_card,'redeem',p_amount);
+ END IF;
+ j:=jsonb_build_object('request_id',p_request,'state',c.state,'balance',c.balance,'replayed',false);
+ -- A simultaneous collision across different cards aborts the entire losing transaction, including journal and debit.
+ INSERT INTO dalil_loyalty_internal.gift_receipts(entreprise_id,request_id,order_id,card_id,actor,action,amount,result)
+ VALUES(c.entreprise_id,p_request,p_order,p_card,a,p_action,p_amount,j);
+ RETURN j;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.apply_gift(uuid,uuid,uuid,text,numeric) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.apply_gift(uuid,uuid,uuid,text,numeric) TO authenticated;
+
+-- ===== Source recette F =====
+-- ISOLATED CUTOVER REHEARSAL ONLY. Never apply to hosted databases.
+
+LOCK TABLE dalil_loyalty_internal.order_links,dalil_loyalty_internal.gift_links IN ACCESS EXCLUSIVE MODE;
+-- One source order, one purpose, including revoked links. Fail rather than discard conflicts.
+CREATE TABLE dalil_loyalty_internal.source_purposes (
+ order_id uuid PRIMARY KEY REFERENCES public.dalil_boutique_customer_orders(id) ON DELETE RESTRICT,
+ purpose text NOT NULL CHECK(purpose IN ('loyalty','gift'))
+);
+ALTER TABLE dalil_loyalty_internal.source_purposes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.source_purposes FROM PUBLIC,anon,authenticated;
+INSERT INTO dalil_loyalty_internal.source_purposes SELECT order_id,'loyalty' FROM dalil_loyalty_internal.order_links
+ UNION ALL SELECT order_id,'gift' FROM dalil_loyalty_internal.gift_links;
+CREATE FUNCTION dalil_loyalty_internal.reserve_source() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE business text; card_business text; purpose text;
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Lien historique a conserver'; END IF;
+ IF TG_OP='UPDATE' THEN
+  IF NEW.order_id IS DISTINCT FROM OLD.order_id OR NEW.card_id IS DISTINCT FROM OLD.card_id OR NEW.attested_at IS DISTINCT FROM OLD.attested_at OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN RAISE EXCEPTION 'Lien immuable'; END IF;
+  RETURN NEW;
+ END IF;
+ SELECT entreprise_id INTO STRICT business FROM public.dalil_boutique_customer_orders WHERE id=NEW.order_id;
+ IF TG_TABLE_NAME='order_links' THEN
+  purpose:='loyalty'; SELECT entreprise_id INTO STRICT card_business FROM public.dalil_sales_loyalty_cards WHERE id=NEW.card_id;
+ ELSE
+  purpose:='gift'; SELECT entreprise_id INTO STRICT card_business FROM public.dalil_sales_gift_cards WHERE id=NEW.card_id;
+ END IF;
+ IF business IS DISTINCT FROM card_business THEN RAISE EXCEPTION 'Commerce incompatible'; END IF;
+ INSERT INTO dalil_loyalty_internal.source_purposes(order_id,purpose) VALUES(NEW.order_id,purpose);
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.reserve_source() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER reserve_loyalty_source BEFORE INSERT OR UPDATE OR DELETE ON dalil_loyalty_internal.order_links FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.reserve_source();
+CREATE TRIGGER reserve_gift_source BEFORE INSERT OR UPDATE OR DELETE ON dalil_loyalty_internal.gift_links FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.reserve_source();
+-- A trusted backend must select exactly one attribution path per card. No browser writes.
+CREATE TABLE dalil_loyalty_internal.card_modes (
+ card_id uuid PRIMARY KEY REFERENCES public.dalil_sales_loyalty_cards(id) ON DELETE RESTRICT,
+ mode text NOT NULL CHECK(mode IN ('manual','order'))
+);
+ALTER TABLE dalil_loyalty_internal.card_modes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.card_modes FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.freeze_mode() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN RAISE EXCEPTION 'Mode historique immuable'; END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.freeze_mode() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER freeze_mode BEFORE UPDATE OR DELETE ON dalil_loyalty_internal.card_modes FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.freeze_mode();
+-- Existing privileged cores remain callable only by the owner; wrappers check a stable mode.
+ALTER FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer) RENAME TO apply_manual_core;
+ALTER FUNCTION dalil_loyalty_internal.claim_order(uuid,uuid) RENAME TO claim_order_core;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.apply_manual_core(uuid,uuid,text,integer),dalil_loyalty_internal.claim_order_core(uuid,uuid) FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.apply_manual(p_card uuid,p_request uuid,p_action text,p_quantity integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE m text;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.dalil_sales_loyalty_cards c WHERE c.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF c;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT mode INTO m FROM dalil_loyalty_internal.card_modes WHERE card_id=p_card;
+ IF m IS NULL OR (p_action='stamp' AND m<>'manual') THEN RAISE EXCEPTION 'Mode non autorise'; END IF;
+ RETURN dalil_loyalty_internal.apply_manual_core(p_card,p_request,p_action,p_quantity);
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.claim_order(p_order uuid,p_card uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ -- Mode is immutable; do not acquire a card lock before the order lock in the core.
+ IF NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes m JOIN public.dalil_sales_loyalty_cards c ON c.id=m.card_id JOIN public.professional_profile_access a ON a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid() WHERE m.card_id=p_card AND m.mode='order') THEN RAISE EXCEPTION 'Mode non autorise'; END IF;
+ RETURN dalil_loyalty_internal.claim_order_core(p_order,p_card);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer),dalil_loyalty_internal.claim_order(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer),dalil_loyalty_internal.claim_order(uuid,uuid) TO authenticated;
+-- SIMULATION ONLY: existing frontends still use these RPCs. Do not revoke on production until portage.
+REVOKE EXECUTE ON FUNCTION public.dalil_sales_stamp(uuid,boolean),public.dalil_sales_stamp_batch(uuid,integer),public.dalil_sales_gift_action(uuid,text,numeric) FROM PUBLIC,anon,authenticated;
+
+-- ===== Source recette 3A =====
+-- PROTOTYPE LOCAL ONLY. No production migration, financial operation or external API.
+
+ALTER TABLE dalil_loyalty_internal.card_modes DROP CONSTRAINT card_modes_mode_check;
+ALTER TABLE dalil_loyalty_internal.card_modes ADD CHECK(mode IN ('manual','order','advanced'));
+-- Configuration is a snapshot on the existing card, not a second customer card.
+CREATE TABLE dalil_loyalty_internal.advanced_rules (
+ card_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.card_modes(card_id) ON DELETE RESTRICT,
+ mode text NOT NULL CHECK(mode IN ('purchases','points','spend')),
+ target_units bigint NOT NULL CHECK(target_units BETWEEN 1 AND 1000000000),
+ step_minor bigint NOT NULL CHECK(step_minor BETWEEN 1 AND 1000000000),
+ points_per_step bigint NOT NULL CHECK(points_per_step BETWEEN 1 AND 1000),
+ CHECK(mode='points' OR (step_minor=1 AND points_per_step=1))
+);
+CREATE TABLE dalil_loyalty_internal.advanced_credits (
+ order_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.order_links(order_id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ amount_minor bigint NOT NULL CHECK(amount_minor BETWEEN 1 AND 1000000000),
+ units bigint NOT NULL CHECK(units BETWEEN 0 AND 1000000000000),
+ actor uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX advanced_credits_card ON dalil_loyalty_internal.advanced_credits(card_id);
+CREATE TABLE dalil_loyalty_internal.advanced_rewards (
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL,
+ card_id uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ units bigint NOT NULL CHECK(units>0), actor uuid NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(entreprise_id,request_id)
+);
+CREATE INDEX advanced_rewards_card ON dalil_loyalty_internal.advanced_rewards(card_id);
+ALTER TABLE dalil_loyalty_internal.advanced_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dalil_loyalty_internal.advanced_credits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dalil_loyalty_internal.advanced_rewards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.advanced_rules,dalil_loyalty_internal.advanced_credits,dalil_loyalty_internal.advanced_rewards FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.guard_advanced_rule() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'Regle immuable'; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.card_modes m JOIN public.dalil_sales_loyalty_cards c ON c.id=m.card_id
+ WHERE m.card_id=NEW.card_id AND m.mode='advanced' AND c.stamps=0 AND c.rewards_given=0 AND c.archived_at IS NULL
+ AND NOT EXISTS(SELECT 1 FROM public.dalil_sales_operations o WHERE o.card_id=c.id AND o.kind='loyalty')
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_receipts r WHERE r.card_id=c.id)
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.manual_receipts r WHERE r.card_id=c.id) FOR UPDATE OF c;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Carte historique ou mode incompatible'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER advanced_rule_guard BEFORE INSERT OR UPDATE OR DELETE ON dalil_loyalty_internal.advanced_rules FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.guard_advanced_rule();
+CREATE TRIGGER advanced_credits_immutable BEFORE UPDATE OR DELETE ON dalil_loyalty_internal.advanced_credits FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.freeze_mode();
+CREATE TRIGGER advanced_rewards_immutable BEFORE UPDATE OR DELETE ON dalil_loyalty_internal.advanced_rewards FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.freeze_mode();
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.guard_advanced_rule() FROM PUBLIC,anon,authenticated;
+-- Close the reward exception of F for advanced cards. Historical modes retain their behaviour.
+CREATE OR REPLACE FUNCTION dalil_loyalty_internal.apply_manual(p_card uuid,p_request uuid,p_action text,p_quantity integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE m text;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.dalil_sales_loyalty_cards c WHERE c.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF c;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT mode INTO m FROM dalil_loyalty_internal.card_modes WHERE card_id=p_card;
+ IF m IS NULL OR m NOT IN ('manual','order') OR (p_action='stamp' AND m<>'manual') THEN RAISE EXCEPTION 'Mode non autorise'; END IF;
+ RETURN dalil_loyalty_internal.apply_manual_core(p_card,p_request,p_action,p_quantity);
+END $$;
+-- A private internal helper. Caller holds the card row lock. Lock all credited orders and links
+-- before accepting a new operation: a refund/revocation cannot change them during redemption.
+CREATE FUNCTION dalil_loyalty_internal.advanced_review(p_card uuid) RETURNS boolean LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r record; blocked boolean:=false;
+BEGIN
+ FOR r IN SELECT o.kind,o.status,o.currency,o.payment_status,o.amount_total,o.paid_amount,o.payment_verified_at,o.payment_provider,o.payment_reference,o.deleted_at,o.merchant_removed_at,o.entreprise_id,l.card_id,l.revoked_at,x.amount_minor,c.entreprise_id AS card_business
+ FROM dalil_loyalty_internal.advanced_credits x JOIN public.dalil_boutique_customer_orders o ON o.id=x.order_id
+ JOIN dalil_loyalty_internal.order_links l ON l.order_id=x.order_id JOIN public.dalil_sales_loyalty_cards c ON c.id=x.card_id
+ WHERE x.card_id=p_card ORDER BY o.id FOR SHARE OF o,l LOOP
+  IF r.kind IS DISTINCT FROM 'order' OR r.status IS DISTINCT FROM 'completed' OR r.currency IS DISTINCT FROM 'TND'
+  OR r.payment_status IS DISTINCT FROM 'paid' OR r.amount_total IS DISTINCT FROM (r.amount_minor::numeric/1000)
+  OR r.paid_amount IS DISTINCT FROM r.amount_total OR r.payment_verified_at IS NULL OR nullif(btrim(r.payment_provider),'') IS NULL OR nullif(btrim(r.payment_reference),'') IS NULL
+  OR r.deleted_at IS NOT NULL OR r.merchant_removed_at IS NOT NULL OR r.card_id IS DISTINCT FROM p_card OR r.revoked_at IS NOT NULL OR r.entreprise_id IS DISTINCT FROM r.card_business THEN blocked:=true; END IF;
+ END LOOP;
+ RETURN blocked;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.advanced_review(uuid) FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.advanced_authorize(p_card uuid) RETURNS public.dalil_sales_loyalty_cards LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards;
+BEGIN
+ IF auth.uid() IS NULL OR p_card IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT x.* INTO c FROM public.dalil_sales_loyalty_cards x WHERE x.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=x.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF x;
+ IF NOT FOUND OR c.archived_at IS NOT NULL THEN RAISE EXCEPTION 'Carte indisponible'; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.card_modes m JOIN dalil_loyalty_internal.advanced_rules r ON r.card_id=m.card_id WHERE m.card_id=p_card AND m.mode='advanced';
+ IF NOT FOUND THEN RAISE EXCEPTION 'Mode non autorise'; END IF;
+ PERFORM 1 FROM public.entreprise e WHERE e.id=c.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commerce indisponible'; END IF;
+ PERFORM 1 FROM public.dalil_sales_programs p WHERE p.id=c.program_id AND p.entreprise_id=c.entreprise_id AND p.kind='loyalty' AND p.active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Programme indisponible'; END IF;
+ RETURN c;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.advanced_authorize(uuid) FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.advanced_balance(p_card uuid) RETURNS numeric LANGUAGE sql SET search_path='' AS $$
+ SELECT coalesce((SELECT sum(units) FROM dalil_loyalty_internal.advanced_credits WHERE card_id=p_card),0) - coalesce((SELECT sum(units) FROM dalil_loyalty_internal.advanced_rewards WHERE card_id=p_card),0)
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.advanced_balance(uuid) FROM PUBLIC,anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.advanced_purchase(p_order uuid,p_card uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; o public.dalil_boutique_customer_orders; l dalil_loyalty_internal.order_links; r dalil_loyalty_internal.advanced_rules; old dalil_loyalty_internal.advanced_credits; n bigint; amount bigint;
+BEGIN
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ IF p_order IS NULL THEN RAISE EXCEPTION 'Commande requise'; END IF;
+ IF dalil_loyalty_internal.advanced_review(p_card) THEN RAISE EXCEPTION 'Rapprochement requis'; END IF;
+ SELECT * INTO o FROM public.dalil_boutique_customer_orders WHERE id=p_order AND entreprise_id=c.entreprise_id AND EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_links x WHERE x.order_id=p_order AND x.card_id=p_card) FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commande indisponible'; END IF;
+ SELECT * INTO l FROM dalil_loyalty_internal.order_links WHERE order_id=p_order FOR SHARE;
+ IF NOT FOUND OR l.card_id IS DISTINCT FROM p_card OR l.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'Lien non atteste'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes WHERE order_id=p_order AND purpose='loyalty') OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_receipts WHERE order_id=p_order) THEN RAISE EXCEPTION 'Source incompatible'; END IF;
+ IF o.kind IS DISTINCT FROM 'order' OR o.status IS DISTINCT FROM 'completed' OR o.currency IS DISTINCT FROM 'TND' OR o.payment_status IS DISTINCT FROM 'paid'
+ OR o.amount_total IS NULL OR o.amount_total::text IN ('NaN','Infinity','-Infinity') OR o.amount_total<=0 OR o.amount_total>1000000 OR o.amount_total<>round(o.amount_total,3)
+ OR o.paid_amount IS DISTINCT FROM o.amount_total OR o.payment_verified_at IS NULL OR nullif(btrim(o.payment_provider),'') IS NULL OR nullif(btrim(o.payment_reference),'') IS NULL OR o.deleted_at IS NOT NULL OR o.merchant_removed_at IS NOT NULL THEN RAISE EXCEPTION 'Commande non admissible'; END IF;
+ amount:=(o.amount_total*1000)::bigint;
+ SELECT * INTO old FROM dalil_loyalty_internal.advanced_credits WHERE order_id=p_order;
+ IF FOUND THEN
+  IF old.card_id<>p_card OR old.amount_minor<>amount THEN RAISE EXCEPTION 'Conflit de source'; END IF;
+  RETURN jsonb_build_object('order_id',p_order,'units',old.units,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',true);
+ END IF;
+ SELECT * INTO STRICT r FROM dalil_loyalty_internal.advanced_rules WHERE card_id=p_card;
+ n:=CASE r.mode WHEN 'purchases' THEN 1 WHEN 'spend' THEN amount ELSE (amount/r.step_minor)*r.points_per_step END;
+ INSERT INTO dalil_loyalty_internal.advanced_credits(order_id,card_id,amount_minor,units,actor) VALUES(p_order,p_card,amount,n,auth.uid());
+ RETURN jsonb_build_object('order_id',p_order,'units',n,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',false);
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.advanced_reward(p_card uuid,p_request uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; r dalil_loyalty_internal.advanced_rules; old dalil_loyalty_internal.advanced_rewards;
+BEGIN
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ IF p_request IS NULL THEN RAISE EXCEPTION 'Reference requise'; END IF;
+ IF dalil_loyalty_internal.advanced_review(p_card) THEN RAISE EXCEPTION 'Rapprochement requis'; END IF;
+ SELECT * INTO old FROM dalil_loyalty_internal.advanced_rewards WHERE entreprise_id=c.entreprise_id AND request_id=p_request;
+ IF FOUND THEN
+  IF old.card_id<>p_card OR old.actor<>auth.uid() THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+  RETURN jsonb_build_object('request_id',p_request,'units',old.units,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',true);
+ END IF;
+ SELECT * INTO STRICT r FROM dalil_loyalty_internal.advanced_rules WHERE card_id=p_card;
+ IF dalil_loyalty_internal.advanced_balance(p_card)<r.target_units THEN RAISE EXCEPTION 'Solde insuffisant'; END IF;
+ INSERT INTO dalil_loyalty_internal.advanced_rewards(entreprise_id,request_id,card_id,units,actor) VALUES(c.entreprise_id,p_request,p_card,r.target_units,auth.uid());
+ RETURN jsonb_build_object('request_id',p_request,'units',r.target_units,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',false);
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.advanced_status(p_card uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; r dalil_loyalty_internal.advanced_rules; b numeric; blocked boolean;
+BEGIN
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ SELECT * INTO STRICT r FROM dalil_loyalty_internal.advanced_rules WHERE card_id=p_card;
+ blocked:=dalil_loyalty_internal.advanced_review(p_card); b:=dalil_loyalty_internal.advanced_balance(p_card);
+ RETURN jsonb_build_object('mode',r.mode,'currency','TND','target_units',r.target_units,'balance',b,'review_required',blocked,'reward_available',NOT blocked AND b>=r.target_units);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.advanced_purchase(uuid,uuid),dalil_loyalty_internal.advanced_reward(uuid,uuid),dalil_loyalty_internal.advanced_status(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.advanced_purchase(uuid,uuid),dalil_loyalty_internal.advanced_reward(uuid,uuid),dalil_loyalty_internal.advanced_status(uuid) TO authenticated;
+
+-- ===== Source recette 3B =====
+-- LOCAL PROTOTYPE ONLY. No financial operation.
+
+CREATE TABLE dalil_loyalty_internal.advanced_refunds (
+ order_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.advanced_credits(order_id) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ units bigint NOT NULL CHECK(units>=0),
+ outcome text NOT NULL CHECK(outcome IN ('reversed','review_required')),
+ actor uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(outcome='reversed' OR units=0)
+);
+CREATE INDEX advanced_refunds_card ON dalil_loyalty_internal.advanced_refunds(card_id);
+ALTER TABLE dalil_loyalty_internal.advanced_refunds ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.advanced_refunds FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER advanced_refunds_immutable BEFORE UPDATE OR DELETE ON dalil_loyalty_internal.advanced_refunds FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.freeze_mode();
+-- A zero remaining paid amount alone is not sufficient. Require the authoritative
+-- order state and evidence fields, same amount, tenant and unrevoked link.
+CREATE FUNCTION dalil_loyalty_internal.is_advanced_full_refund(p_order uuid,p_card uuid) RETURNS boolean LANGUAGE sql SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits x
+ JOIN public.dalil_boutique_customer_orders o ON o.id=x.order_id
+ JOIN dalil_loyalty_internal.order_links l ON l.order_id=x.order_id
+ JOIN public.dalil_sales_loyalty_cards c ON c.id=x.card_id
+ WHERE x.order_id=p_order AND x.card_id=p_card AND l.card_id=p_card AND l.revoked_at IS NULL
+ AND o.entreprise_id=c.entreprise_id AND o.kind='order' AND o.status IN ('completed','cancelled') AND o.currency='TND'
+ AND o.payment_status='refunded' AND o.paid_amount=0 AND o.amount_total=x.amount_minor::numeric/1000
+ AND o.payment_verified_at IS NOT NULL AND nullif(btrim(o.payment_provider),'') IS NOT NULL AND nullif(btrim(o.payment_reference),'') IS NOT NULL
+ AND o.deleted_at IS NULL AND o.merchant_removed_at IS NULL)
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.is_advanced_full_refund(uuid,uuid) FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION dalil_loyalty_internal.advanced_balance(p_card uuid) RETURNS numeric LANGUAGE sql SET search_path='' AS $$
+ SELECT coalesce((SELECT sum(units) FROM dalil_loyalty_internal.advanced_credits WHERE card_id=p_card),0)
+ - coalesce((SELECT sum(units) FROM dalil_loyalty_internal.advanced_rewards WHERE card_id=p_card),0)
+ - coalesce((SELECT sum(units) FROM dalil_loyalty_internal.advanced_refunds WHERE card_id=p_card AND outcome='reversed'),0)
+$$;
+-- Use the same card-first locking order as 3A. A reversed source is exempt from
+-- review only while its full refund evidence remains consistent. A disputed
+-- or reinstated source stays blocked; never automatically restore a credit.
+CREATE OR REPLACE FUNCTION dalil_loyalty_internal.advanced_review(p_card uuid) RETURNS boolean LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r record; blocked boolean:=false;
+BEGIN
+ FOR r IN SELECT o.id AS order_id,o.kind,o.status,o.currency,o.payment_status,o.amount_total,o.paid_amount,o.payment_verified_at,o.payment_provider,o.payment_reference,o.deleted_at,o.merchant_removed_at,o.entreprise_id,l.card_id,l.revoked_at,x.amount_minor,c.entreprise_id AS card_business,f.outcome
+ FROM dalil_loyalty_internal.advanced_credits x JOIN public.dalil_boutique_customer_orders o ON o.id=x.order_id
+ JOIN dalil_loyalty_internal.order_links l ON l.order_id=x.order_id JOIN public.dalil_sales_loyalty_cards c ON c.id=x.card_id
+ LEFT JOIN dalil_loyalty_internal.advanced_refunds f ON f.order_id=x.order_id
+ WHERE x.card_id=p_card ORDER BY o.id FOR SHARE OF o,l LOOP
+  IF r.outcome IS NOT NULL THEN
+   IF r.outcome <> 'reversed' OR NOT dalil_loyalty_internal.is_advanced_full_refund(r.order_id,p_card) THEN blocked:=true; END IF;
+  ELSIF r.kind IS DISTINCT FROM 'order' OR r.status IS DISTINCT FROM 'completed' OR r.currency IS DISTINCT FROM 'TND'
+  OR r.payment_status IS DISTINCT FROM 'paid' OR r.amount_total IS DISTINCT FROM (r.amount_minor::numeric/1000)
+  OR r.paid_amount IS DISTINCT FROM r.amount_total OR r.payment_verified_at IS NULL OR nullif(btrim(r.payment_provider),'') IS NULL OR nullif(btrim(r.payment_reference),'') IS NULL
+  OR r.deleted_at IS NOT NULL OR r.merchant_removed_at IS NOT NULL OR r.card_id IS DISTINCT FROM p_card OR r.revoked_at IS NOT NULL OR r.entreprise_id IS DISTINCT FROM r.card_business THEN blocked:=true; END IF;
+ END LOOP;
+ RETURN blocked;
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.advanced_reconcile_refund(p_card uuid,p_order uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; x dalil_loyalty_internal.advanced_credits; f dalil_loyalty_internal.advanced_refunds; n bigint:=0; v_out text:='review_required';
+BEGIN
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ SELECT * INTO x FROM dalil_loyalty_internal.advanced_credits WHERE order_id=p_order AND card_id=p_card;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Source non creditee'; END IF;
+ PERFORM 1 FROM public.dalil_boutique_customer_orders WHERE id=p_order FOR UPDATE;
+ PERFORM 1 FROM dalil_loyalty_internal.order_links WHERE order_id=p_order FOR SHARE;
+ IF NOT dalil_loyalty_internal.is_advanced_full_refund(p_order,p_card) THEN RAISE EXCEPTION 'Remboursement integral non atteste'; END IF;
+ SELECT * INTO f FROM dalil_loyalty_internal.advanced_refunds WHERE order_id=p_order;
+ IF FOUND THEN RETURN jsonb_build_object('outcome',f.outcome,'units',f.units,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',true); END IF;
+ -- Conservative attribution: if any reward was consumed, the origin of its
+ -- units is not proven. A zero-credit purchase can always be closed safely.
+ IF x.units=0 OR (NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_rewards WHERE card_id=p_card) AND dalil_loyalty_internal.advanced_balance(p_card)>=x.units) THEN
+  v_out:='reversed'; n:=x.units;
+ END IF;
+ INSERT INTO dalil_loyalty_internal.advanced_refunds(order_id,card_id,units,outcome,actor) VALUES(p_order,p_card,n,v_out,auth.uid());
+ RETURN jsonb_build_object('outcome',v_out,'units',n,'balance',dalil_loyalty_internal.advanced_balance(p_card),'replayed',false);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.advanced_reconcile_refund(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.advanced_reconcile_refund(uuid,uuid) TO authenticated;
+
+-- ===== Source recette 4A =====
+-- LOCAL PROTOTYPE ONLY: no public endpoint or production migration.
+
+CREATE TABLE dalil_loyalty_internal.client_tokens (
+ token_hash bytea PRIMARY KEY CHECK(octet_length(token_hash)=32),
+ card_id uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ issued_by uuid NOT NULL, issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ expires_at timestamptz NOT NULL, revoked_at timestamptz,
+ CHECK(expires_at>issued_at), CHECK(revoked_at IS NULL OR revoked_at>=issued_at)
+);
+CREATE UNIQUE INDEX client_tokens_one_current ON dalil_loyalty_internal.client_tokens(card_id) WHERE revoked_at IS NULL;
+ALTER TABLE dalil_loyalty_internal.client_tokens ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.client_tokens FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.issue_client_token(p_card uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; t text; v_now timestamptz; v_exp timestamptz;
+BEGIN
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ v_now:=clock_timestamp(); v_exp:=v_now+interval '30 days';
+ t:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+ UPDATE dalil_loyalty_internal.client_tokens SET revoked_at=v_now WHERE card_id=c.id AND revoked_at IS NULL;
+ INSERT INTO dalil_loyalty_internal.client_tokens(token_hash,card_id,issued_by,issued_at,expires_at) VALUES(sha256(convert_to(t,'UTF8')),c.id,auth.uid(),v_now,v_exp);
+ RETURN jsonb_build_object('token',t,'expires_at',v_exp);
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.revoke_client_token(p_card uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ -- Revocation remains possible for archived or suspended cards.
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.dalil_sales_loyalty_cards c WHERE c.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF c;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ UPDATE dalil_loyalty_internal.client_tokens SET revoked_at=clock_timestamp() WHERE card_id=p_card AND revoked_at IS NULL;
+ RETURN FOUND;
+END $$;
+-- Archiving invalidates existing links permanently, even after reactivation.
+CREATE FUNCTION dalil_loyalty_internal.revoke_on_archive() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NEW.archived_at IS NOT NULL AND OLD.archived_at IS NULL THEN
+  UPDATE dalil_loyalty_internal.client_tokens SET revoked_at=clock_timestamp() WHERE card_id=NEW.id AND revoked_at IS NULL;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.revoke_on_archive() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER loyalty_client_archive_revoke AFTER UPDATE OF archived_at ON public.dalil_sales_loyalty_cards FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.revoke_on_archive();
+CREATE FUNCTION dalil_loyalty_internal.read_client_token(p_business text,p_token text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE h bytea; v_card uuid; c public.dalil_sales_loyalty_cards; r dalil_loyalty_internal.advanced_rules; p public.dalil_sales_programs; b numeric; blocked boolean;
+BEGIN
+ IF p_business IS NULL OR length(p_business)>64 OR p_token IS NULL OR p_token !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
+ h:=sha256(convert_to(p_token,'UTF8'));
+ SELECT card_id INTO v_card FROM dalil_loyalty_internal.client_tokens WHERE token_hash=h AND revoked_at IS NULL AND expires_at>clock_timestamp();
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO c FROM public.dalil_sales_loyalty_cards WHERE id=v_card AND entreprise_id=p_business AND archived_at IS NULL FOR UPDATE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.client_tokens WHERE token_hash=h AND card_id=c.id AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM 1 FROM public.entreprise e WHERE e.id=c.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO p FROM public.dalil_sales_programs WHERE id=c.program_id AND entreprise_id=c.entreprise_id AND kind='loyalty' AND active FOR SHARE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT ar.* INTO r FROM dalil_loyalty_internal.advanced_rules ar JOIN dalil_loyalty_internal.card_modes m ON m.card_id=ar.card_id WHERE ar.card_id=c.id AND m.mode='advanced';
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ blocked:=dalil_loyalty_internal.advanced_review(c.id); b:=dalil_loyalty_internal.advanced_balance(c.id);
+ RETURN jsonb_build_object('title',left(p.title,120),'reward',left(p.description,500),'mode',r.mode,'currency','TND','target_units',r.target_units,'balance',b,'review_required',blocked,'reward_available',NOT blocked AND b>=r.target_units);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.issue_client_token(uuid),dalil_loyalty_internal.revoke_client_token(uuid),dalil_loyalty_internal.read_client_token(text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.issue_client_token(uuid),dalil_loyalty_internal.revoke_client_token(uuid) TO authenticated;
+GRANT USAGE ON SCHEMA dalil_loyalty_internal TO service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.read_client_token(text,text) TO service_role;
+
+-- ===== Source recette 4B =====
+-- Local prototype. Client challenges never grant mutation rights.
+
+CREATE TABLE dalil_loyalty_internal.qr_challenges (
+ token_hash bytea PRIMARY KEY CHECK(octet_length(token_hash)=32),
+ client_hash bytea NOT NULL REFERENCES dalil_loyalty_internal.client_tokens(token_hash) ON DELETE RESTRICT,
+ card_id uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ action text NOT NULL CHECK(action IN ('purchase','reward')),
+ request_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+ issued_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+ revoked_at timestamptz, consumed_at timestamptz, consumed_by uuid,
+ order_id uuid REFERENCES public.dalil_boutique_customer_orders(id) ON DELETE RESTRICT,
+ CHECK(expires_at>issued_at), CHECK(revoked_at IS NULL OR revoked_at>=issued_at),
+ CHECK((consumed_at IS NULL AND consumed_by IS NULL AND order_id IS NULL) OR
+ (consumed_at IS NOT NULL AND consumed_at>=issued_at AND consumed_by IS NOT NULL AND ((action='purchase' AND order_id IS NOT NULL) OR (action='reward' AND order_id IS NULL))))
+);
+CREATE UNIQUE INDEX qr_challenge_current ON dalil_loyalty_internal.qr_challenges(card_id) WHERE revoked_at IS NULL AND consumed_at IS NULL;
+ALTER TABLE dalil_loyalty_internal.qr_challenges ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.qr_challenges FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.issue_qr_challenge(p_business text,p_client_token text,p_action text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE s jsonb; h bytea; v_card uuid; t text; v_now timestamptz; v_exp timestamptz;
+BEGIN
+ IF p_action IS NULL OR p_action NOT IN ('purchase','reward') THEN RETURN NULL; END IF;
+ -- Reuse the read gate; it holds the card lock and validates the parent token.
+ s:=dalil_loyalty_internal.read_client_token(p_business,p_client_token);
+ IF s IS NULL OR (s->>'review_required')::boolean OR (p_action='reward' AND NOT (s->>'reward_available')::boolean) THEN RETURN NULL; END IF;
+ h:=sha256(convert_to(p_client_token,'UTF8')); v_now:=clock_timestamp();
+ SELECT card_id,least(expires_at,v_now+interval '2 minutes') INTO v_card,v_exp FROM dalil_loyalty_internal.client_tokens WHERE token_hash=h AND revoked_at IS NULL AND expires_at>v_now;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ t:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+ UPDATE dalil_loyalty_internal.qr_challenges SET revoked_at=v_now WHERE card_id=v_card AND revoked_at IS NULL AND consumed_at IS NULL;
+ INSERT INTO dalil_loyalty_internal.qr_challenges(token_hash,client_hash,card_id,action,issued_at,expires_at) VALUES(sha256(convert_to(t,'UTF8')),h,v_card,p_action,v_now,v_exp);
+ RETURN jsonb_build_object('token',t,'action',p_action,'expires_at',v_exp);
+END $$;
+CREATE FUNCTION dalil_loyalty_internal.consume_qr_challenge(p_business text,p_token text,p_action text,p_order uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE h bytea; v_card uuid; c public.dalil_sales_loyalty_cards; q dalil_loyalty_internal.qr_challenges; result jsonb; v_now timestamptz;
+BEGIN
+ IF auth.uid() IS NULL OR p_business IS NULL OR length(p_business)>64 OR p_token IS NULL OR p_token !~ '^[0-9a-f]{64}$' OR p_action IS NULL OR p_action NOT IN ('purchase','reward') OR (p_action='purchase' AND p_order IS NULL) OR (p_action='reward' AND p_order IS NOT NULL) THEN RAISE EXCEPTION 'QR indisponible'; END IF;
+ h:=sha256(convert_to(p_token,'UTF8'));
+ SELECT card_id INTO v_card FROM dalil_loyalty_internal.qr_challenges WHERE token_hash=h;
+ IF NOT FOUND THEN RAISE EXCEPTION 'QR indisponible'; END IF;
+ -- Shared order of locks: card, parent/child tokens, then authoritative order.
+ c:=dalil_loyalty_internal.advanced_authorize(v_card);
+ IF c.entreprise_id IS DISTINCT FROM p_business THEN RAISE EXCEPTION 'QR indisponible'; END IF;
+ SELECT * INTO q FROM dalil_loyalty_internal.qr_challenges WHERE token_hash=h FOR UPDATE;
+ v_now:=clock_timestamp();
+ IF NOT FOUND OR q.card_id IS DISTINCT FROM c.id OR q.action IS DISTINCT FROM p_action OR q.revoked_at IS NOT NULL OR q.consumed_at IS NOT NULL OR q.expires_at<=v_now THEN RAISE EXCEPTION 'QR indisponible'; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.client_tokens WHERE token_hash=q.client_hash AND card_id=c.id AND revoked_at IS NULL AND expires_at>v_now FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'QR indisponible'; END IF;
+ IF p_action='purchase' THEN result:=dalil_loyalty_internal.advanced_purchase(p_order,c.id);
+ ELSE result:=dalil_loyalty_internal.advanced_reward(c.id,q.request_id); END IF;
+ UPDATE dalil_loyalty_internal.qr_challenges SET consumed_at=clock_timestamp(),consumed_by=auth.uid(),order_id=p_order WHERE token_hash=h;
+ RETURN result||jsonb_build_object('action',p_action);
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.issue_qr_challenge(text,text,text),dalil_loyalty_internal.consume_qr_challenge(text,text,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.issue_qr_challenge(text,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.consume_qr_challenge(text,text,text,uuid) TO authenticated;
+
+-- ===== Source recette 4E =====
+-- Candidat local uniquement. Aucune migration distante.
+
+CREATE TABLE dalil_loyalty_internal.pilot_scopes (
+ entreprise_id text PRIMARY KEY REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ enabled boolean NOT NULL DEFAULT false
+);
+ALTER TABLE dalil_loyalty_internal.pilot_scopes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.pilot_scopes FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.pilot_enabled(p_business text) RETURNS boolean LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF p_business IS NULL OR length(p_business)>64 THEN RETURN false; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.pilot_scopes WHERE entreprise_id=p_business AND enabled FOR SHARE;
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.pilot_enabled(text) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.pilot_session(p_business text) RETURNS boolean LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE s text; u uuid:=auth.uid();
+BEGIN
+ IF u IS NULL OR coalesce(auth.jwt()->>'is_anonymous','false')<>'false' THEN RETURN false; END IF;
+ s:=auth.jwt()->>'session_id';
+ IF s IS NULL OR s !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN RETURN false; END IF;
+ IF NOT dalil_loyalty_internal.pilot_enabled(p_business) THEN RETURN false; END IF;
+ PERFORM 1 FROM auth.sessions WHERE id=s::uuid AND user_id=u AND (not_after IS NULL OR not_after>clock_timestamp()) FOR SHARE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ PERFORM 1 FROM public.professional_profile_access WHERE entreprise_id=p_business AND user_id=u FOR SHARE;
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.pilot_session(text) FROM PUBLIC,anon,authenticated,service_role;
+-- Public RPC wrapper only. Underlying tables and core RPCs remain private.
+CREATE FUNCTION public.dalil_loyalty_pilot_pro(p_business text,p_operation text,p_card uuid,p_token text,p_action text,p_order uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r jsonb;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='list' AND p_card IS NULL AND p_token IS NULL AND p_action IS NULL AND p_order IS NULL THEN
+  SELECT coalesce(jsonb_agg(x),'[]'::jsonb) INTO r FROM (
+   SELECT c.id, left(c.customer_label,120) AS label FROM public.dalil_sales_loyalty_cards c
+   JOIN dalil_loyalty_internal.advanced_rules a ON a.card_id=c.id
+   JOIN dalil_loyalty_internal.card_modes m ON m.card_id=c.id AND m.mode='advanced'
+   JOIN public.dalil_sales_programs p ON p.id=c.program_id AND p.entreprise_id=c.entreprise_id AND p.active AND p.kind='loyalty'
+   JOIN public.entreprise e ON e.id=c.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie'
+   WHERE c.entreprise_id=p_business AND c.archived_at IS NULL ORDER BY c.id LIMIT 60
+  ) x;
+  RETURN r;
+ ELSIF p_operation IN ('issue','revoke','orders') AND p_card IS NOT NULL AND p_token IS NULL AND p_action IS NULL AND p_order IS NULL THEN
+  PERFORM 1 FROM public.dalil_sales_loyalty_cards WHERE id=p_card AND entreprise_id=p_business;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  IF p_operation='issue' THEN RETURN dalil_loyalty_internal.issue_client_token(p_card); END IF;
+  IF p_operation='revoke' THEN RETURN to_jsonb(dalil_loyalty_internal.revoke_client_token(p_card)); END IF;
+  PERFORM dalil_loyalty_internal.advanced_authorize(p_card);
+  SELECT coalesce(jsonb_agg(x),'[]'::jsonb) INTO r FROM (
+   SELECT o.id, 'Commande '||o.id::text AS label
+   FROM public.dalil_boutique_customer_orders o JOIN dalil_loyalty_internal.order_links l ON l.order_id=o.id AND l.card_id=p_card AND l.revoked_at IS NULL
+   JOIN dalil_loyalty_internal.source_purposes s ON s.order_id=o.id AND s.purpose='loyalty'
+   WHERE o.entreprise_id=p_business AND o.kind='order' AND o.status='completed' AND o.currency='TND' AND o.payment_status='paid'
+    AND o.amount_total>0 AND o.amount_total<=1000000 AND o.amount_total=round(o.amount_total,3) AND o.paid_amount=o.amount_total
+    AND o.payment_verified_at IS NOT NULL AND nullif(btrim(o.payment_provider),'') IS NOT NULL AND nullif(btrim(o.payment_reference),'') IS NOT NULL
+    AND o.deleted_at IS NULL AND o.merchant_removed_at IS NULL
+    AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits a WHERE a.order_id=o.id)
+    AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_receipts a WHERE a.order_id=o.id)
+   ORDER BY o.id LIMIT 60
+  ) x;
+  RETURN r;
+ ELSIF p_operation='consume' AND p_card IS NULL AND p_token IS NOT NULL AND p_action IN ('purchase','reward') THEN
+  RETURN dalil_loyalty_internal.consume_qr_challenge(p_business,p_token,p_action,p_order);
+ END IF;
+ RAISE EXCEPTION 'Refus';
+END $$;
+CREATE FUNCTION public.dalil_loyalty_pilot_client(p_business text,p_operation text,p_token text,p_action text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_enabled(p_business) THEN RETURN NULL; END IF;
+ IF p_operation='read' AND p_action IS NULL THEN RETURN dalil_loyalty_internal.read_client_token(p_business,p_token); END IF;
+ IF p_operation='challenge' AND p_action IN ('purchase','reward') THEN RETURN dalil_loyalty_internal.issue_qr_challenge(p_business,p_token,p_action); END IF;
+ RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_pro(text,text,uuid,text,text,uuid),public.dalil_loyalty_pilot_client(text,text,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_pro(text,text,uuid,text,text,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_client(text,text,text,text) TO service_role;
+-- Close the old direct paths in the new candidate only, not in hosted DB.
+REVOKE EXECUTE ON FUNCTION dalil_loyalty_internal.issue_client_token(uuid),dalil_loyalty_internal.revoke_client_token(uuid),dalil_loyalty_internal.consume_qr_challenge(text,text,text,uuid),dalil_loyalty_internal.advanced_purchase(uuid,uuid),dalil_loyalty_internal.advanced_reward(uuid,uuid),dalil_loyalty_internal.advanced_status(uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE EXECUTE ON FUNCTION dalil_loyalty_internal.read_client_token(text,text),dalil_loyalty_internal.issue_qr_challenge(text,text,text) FROM PUBLIC,anon,authenticated,service_role;
+
+-- ===== Source recette 4F =====
+-- Local candidate only; not a hosted migration.
+
+CREATE FUNCTION dalil_loyalty_internal.revoke_pilot_credentials() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_scope text; v_now timestamptz;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF NEW.entreprise_id IS DISTINCT FROM OLD.entreprise_id THEN RAISE EXCEPTION 'Pilot scope immutable'; END IF;
+  IF NEW.enabled THEN RETURN NEW; END IF;
+  v_scope:=NEW.entreprise_id;
+ ELSIF TG_OP='DELETE' THEN v_scope:=OLD.entreprise_id;
+ ELSE
+  IF NEW.enabled THEN RETURN NEW; END IF;
+  v_scope:=NEW.entreprise_id;
+ END IF;
+ -- The pilot row is locked by this write. Public wrappers acquire its share
+ -- lock before issuing/consuming tokens, so a disable cannot race their commit.
+ v_now:=clock_timestamp();
+ UPDATE dalil_loyalty_internal.client_tokens t SET revoked_at=greatest(v_now,t.issued_at)
+ FROM public.dalil_sales_loyalty_cards c
+ WHERE t.card_id=c.id AND c.entreprise_id=v_scope AND t.revoked_at IS NULL;
+ UPDATE dalil_loyalty_internal.qr_challenges q SET revoked_at=greatest(v_now,q.issued_at)
+ FROM public.dalil_sales_loyalty_cards c
+ WHERE q.card_id=c.id AND c.entreprise_id=v_scope AND q.revoked_at IS NULL AND q.consumed_at IS NULL;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.revoke_pilot_credentials() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER loyalty_pilot_revoke AFTER INSERT OR UPDATE OR DELETE ON dalil_loyalty_internal.pilot_scopes FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.revoke_pilot_credentials();
+-- Backfill only new-module credentials with no enabled pilot; preserve journals.
+UPDATE dalil_loyalty_internal.client_tokens t SET revoked_at=greatest(clock_timestamp(),t.issued_at)
+FROM public.dalil_sales_loyalty_cards c WHERE c.id=t.card_id AND t.revoked_at IS NULL
+AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.pilot_scopes p WHERE p.entreprise_id=c.entreprise_id AND p.enabled);
+UPDATE dalil_loyalty_internal.qr_challenges q SET revoked_at=greatest(clock_timestamp(),q.issued_at)
+FROM public.dalil_sales_loyalty_cards c WHERE c.id=q.card_id AND q.revoked_at IS NULL AND q.consumed_at IS NULL
+AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.pilot_scopes p WHERE p.entreprise_id=c.entreprise_id AND p.enabled);
+
+-- ===== Source recette 4J =====
+-- LOCAL CANDIDATE. Never apply the historical recipe bundle to production.
+
+-- Retain historical implementations behind private cores; no global breakage of existing cards.
+ALTER FUNCTION public.dalil_sales_stamp(uuid,boolean) SET SCHEMA dalil_loyalty_internal;
+ALTER FUNCTION dalil_loyalty_internal.dalil_sales_stamp(uuid,boolean) RENAME TO legacy_stamp_core;
+ALTER FUNCTION public.dalil_sales_stamp_batch(uuid,integer) SET SCHEMA dalil_loyalty_internal;
+ALTER FUNCTION dalil_loyalty_internal.dalil_sales_stamp_batch(uuid,integer) RENAME TO legacy_batch_core;
+ALTER FUNCTION public.dalil_sales_gift_action(uuid,text,numeric) SET SCHEMA dalil_loyalty_internal;
+ALTER FUNCTION dalil_loyalty_internal.dalil_sales_gift_action(uuid,text,numeric) RENAME TO legacy_gift_core;
+ALTER FUNCTION public.dalil_sales_archive_loyalty(uuid,boolean) SET SCHEMA dalil_loyalty_internal;
+ALTER FUNCTION dalil_loyalty_internal.dalil_sales_archive_loyalty(uuid,boolean) RENAME TO legacy_archive_core;
+-- Rewire only known explicit call sites. Abort if any source differs.
+DO $$
+DECLARE item record; definition text; revised text;
+BEGIN
+ FOR item IN SELECT * FROM (VALUES
+ ('dalil_loyalty_internal.legacy_batch_core(uuid,integer)','public.dalil_sales_stamp(','dalil_loyalty_internal.legacy_stamp_core(',1),
+ ('dalil_loyalty_internal.apply_manual_core(uuid,uuid,text,integer)','public.dalil_sales_stamp(','dalil_loyalty_internal.legacy_stamp_core(',1),
+ ('dalil_loyalty_internal.apply_manual_core(uuid,uuid,text,integer)','public.dalil_sales_stamp_batch(','dalil_loyalty_internal.legacy_batch_core(',1),
+ ('dalil_loyalty_internal.claim_order_core(uuid,uuid)','public.dalil_sales_stamp(','dalil_loyalty_internal.legacy_stamp_core(',1),
+ ('dalil_loyalty_internal.apply_gift(uuid,uuid,uuid,text,numeric)','public.dalil_sales_gift_action(','dalil_loyalty_internal.legacy_gift_core(',2),
+ ('public.dalil_sales_card_status(text,text,uuid)','WHERE c.id=p_code AND c.entreprise_id=p_business','WHERE c.id=p_code AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes m WHERE m.card_id=c.id) AND c.entreprise_id=p_business',2),
+ ('public.dalil_sales_loyalty_check_private(text,text,text)','where c.entreprise_id=p_business and c.public_code=p_code','where c.entreprise_id=p_business and NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes m WHERE m.card_id=c.id) and c.public_code=p_code',1)
+ ) AS x(signature,needle,replacement,n) LOOP
+  definition:=pg_get_functiondef(item.signature::regprocedure);
+  -- UUID status has two identical predicates, one on gift: only patch loyalty branch.
+  IF item.signature='public.dalil_sales_card_status(text,text,uuid)' THEN
+   IF (length(definition)-length(replace(definition,item.needle,'')))/length(item.needle)<>item.n THEN RAISE EXCEPTION 'Source inattendue: %',item.signature; END IF;
+   revised:=overlay(definition placing item.replacement from strpos(definition,item.needle) for length(item.needle));
+  ELSE
+   IF (length(definition)-length(replace(definition,item.needle,'')))/length(item.needle)<>item.n THEN RAISE EXCEPTION 'Source inattendue: %',item.signature; END IF;
+   revised:=replace(definition,item.needle,item.replacement);
+  END IF;
+  EXECUTE revised;
+ END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.legacy_stamp_core(uuid,boolean),dalil_loyalty_internal.legacy_batch_core(uuid,integer),dalil_loyalty_internal.legacy_gift_core(uuid,text,numeric),dalil_loyalty_internal.legacy_archive_core(uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+-- These helpers run as the owner of the guarded public wrappers; never browser grants.
+CREATE FUNCTION dalil_loyalty_internal.guard_legacy_card(p_card uuid) RETURNS void LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.dalil_sales_loyalty_cards c WHERE c.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF c;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes WHERE card_id=p_card) THEN RAISE EXCEPTION 'Carte indisponible sur ce parcours'; END IF;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.guard_legacy_card(uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_sales_stamp(p_card uuid,p_reward boolean DEFAULT false) RETURNS public.dalil_sales_loyalty_cards LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN PERFORM dalil_loyalty_internal.guard_legacy_card(p_card); RETURN dalil_loyalty_internal.legacy_stamp_core(p_card,p_reward); END $$;
+CREATE FUNCTION public.dalil_sales_stamp_batch(p_card uuid,p_count integer) RETURNS public.dalil_sales_loyalty_cards LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN PERFORM dalil_loyalty_internal.guard_legacy_card(p_card); RETURN dalil_loyalty_internal.legacy_batch_core(p_card,p_count); END $$;
+CREATE FUNCTION public.dalil_sales_archive_loyalty(p_card uuid,p_archive boolean DEFAULT true) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN PERFORM dalil_loyalty_internal.guard_legacy_card(p_card); RETURN dalil_loyalty_internal.legacy_archive_core(p_card,p_archive); END $$;
+CREATE FUNCTION public.dalil_sales_gift_action(p_card uuid,p_action text,p_amount numeric DEFAULT NULL) RETURNS public.dalil_sales_gift_cards LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.dalil_sales_gift_cards c WHERE c.id=p_card AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=c.entreprise_id AND a.user_id=auth.uid()) FOR UPDATE OF c;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.gift_links WHERE card_id=p_card) THEN RAISE EXCEPTION 'Carte indisponible sur ce parcours'; END IF;
+ RETURN dalil_loyalty_internal.legacy_gift_core(p_card,p_action,p_amount);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_sales_stamp(uuid,boolean),public.dalil_sales_stamp_batch(uuid,integer),public.dalil_sales_archive_loyalty(uuid,boolean),public.dalil_sales_gift_action(uuid,text,numeric) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_sales_stamp(uuid,boolean),public.dalil_sales_stamp_batch(uuid,integer),public.dalil_sales_archive_loyalty(uuid,boolean),public.dalil_sales_gift_action(uuid,text,numeric) TO authenticated;
+-- Serialize legacy operations with classification. Existing modes remain immutable.
+CREATE FUNCTION dalil_loyalty_internal.lock_classification() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_TABLE_NAME='card_modes' THEN
+  PERFORM 1 FROM public.dalil_sales_loyalty_cards WHERE id=NEW.card_id FOR UPDATE;
+ ELSE
+  PERFORM 1 FROM public.dalil_sales_gift_cards WHERE id=NEW.card_id AND state='pending' AND balance=face_value FOR UPDATE;
+ END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Carte non eligible a la classification'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.lock_classification() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER classify_card_lock BEFORE INSERT ON dalil_loyalty_internal.card_modes FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.lock_classification();
+CREATE TRIGGER classify_gift_lock BEFORE INSERT ON dalil_loyalty_internal.gift_links FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.lock_classification();
+-- Old professional list must not show zero historical counters for managed cards.
+CREATE FUNCTION dalil_loyalty_internal.legacy_owner_visible(p_card uuid,p_business text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=p_business AND a.user_id=auth.uid())
+ AND EXISTS(SELECT 1 FROM public.dalil_sales_loyalty_cards c WHERE c.id=p_card AND c.entreprise_id=p_business)
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes m WHERE m.card_id=p_card)
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.legacy_owner_visible(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.legacy_owner_visible(uuid,text) TO authenticated;
+ALTER POLICY "Loyalty owner read" ON public.dalil_sales_loyalty_cards USING(dalil_loyalty_internal.legacy_owner_visible(id,entreprise_id));
+-- New non-pilot direct paths remain closed until the dedicated wrappers are built.
+REVOKE EXECUTE ON FUNCTION dalil_loyalty_internal.apply_manual(uuid,uuid,text,integer),dalil_loyalty_internal.claim_order(uuid,uuid),dalil_loyalty_internal.apply_gift(uuid,uuid,uuid,text,numeric),dalil_loyalty_internal.reconcile_refund(uuid),dalil_loyalty_internal.advanced_reconcile_refund(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+-- Create a new advanced card in the same historical card table; never convert balances silently.
+CREATE TABLE dalil_loyalty_internal.creation_receipts(
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL, actor uuid NOT NULL,
+ card_id uuid NOT NULL UNIQUE REFERENCES public.dalil_sales_loyalty_cards(id) ON DELETE RESTRICT,
+ program_id uuid NOT NULL, label text NOT NULL, mode text NOT NULL,
+ target_units bigint NOT NULL, step_minor bigint NOT NULL, points_per_step bigint NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(entreprise_id,request_id)
+);
+ALTER TABLE dalil_loyalty_internal.creation_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.creation_receipts FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_loyalty_pilot_create_card(p_business text,p_request uuid,p_program uuid,p_label text,p_mode text,p_target bigint,p_step bigint,p_points bigint) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE old dalil_loyalty_internal.creation_receipts; card uuid; label text:=btrim(p_label); u uuid:=auth.uid();
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_request IS NULL OR p_program IS NULL OR label IS NULL OR length(label) NOT BETWEEN 1 AND 120 OR p_mode IS NULL OR p_mode NOT IN ('purchases','points','spend') OR p_target IS NULL OR p_target NOT BETWEEN 1 AND 1000000000 OR p_step IS NULL OR p_step NOT BETWEEN 1 AND 1000000000 OR p_points IS NULL OR p_points NOT BETWEEN 1 AND 1000 OR (p_mode<>'points' AND (p_step<>1 OR p_points<>1)) THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+ PERFORM 1 FROM public.entreprise WHERE id=p_business AND approved AND statut_publication='Publié' AND statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commerce indisponible'; END IF;
+ PERFORM 1 FROM public.dalil_sales_programs WHERE id=p_program AND entreprise_id=p_business AND kind='loyalty' AND active AND nullif(btrim(title),'') IS NOT NULL AND nullif(btrim(description),'') IS NOT NULL FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Programme indisponible'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('loyalty-create:'||p_business||':'||p_request::text,0));
+ SELECT * INTO old FROM dalil_loyalty_internal.creation_receipts WHERE entreprise_id=p_business AND request_id=p_request;
+ IF FOUND THEN
+  IF old.actor<>u OR old.program_id<>p_program OR old.label<>label OR old.mode<>p_mode OR old.target_units<>p_target OR old.step_minor<>p_step OR old.points_per_step<>p_points THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+  RETURN jsonb_build_object('id',old.card_id,'replayed',true);
+ END IF;
+ card:=gen_random_uuid();
+ INSERT INTO public.dalil_sales_loyalty_cards(id,entreprise_id,program_id,customer_label,stamps,rewards_given,archived_at) VALUES(card,p_business,p_program,label,0,0,NULL);
+ INSERT INTO dalil_loyalty_internal.card_modes VALUES(card,'advanced');
+ INSERT INTO dalil_loyalty_internal.advanced_rules VALUES(card,p_mode,p_target,p_step,p_points);
+ INSERT INTO dalil_loyalty_internal.creation_receipts(entreprise_id,request_id,actor,card_id,program_id,label,mode,target_units,step_minor,points_per_step) VALUES(p_business,p_request,u,card,p_program,label,p_mode,p_target,p_step,p_points);
+ RETURN jsonb_build_object('id',card,'replayed',false);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_create_card(text,uuid,uuid,text,text,bigint,bigint,bigint) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_create_card(text,uuid,uuid,text,text,bigint,bigint,bigint) TO authenticated;
+
+-- ===== Source recette 4K =====
+-- Local candidate only; no automatic matching or financial operation.
+
+CREATE TABLE dalil_loyalty_internal.contact_links(
+ card_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.advanced_rules(card_id) ON DELETE RESTRICT,
+ contact_id uuid NOT NULL REFERENCES public.dalil_business_connect_contacts(id) ON DELETE CASCADE,
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ program_id uuid NOT NULL REFERENCES public.dalil_sales_programs(id) ON DELETE RESTRICT,
+ actor uuid NOT NULL, linked_at timestamptz NOT NULL DEFAULT now(), UNIQUE(contact_id,program_id)
+);
+CREATE TABLE dalil_loyalty_internal.source_attestations(
+ order_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.order_links(order_id) ON DELETE RESTRICT,
+ actor uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ revoked_by uuid, revoked_at timestamptz,
+ CHECK((revoked_by IS NULL)=(revoked_at IS NULL))
+);
+ALTER TABLE dalil_loyalty_internal.contact_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dalil_loyalty_internal.source_attestations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.contact_links,dalil_loyalty_internal.source_attestations FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.eligible_source(o public.dalil_boutique_customer_orders) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT coalesce((o).kind='order' AND (o).status='completed' AND (o).currency='TND' AND (o).payment_status='paid'
+ AND (o).amount_total>0 AND (o).amount_total<=1000000 AND (o).amount_total=round((o).amount_total,3) AND (o).paid_amount=(o).amount_total
+ AND (o).payment_verified_at IS NOT NULL AND nullif(btrim((o).payment_provider),'') IS NOT NULL AND nullif(btrim((o).payment_reference),'') IS NOT NULL
+ AND (o).deleted_at IS NULL AND (o).merchant_removed_at IS NULL AND (o).archived_at IS NULL,false)
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.eligible_source(public.dalil_boutique_customer_orders) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_loyalty_pilot_sources(p_business text,p_operation text,p_card uuid,p_source uuid,p_confirm boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; o public.dalil_boutique_customer_orders; l dalil_loyalty_internal.order_links; k dalil_loyalty_internal.contact_links; result jsonb;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='programs' AND p_card IS NULL AND p_source IS NULL AND p_confirm IS FALSE THEN
+  SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO result FROM (
+   SELECT p.id,left(p.title,120) AS label FROM public.dalil_sales_programs p JOIN public.entreprise e ON e.id=p.entreprise_id
+   WHERE p.entreprise_id=p_business AND p.active AND p.kind='loyalty' AND nullif(btrim(p.title),'') IS NOT NULL AND nullif(btrim(p.description),'') IS NOT NULL AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' ORDER BY p.id LIMIT 60
+  ) x; RETURN result;
+ END IF;
+ -- A merchant may be member of two shops; bind the requested card to the requested pilot explicitly.
+ IF p_card IS NULL OR NOT EXISTS(SELECT 1 FROM public.dalil_sales_loyalty_cards WHERE id=p_card AND entreprise_id=p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ c:=dalil_loyalty_internal.advanced_authorize(p_card);
+ IF c.entreprise_id IS DISTINCT FROM p_business THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='contacts' AND p_source IS NULL AND p_confirm IS FALSE THEN
+  SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO result FROM (
+   SELECT d.id,left(d.name,120) AS label,coalesce(lk.card_id=p_card,false) AS linked FROM public.dalil_business_connect_contacts d
+   LEFT JOIN dalil_loyalty_internal.contact_links lk ON lk.contact_id=d.id AND lk.program_id=c.program_id
+   WHERE d.scope_id=p_business AND d.kind='client' AND (lk.card_id IS NULL OR lk.card_id=p_card) ORDER BY d.id LIMIT 60
+  ) x; RETURN result;
+ ELSIF p_operation='contact' AND p_source IS NULL AND p_confirm IS FALSE THEN
+  SELECT jsonb_build_object('id',d.id,'label',left(d.name,120)) INTO result FROM dalil_loyalty_internal.contact_links t
+  JOIN public.dalil_business_connect_contacts d ON d.id=t.contact_id AND d.scope_id=p_business AND d.kind='client'
+  WHERE t.card_id=p_card AND t.entreprise_id=p_business; RETURN result;
+ ELSIF p_operation='available_orders' AND p_source IS NULL AND p_confirm IS FALSE THEN
+  SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO result FROM (
+   SELECT q.id,left(q.customer_name,120) AS customer,left(q.product_title,120) AS product,q.amount_total AS amount,q.created_at
+   FROM public.dalil_boutique_customer_orders q WHERE q.entreprise_id=p_business AND dalil_loyalty_internal.eligible_source(q)
+   AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes s WHERE s.order_id=q.id)
+   ORDER BY q.id LIMIT 60
+  ) x; RETURN result;
+ END IF;
+ IF p_source IS NULL OR p_confirm IS DISTINCT FROM true THEN RAISE EXCEPTION 'Confirmation requise'; END IF;
+ IF p_operation='attach_contact' THEN
+  PERFORM 1 FROM public.dalil_business_connect_contacts WHERE id=p_source AND scope_id=p_business AND kind='client' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  SELECT * INTO k FROM dalil_loyalty_internal.contact_links WHERE card_id=p_card;
+  IF FOUND THEN
+   IF k.contact_id IS DISTINCT FROM p_source THEN RAISE EXCEPTION 'Retirer le lien existant avant modification'; END IF;
+   RETURN jsonb_build_object('linked',true,'replayed',true);
+  END IF;
+  BEGIN
+   INSERT INTO dalil_loyalty_internal.contact_links(card_id,contact_id,entreprise_id,program_id,actor) VALUES(p_card,p_source,p_business,c.program_id,auth.uid());
+  EXCEPTION WHEN unique_violation THEN RAISE EXCEPTION 'Contact deja rattache a ce programme'; END;
+  RETURN jsonb_build_object('linked',true,'replayed',false);
+ ELSIF p_operation='detach_contact' THEN
+  DELETE FROM dalil_loyalty_internal.contact_links WHERE card_id=p_card AND contact_id=p_source AND entreprise_id=p_business;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Lien introuvable'; END IF;
+  RETURN jsonb_build_object('linked',false);
+ ELSIF p_operation IN ('attest_order','revoke_order') THEN
+  -- Same card-first order as the QR path. Do not wait on a concurrently locked source.
+  SELECT * INTO o FROM public.dalil_boutique_customer_orders WHERE id=p_source AND entreprise_id=p_business FOR UPDATE NOWAIT;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  SELECT * INTO l FROM dalil_loyalty_internal.order_links WHERE order_id=p_source FOR UPDATE NOWAIT;
+  IF p_operation='attest_order' THEN
+   IF NOT dalil_loyalty_internal.eligible_source(o) THEN RAISE EXCEPTION 'Commande non admissible'; END IF;
+   IF l.order_id IS NOT NULL THEN
+    IF l.card_id IS DISTINCT FROM p_card OR l.revoked_at IS NOT NULL OR NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_attestations WHERE order_id=p_source AND revoked_at IS NULL) THEN RAISE EXCEPTION 'Source deja reservee'; END IF;
+    RETURN jsonb_build_object('attested',true,'replayed',true);
+   END IF;
+   IF EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes WHERE order_id=p_source) THEN RAISE EXCEPTION 'Source deja reservee'; END IF;
+   INSERT INTO dalil_loyalty_internal.order_links(order_id,card_id) VALUES(p_source,p_card);
+   INSERT INTO dalil_loyalty_internal.source_attestations(order_id,actor) VALUES(p_source,auth.uid());
+   RETURN jsonb_build_object('attested',true,'replayed',false);
+  END IF;
+  IF l.order_id IS NULL OR l.card_id IS DISTINCT FROM p_card OR l.revoked_at IS NOT NULL
+   OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits WHERE order_id=p_source)
+   OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_receipts WHERE order_id=p_source)
+   OR NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_attestations WHERE order_id=p_source AND revoked_at IS NULL) THEN RAISE EXCEPTION 'Source non revocable'; END IF;
+  UPDATE dalil_loyalty_internal.order_links SET revoked_at=now() WHERE order_id=p_source;
+  UPDATE dalil_loyalty_internal.source_attestations SET revoked_at=now(),revoked_by=auth.uid() WHERE order_id=p_source;
+  RETURN jsonb_build_object('attested',false);
+ END IF;
+ RAISE EXCEPTION 'Refus';
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_sources(text,text,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_sources(text,text,uuid,uuid,boolean) TO authenticated;
+
+-- ===== Source recette 4M =====
+-- Local candidate: bounded keyset pagination. No production migration.
+
+CREATE FUNCTION public.dalil_loyalty_pilot_page(p_business text,p_list text,p_card uuid,p_after uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c public.dalil_sales_loyalty_cards; items jsonb; next_id text;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_list IN ('cards','card') THEN
+  IF (p_list='cards' AND p_card IS NOT NULL) OR (p_list='card' AND (p_card IS NULL OR p_after IS NOT NULL)) THEN RAISE EXCEPTION 'Refus'; END IF;
+  SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (
+   SELECT a.id,left(a.customer_label,120) AS label FROM public.dalil_sales_loyalty_cards a
+   JOIN dalil_loyalty_internal.advanced_rules r ON r.card_id=a.id
+   JOIN dalil_loyalty_internal.card_modes m ON m.card_id=a.id AND m.mode='advanced'
+   JOIN public.dalil_sales_programs p ON p.id=a.program_id AND p.entreprise_id=a.entreprise_id AND p.active AND p.kind='loyalty'
+   JOIN public.entreprise e ON e.id=a.entreprise_id AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie'
+   WHERE a.entreprise_id=p_business AND a.archived_at IS NULL AND (p_card IS NULL OR a.id=p_card) AND (p_after IS NULL OR a.id>p_after)
+   ORDER BY a.id LIMIT 31
+  ) x;
+ ELSIF p_list='programs' THEN
+  IF p_card IS NOT NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+  SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (
+   SELECT p.id,left(p.title,120) AS label FROM public.dalil_sales_programs p JOIN public.entreprise e ON e.id=p.entreprise_id
+   WHERE p.entreprise_id=p_business AND p.active AND p.kind='loyalty' AND nullif(btrim(p.title),'') IS NOT NULL AND nullif(btrim(p.description),'') IS NOT NULL
+   AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie' AND (p_after IS NULL OR p.id>p_after) ORDER BY p.id LIMIT 31
+  ) x;
+ ELSIF p_list IN ('contacts','available','orders') THEN
+  IF p_card IS NULL OR NOT EXISTS(SELECT 1 FROM public.dalil_sales_loyalty_cards WHERE id=p_card AND entreprise_id=p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+  c:=dalil_loyalty_internal.advanced_authorize(p_card);
+  IF c.entreprise_id IS DISTINCT FROM p_business THEN RAISE EXCEPTION 'Refus'; END IF;
+  IF p_list='contacts' THEN
+   SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (
+    SELECT d.id,left(d.name,120) AS label FROM public.dalil_business_connect_contacts d
+    LEFT JOIN dalil_loyalty_internal.contact_links lk ON lk.contact_id=d.id AND lk.program_id=c.program_id
+    WHERE d.scope_id=p_business AND d.kind='client' AND (lk.card_id IS NULL OR lk.card_id=p_card) AND (p_after IS NULL OR d.id>p_after) ORDER BY d.id LIMIT 31
+   ) x;
+  ELSIF p_list='available' THEN
+   SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (
+    SELECT q.id,left(q.customer_name,120) AS customer,left(q.product_title,120) AS product,q.amount_total AS amount,q.created_at
+    FROM public.dalil_boutique_customer_orders q WHERE q.entreprise_id=p_business AND dalil_loyalty_internal.eligible_source(q)
+    AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes s WHERE s.order_id=q.id) AND (p_after IS NULL OR q.id>p_after) ORDER BY q.id LIMIT 31
+   ) x;
+  ELSE
+   SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (
+    SELECT q.id,left(coalesce(q.customer_name,'')||' - '||coalesce(q.product_title,'')||' - '||q.amount_total::text||' DT',120) AS label
+    FROM public.dalil_boutique_customer_orders q JOIN dalil_loyalty_internal.order_links l ON l.order_id=q.id AND l.card_id=p_card AND l.revoked_at IS NULL
+    JOIN dalil_loyalty_internal.source_purposes s ON s.order_id=q.id AND s.purpose='loyalty'
+    WHERE q.entreprise_id=p_business AND dalil_loyalty_internal.eligible_source(q) AND (p_after IS NULL OR q.id>p_after)
+    AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits a WHERE a.order_id=q.id)
+    AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_receipts a WHERE a.order_id=q.id)
+    ORDER BY q.id LIMIT 31
+   ) x;
+  END IF;
+ ELSE RAISE EXCEPTION 'Refus'; END IF;
+ IF jsonb_array_length(items)>30 THEN next_id:=items->29->>'id'; items:=items-30; END IF;
+ RETURN jsonb_build_object('items',items,'next',next_id);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_page(text,text,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_page(text,text,uuid,uuid) TO authenticated;
+-- Keep page eligibility and the locked credit path consistent even if the UI is stale.
+DO $$
+DECLARE definition text; needle text:='OR o.merchant_removed_at IS NOT NULL THEN RAISE EXCEPTION ''Commande non admissible'''; revised text;
+BEGIN
+ definition:=pg_get_functiondef('dalil_loyalty_internal.advanced_purchase(uuid,uuid)'::regprocedure);
+ IF (length(definition)-length(replace(definition,needle,'')))/length(needle)<>1 THEN RAISE EXCEPTION 'Source de credit inattendue'; END IF;
+ revised:=replace(definition,needle,'OR o.merchant_removed_at IS NOT NULL OR o.archived_at IS NOT NULL THEN RAISE EXCEPTION ''Commande non admissible''');
+ EXECUTE revised;
+END $$;
+
+-- ===== Source recette 5A =====
+-- Local candidate only. No rewards, financial operation or outbound message.
+
+CREATE TABLE dalil_loyalty_internal.referrals (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL,
+ referrer_card uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id),
+ referred_card uuid NOT NULL REFERENCES dalil_loyalty_internal.advanced_rules(card_id),
+ referrer_contact uuid NOT NULL, referred_contact uuid NOT NULL,
+ actor uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','qualified','cancelled')),
+ qualified_order uuid UNIQUE REFERENCES dalil_loyalty_internal.advanced_credits(order_id),
+ qualified_at timestamptz, cancelled_at timestamptz,
+ UNIQUE(entreprise_id,request_id), UNIQUE(entreprise_id,referred_contact), UNIQUE(referred_card),
+ CHECK(referrer_card<>referred_card AND referrer_contact<>referred_contact),
+ CHECK((state='qualified')=(qualified_order IS NOT NULL AND qualified_at IS NOT NULL)),
+ CHECK((state='cancelled')=(cancelled_at IS NOT NULL))
+);
+ALTER TABLE dalil_loyalty_internal.referrals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.referrals FROM PUBLIC,anon,authenticated,service_role;
+-- Historical credit currently backed by an eligible payment. Archiving an order
+-- flags it for review in this projection, not as a financial refund.
+CREATE FUNCTION dalil_loyalty_internal.referral_credit_valid(p_order uuid,p_card uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits x
+ JOIN public.dalil_sales_loyalty_cards c ON c.id=x.card_id
+ JOIN public.dalil_boutique_customer_orders o ON o.id=x.order_id AND o.entreprise_id=c.entreprise_id
+ JOIN dalil_loyalty_internal.order_links l ON l.order_id=x.order_id AND l.card_id=x.card_id AND l.revoked_at IS NULL
+ JOIN dalil_loyalty_internal.source_purposes s ON s.order_id=x.order_id AND s.purpose='loyalty'
+ WHERE x.order_id=p_order AND x.card_id=p_card AND dalil_loyalty_internal.eligible_source(o)
+ AND o.amount_total=x.amount_minor::numeric/1000
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_refunds f WHERE f.order_id=x.order_id))
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.referral_credit_valid(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.referral_contacts_match(p_business text,p_card uuid,p_contact uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM dalil_loyalty_internal.contact_links l JOIN public.dalil_business_connect_contacts d ON d.id=l.contact_id
+ WHERE l.card_id=p_card AND l.contact_id=p_contact AND l.entreprise_id=p_business AND d.scope_id=p_business AND d.kind='client')
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.referral_contacts_match(text,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_loyalty_pilot_referral(p_business text,p_operation text,p_reference uuid,p_referrer uuid,p_referred uuid,p_confirm boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r dalil_loyalty_internal.referrals; a public.dalil_sales_loyalty_cards; b public.dalil_sales_loyalty_cards; ac uuid; bc uuid; x record;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) OR p_operation IS NULL OR p_reference IS NULL OR p_confirm IS DISTINCT FROM true THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='invite' THEN
+  IF p_referrer IS NULL OR p_referred IS NULL OR p_referrer=p_referred THEN RAISE EXCEPTION 'Cartes invalides'; END IF;
+ ELSE
+  IF p_operation NOT IN ('qualify','cancel') OR p_referrer IS NOT NULL OR p_referred IS NOT NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+  SELECT * INTO r FROM dalil_loyalty_internal.referrals WHERE id=p_reference AND entreprise_id=p_business;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  p_referrer:=r.referrer_card; p_referred:=r.referred_card;
+ END IF;
+ -- Ordered card locks; fail rather than wait behind another operation.
+ PERFORM 1 FROM public.dalil_sales_loyalty_cards WHERE id IN (p_referrer,p_referred) AND entreprise_id=p_business ORDER BY id FOR UPDATE NOWAIT;
+ IF (SELECT count(*) FROM public.dalil_sales_loyalty_cards WHERE id IN (p_referrer,p_referred) AND entreprise_id=p_business)<>2 THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='cancel' THEN
+  SELECT * INTO STRICT r FROM dalil_loyalty_internal.referrals WHERE id=p_reference AND entreprise_id=p_business FOR UPDATE;
+  IF r.state='cancelled' THEN RETURN jsonb_build_object('id',r.id,'state',r.state,'replayed',true); END IF;
+  IF r.state<>'pending' THEN RAISE EXCEPTION 'Parrainage deja qualifie'; END IF;
+  UPDATE dalil_loyalty_internal.referrals SET state='cancelled',cancelled_at=clock_timestamp() WHERE id=r.id;
+  RETURN jsonb_build_object('id',r.id,'state','cancelled','replayed',false);
+ END IF;
+ a:=dalil_loyalty_internal.advanced_authorize(p_referrer); b:=dalil_loyalty_internal.advanced_authorize(p_referred);
+ IF a.program_id IS DISTINCT FROM b.program_id THEN RAISE EXCEPTION 'Programmes distincts'; END IF;
+ IF p_operation='invite' THEN
+  SELECT * INTO r FROM dalil_loyalty_internal.referrals WHERE entreprise_id=p_business AND request_id=p_reference FOR UPDATE;
+  IF FOUND THEN
+   IF r.actor<>auth.uid() OR r.referrer_card<>p_referrer OR r.referred_card<>p_referred THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+   RETURN jsonb_build_object('id',r.id,'state',r.state,'replayed',true);
+  END IF;
+ ELSE
+  SELECT * INTO STRICT r FROM dalil_loyalty_internal.referrals WHERE id=p_reference AND entreprise_id=p_business FOR UPDATE;
+  IF r.state='cancelled' THEN RAISE EXCEPTION 'Parrainage annule'; END IF;
+ END IF;
+ SELECT contact_id INTO ac FROM dalil_loyalty_internal.contact_links WHERE card_id=p_referrer FOR SHARE;
+ SELECT contact_id INTO bc FROM dalil_loyalty_internal.contact_links WHERE card_id=p_referred FOR SHARE;
+ IF ac IS NULL OR bc IS NULL OR ac=bc THEN RAISE EXCEPTION 'Contacts distincts requis'; END IF;
+ PERFORM 1 FROM public.dalil_business_connect_contacts WHERE id IN (ac,bc) AND scope_id=p_business AND kind='client' ORDER BY id FOR SHARE NOWAIT;
+ IF NOT dalil_loyalty_internal.referral_contacts_match(p_business,p_referrer,ac) OR NOT dalil_loyalty_internal.referral_contacts_match(p_business,p_referred,bc) THEN RAISE EXCEPTION 'Contact indisponible'; END IF;
+ IF p_operation='qualify' AND (ac<>r.referrer_contact OR bc<>r.referred_contact) THEN RAISE EXCEPTION 'Rapprochement contact requis'; END IF;
+ IF dalil_loyalty_internal.advanced_review(p_referrer) OR dalil_loyalty_internal.advanced_review(p_referred) THEN RAISE EXCEPTION 'Rapprochement requis'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits t WHERE t.card_id=p_referrer AND dalil_loyalty_internal.referral_credit_valid(t.order_id,t.card_id)) THEN RAISE EXCEPTION 'Parrain sans achat valide'; END IF;
+ IF p_operation='invite' THEN
+  IF EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits t WHERE t.card_id=p_referred) OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.order_links t WHERE t.card_id=p_referred) THEN RAISE EXCEPTION 'Carte filleule deja utilisee'; END IF;
+  INSERT INTO dalil_loyalty_internal.referrals(entreprise_id,request_id,referrer_card,referred_card,referrer_contact,referred_contact,actor)
+  VALUES(p_business,p_reference,p_referrer,p_referred,ac,bc,auth.uid()) RETURNING * INTO r;
+  RETURN jsonb_build_object('id',r.id,'state',r.state,'replayed',false);
+ END IF;
+ -- First recorded purchase, not a claim that the person never shopped here.
+ SELECT t.order_id,t.created_at,o.created_at AS ordered_at,o.payment_verified_at INTO x
+ FROM dalil_loyalty_internal.advanced_credits t JOIN public.dalil_boutique_customer_orders o ON o.id=t.order_id
+ WHERE t.card_id=p_referred ORDER BY t.created_at,t.order_id LIMIT 1 FOR SHARE OF o;
+ IF NOT FOUND OR x.created_at<r.created_at OR x.ordered_at<r.created_at OR x.payment_verified_at<r.created_at
+ OR NOT dalil_loyalty_internal.referral_credit_valid(x.order_id,p_referred) THEN RAISE EXCEPTION 'Premier achat non admissible'; END IF;
+ IF r.state='qualified' THEN
+  IF r.qualified_order<>x.order_id THEN RAISE EXCEPTION 'Rapprochement requis'; END IF;
+  RETURN jsonb_build_object('id',r.id,'state',r.state,'replayed',true);
+ END IF;
+ UPDATE dalil_loyalty_internal.referrals SET state='qualified',qualified_order=x.order_id,qualified_at=clock_timestamp() WHERE id=r.id;
+ RETURN jsonb_build_object('id',r.id,'state','qualified','replayed',false);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_referral(text,text,uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_referral(text,text,uuid,uuid,uuid,boolean) TO authenticated;
+-- Read-only professional projection, historical dates and current proof distinguished.
+CREATE FUNCTION public.dalil_loyalty_pilot_statistics(p_business text,p_from timestamptz,p_to timestamptz) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE result jsonb;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) OR p_from IS NULL OR p_to IS NULL OR NOT isfinite(p_from) OR NOT isfinite(p_to) OR p_to<=p_from OR p_to-p_from>interval '366 days' THEN RAISE EXCEPTION 'Refus'; END IF;
+ WITH credits AS (
+  SELECT x.*,dalil_loyalty_internal.referral_credit_valid(x.order_id,x.card_id) AS valid,(f.outcome='reversed' AND dalil_loyalty_internal.is_advanced_full_refund(x.order_id,x.card_id)) AS reversed_valid
+  FROM dalil_loyalty_internal.advanced_credits x JOIN public.dalil_sales_loyalty_cards c ON c.id=x.card_id
+  LEFT JOIN dalil_loyalty_internal.advanced_refunds f ON f.order_id=x.order_id
+  WHERE c.entreprise_id=p_business AND x.created_at>=p_from AND x.created_at<p_to
+ ), totals AS (
+  SELECT count(*) AS credited_purchases,coalesce(sum(amount_minor),0) AS credited_amount_minor,
+   count(*) FILTER(WHERE valid) AS verified_purchases,coalesce(sum(amount_minor) FILTER(WHERE valid),0) AS verified_amount_minor,
+   count(*) FILTER(WHERE NOT valid AND reversed_valid IS TRUE) AS reversed_credits,
+   count(*) FILTER(WHERE NOT valid AND reversed_valid IS NOT TRUE) AS review_credits
+  FROM credits
+ ) SELECT to_jsonb(totals) INTO result FROM totals;
+ RETURN result||jsonb_build_object('currency','TND','minor_per_unit',1000,
+ 'advanced_cards_current',(SELECT count(*) FROM dalil_loyalty_internal.advanced_rules a JOIN public.dalil_sales_loyalty_cards c ON c.id=a.card_id WHERE c.entreprise_id=p_business AND c.archived_at IS NULL),
+ 'rewards_delivered',(SELECT count(*) FROM dalil_loyalty_internal.advanced_rewards a WHERE a.entreprise_id=p_business AND a.created_at>=p_from AND a.created_at<p_to),
+ 'referrals_created',(SELECT count(*) FROM dalil_loyalty_internal.referrals a WHERE a.entreprise_id=p_business AND a.created_at>=p_from AND a.created_at<p_to),
+ 'referrals_qualified_history',(SELECT count(*) FROM dalil_loyalty_internal.referrals a WHERE a.entreprise_id=p_business AND a.qualified_at>=p_from AND a.qualified_at<p_to),
+ 'referrals_qualified_current_proof',(SELECT count(*) FROM dalil_loyalty_internal.referrals a WHERE a.entreprise_id=p_business AND a.qualified_at>=p_from AND a.qualified_at<p_to AND dalil_loyalty_internal.referral_credit_valid(a.qualified_order,a.referred_card) AND dalil_loyalty_internal.referral_contacts_match(p_business,a.referrer_card,a.referrer_contact) AND dalil_loyalty_internal.referral_contacts_match(p_business,a.referred_card,a.referred_contact) AND EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits t WHERE t.card_id=a.referrer_card AND dalil_loyalty_internal.referral_credit_valid(t.order_id,t.card_id))));
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_statistics(text,timestamptz,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_statistics(text,timestamptz,timestamptz) TO authenticated;
+
+-- ===== Source recette 5B =====
+-- Candidate only. Manual non-monetary perks, private segment projection, no message sending.
+
+CREATE TABLE dalil_loyalty_internal.referral_perk_settings (
+ entreprise_id text PRIMARY KEY REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ label text NOT NULL CHECK(char_length(btrim(label)) BETWEEN 1 AND 120),
+ updated_by uuid NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE dalil_loyalty_internal.referral_perk_deliveries (
+ referral_id uuid PRIMARY KEY REFERENCES dalil_loyalty_internal.referrals(id) ON DELETE RESTRICT,
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id) ON DELETE RESTRICT,
+ label text NOT NULL CHECK(char_length(btrim(label)) BETWEEN 1 AND 120),
+ actor uuid NOT NULL, delivered_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE dalil_loyalty_internal.referral_perk_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dalil_loyalty_internal.referral_perk_deliveries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.referral_perk_settings,dalil_loyalty_internal.referral_perk_deliveries FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.referral_proof(p_id uuid,p_business text) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM dalil_loyalty_internal.referrals r
+ WHERE r.id=p_id AND r.entreprise_id=p_business AND r.state='qualified'
+ AND (SELECT count(*) FROM public.dalil_sales_loyalty_cards c JOIN public.dalil_sales_programs p ON p.id=c.program_id AND p.active AND p.entreprise_id=c.entreprise_id WHERE c.id IN (r.referrer_card,r.referred_card) AND c.entreprise_id=p_business AND c.archived_at IS NULL)=2
+ AND dalil_loyalty_internal.referral_credit_valid(r.qualified_order,r.referred_card)
+ AND dalil_loyalty_internal.referral_contacts_match(p_business,r.referrer_card,r.referrer_contact)
+ AND dalil_loyalty_internal.referral_contacts_match(p_business,r.referred_card,r.referred_contact)
+ AND EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits x WHERE x.card_id=r.referrer_card AND dalil_loyalty_internal.referral_credit_valid(x.order_id,x.card_id))
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.advanced_credits x WHERE x.card_id IN (r.referrer_card,r.referred_card) AND NOT dalil_loyalty_internal.referral_credit_valid(x.order_id,x.card_id)))
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.referral_proof(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.commercial_contacts(p_business text) RETURNS TABLE(id uuid,label text,segment text) LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT d.id,left(d.name,120),CASE WHEN max(x.created_at) IS NULL THEN 'no_purchase'
+ WHEN max(x.created_at)>=statement_timestamp()-interval '30 days' THEN 'recent'
+ WHEN max(x.created_at)<statement_timestamp()-interval '90 days' THEN 'inactive' ELSE 'other' END
+ FROM public.dalil_business_connect_contacts d JOIN dalil_loyalty_internal.contact_links l ON l.contact_id=d.id AND l.entreprise_id=d.scope_id
+ JOIN public.dalil_sales_loyalty_cards c ON c.id=l.card_id AND c.entreprise_id=d.scope_id AND c.archived_at IS NULL
+ JOIN dalil_loyalty_internal.advanced_rules a ON a.card_id=c.id
+ JOIN public.dalil_sales_programs p ON p.id=c.program_id AND p.active AND p.entreprise_id=d.scope_id AND p.kind='loyalty'
+ LEFT JOIN dalil_loyalty_internal.advanced_credits x ON x.card_id=c.id AND dalil_loyalty_internal.referral_credit_valid(x.order_id,x.card_id)
+ WHERE d.scope_id=p_business AND d.kind='client' AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.contact_links l2 JOIN dalil_loyalty_internal.advanced_credits y ON y.card_id=l2.card_id WHERE l2.contact_id=d.id AND l2.entreprise_id=p_business AND NOT dalil_loyalty_internal.referral_credit_valid(y.order_id,y.card_id))
+ GROUP BY d.id,d.name
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.commercial_contacts(text) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_loyalty_pilot_commercial(p_business text,p_operation text,p_reference uuid,p_after uuid,p_text text,p_confirm boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE items jsonb; next_id text; refrow dalil_loyalty_internal.referrals; perk text; prior dalil_loyalty_internal.referral_perk_deliveries;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) OR NOT EXISTS(SELECT 1 FROM public.entreprise e WHERE e.id=p_business AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie') THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF p_operation='settings' AND p_reference IS NULL AND p_after IS NULL AND p_text IS NULL AND p_confirm IS FALSE THEN
+  RETURN jsonb_build_object('label',(SELECT label FROM dalil_loyalty_internal.referral_perk_settings WHERE entreprise_id=p_business));
+ ELSIF p_operation='configure' AND p_reference IS NULL AND p_after IS NULL AND p_confirm IS TRUE AND p_text=btrim(p_text) AND char_length(p_text) BETWEEN 1 AND 120 THEN
+  INSERT INTO dalil_loyalty_internal.referral_perk_settings(entreprise_id,label,updated_by) VALUES(p_business,p_text,auth.uid())
+  ON CONFLICT(entreprise_id) DO UPDATE SET label=excluded.label,updated_by=excluded.updated_by,updated_at=clock_timestamp();
+  RETURN jsonb_build_object('label',p_text);
+ ELSIF p_operation='referrals' AND p_reference IS NULL AND p_text IS NULL AND p_confirm IS FALSE THEN
+  SELECT coalesce(jsonb_agg(q ORDER BY q.id),'[]'::jsonb) INTO items FROM (
+   SELECT r.id,r.state,left(a.customer_label,120) AS referrer,left(b.customer_label,120) AS referred,
+   dalil_loyalty_internal.referral_proof(r.id,p_business) AS proof,d.label AS delivered_label
+   FROM dalil_loyalty_internal.referrals r JOIN public.dalil_sales_loyalty_cards a ON a.id=r.referrer_card AND a.entreprise_id=p_business
+   JOIN public.dalil_sales_loyalty_cards b ON b.id=r.referred_card AND b.entreprise_id=p_business
+   LEFT JOIN dalil_loyalty_internal.referral_perk_deliveries d ON d.referral_id=r.id AND d.entreprise_id=p_business
+   WHERE r.entreprise_id=p_business AND (p_after IS NULL OR r.id>p_after) ORDER BY r.id LIMIT 31
+  ) q;
+ ELSIF p_operation='segment' AND p_reference IS NULL AND p_text IN ('recent','inactive','no_purchase','other') AND p_confirm IS FALSE THEN
+  SELECT coalesce(jsonb_agg(q ORDER BY q.id),'[]'::jsonb) INTO items FROM (SELECT id,label FROM dalil_loyalty_internal.commercial_contacts(p_business) WHERE segment=p_text AND (p_after IS NULL OR id>p_after) ORDER BY id LIMIT 31) q;
+ ELSIF p_operation='deliver' AND p_reference IS NOT NULL AND p_after IS NULL AND p_text=btrim(p_text) AND char_length(p_text) BETWEEN 1 AND 120 AND p_confirm IS TRUE THEN
+  SELECT * INTO refrow FROM dalil_loyalty_internal.referrals WHERE id=p_reference AND entreprise_id=p_business;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  PERFORM 1 FROM public.dalil_sales_loyalty_cards WHERE id IN (refrow.referrer_card,refrow.referred_card) AND entreprise_id=p_business ORDER BY id FOR UPDATE NOWAIT;
+  SELECT * INTO STRICT refrow FROM dalil_loyalty_internal.referrals WHERE id=p_reference AND entreprise_id=p_business FOR UPDATE;
+  SELECT * INTO prior FROM dalil_loyalty_internal.referral_perk_deliveries WHERE referral_id=refrow.id;
+  IF FOUND THEN IF prior.label IS DISTINCT FROM p_text THEN RAISE EXCEPTION 'Avantage different'; END IF; RETURN jsonb_build_object('label',prior.label,'replayed',true); END IF;
+  PERFORM 1 FROM public.dalil_business_connect_contacts WHERE id IN (refrow.referrer_contact,refrow.referred_contact) ORDER BY id FOR SHARE NOWAIT;
+  PERFORM 1 FROM public.dalil_boutique_customer_orders WHERE id IN (SELECT order_id FROM dalil_loyalty_internal.advanced_credits WHERE card_id IN (refrow.referrer_card,refrow.referred_card)) ORDER BY id FOR SHARE NOWAIT;
+  IF NOT dalil_loyalty_internal.referral_proof(refrow.id,p_business) THEN RAISE EXCEPTION 'Preuve insuffisante'; END IF;
+  PERFORM dalil_loyalty_internal.advanced_authorize(refrow.referrer_card);
+  PERFORM dalil_loyalty_internal.advanced_authorize(refrow.referred_card);
+  SELECT label INTO perk FROM dalil_loyalty_internal.referral_perk_settings WHERE entreprise_id=p_business FOR SHARE;
+  IF NOT FOUND OR perk IS DISTINCT FROM p_text THEN RAISE EXCEPTION 'Avantage modifie ou non configure'; END IF;
+  INSERT INTO dalil_loyalty_internal.referral_perk_deliveries(referral_id,entreprise_id,label,actor) VALUES(refrow.id,p_business,perk,auth.uid());
+  RETURN jsonb_build_object('label',perk,'replayed',false);
+ ELSE RAISE EXCEPTION 'Refus'; END IF;
+ IF jsonb_array_length(items)>30 THEN next_id:=items->29->>'id';items:=items-30; END IF;
+ RETURN jsonb_build_object('items',items,'next',next_id);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_commercial(text,text,uuid,uuid,text,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_commercial(text,text,uuid,uuid,text,boolean) TO authenticated;
+-- Check that chosen contacts still belong to the segment before handing off to existing draft RPC.
+CREATE FUNCTION public.dalil_loyalty_pilot_draft_check(p_business text,p_segment text,p_contacts uuid[]) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) OR NOT EXISTS(SELECT 1 FROM public.entreprise e WHERE e.id=p_business AND e.approved AND e.statut_publication='Publié' AND e.statut_validation='publie') OR p_segment IS NULL OR p_segment NOT IN ('recent','inactive','no_purchase','other') OR coalesce(cardinality(p_contacts),0) NOT BETWEEN 1 AND 30 OR array_position(p_contacts,NULL) IS NOT NULL THEN RAISE EXCEPTION 'Refus'; END IF;
+ IF (SELECT count(*) FROM dalil_loyalty_internal.commercial_contacts(p_business) WHERE segment=p_segment AND id=ANY(p_contacts))<>cardinality(p_contacts) THEN RAISE EXCEPTION 'Selection indisponible'; END IF;
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_draft_check(text,text,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_draft_check(text,text,uuid[]) TO authenticated;
+
+-- ===== Source recette 6 =====
+-- Local candidate only; no hosted migration or financial execution.
+
+ALTER TABLE dalil_loyalty_internal.source_purposes DROP CONSTRAINT source_purposes_purpose_check;
+ALTER TABLE dalil_loyalty_internal.source_purposes ADD CHECK(purpose IN ('loyalty','gift','pack'));
+-- Metadata for new issues. Gift balance remains solely in the historical gift table.
+CREATE TABLE dalil_loyalty_internal.benefit_issues(
+ id uuid PRIMARY KEY, entreprise_id text NOT NULL REFERENCES public.entreprise(id),
+ request_id uuid NOT NULL, actor uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('gift','pack','coupon')),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ contact_id uuid NOT NULL, order_id uuid UNIQUE REFERENCES public.dalil_boutique_customer_orders(id),
+ program_id uuid, initial_units bigint NOT NULL CHECK(initial_units BETWEEN 1 AND 1000000000),
+ paid_minor bigint NOT NULL CHECK(paid_minor BETWEEN 0 AND 1000000000),
+ created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(entreprise_id,request_id),
+ CHECK((kind='gift' AND program_id IS NOT NULL AND order_id IS NOT NULL AND initial_units=paid_minor AND paid_minor>0)
+ OR (kind='pack' AND program_id IS NULL AND order_id IS NOT NULL AND initial_units<=1000 AND paid_minor>0)
+ OR (kind='coupon' AND program_id IS NULL AND order_id IS NULL AND initial_units=1 AND paid_minor=0))
+);
+CREATE TABLE dalil_loyalty_internal.benefit_uses(
+ entreprise_id text NOT NULL REFERENCES public.entreprise(id), request_id uuid NOT NULL,
+ benefit_id uuid NOT NULL REFERENCES dalil_loyalty_internal.benefit_issues(id), actor uuid NOT NULL,
+ units bigint NOT NULL CHECK(units>0), remaining bigint NOT NULL CHECK(remaining>=0),
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(entreprise_id,request_id)
+);
+ALTER TABLE dalil_loyalty_internal.benefit_issues ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dalil_loyalty_internal.benefit_uses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.benefit_issues,dalil_loyalty_internal.benefit_uses FROM PUBLIC,anon,authenticated,service_role;
+-- Source must still be valid. A lost proof suspends use; never erase the journal or refund money.
+CREATE FUNCTION dalil_loyalty_internal.benefit_proof(b dalil_loyalty_internal.benefit_issues) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT CASE WHEN (b).kind='coupon' THEN true ELSE EXISTS(
+ SELECT 1 FROM public.dalil_boutique_customer_orders o JOIN dalil_loyalty_internal.source_purposes s ON s.order_id=o.id
+ WHERE o.id=(b).order_id AND o.entreprise_id=(b).entreprise_id AND s.purpose=(b).kind
+ AND dalil_loyalty_internal.eligible_source(o) AND o.amount_total*1000=(b).paid_minor
+ AND ((b).kind='pack' OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.gift_links l WHERE l.order_id=o.id AND l.card_id=(b).id AND l.revoked_at IS NULL))) END
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.benefit_proof(dalil_loyalty_internal.benefit_issues) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION dalil_loyalty_internal.benefit_projection(b dalil_loyalty_internal.benefit_issues) RETURNS jsonb LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT jsonb_build_object('id',(b).id,'kind',(b).kind,'label',(b).label,'initial',(b).initial_units,
+ 'remaining',CASE WHEN (b).kind='gift' THEN (SELECT (g.balance*1000)::bigint FROM public.dalil_sales_gift_cards g WHERE g.id=(b).id AND g.entreprise_id=(b).entreprise_id)
+ ELSE (b).initial_units-coalesce((SELECT sum(u.units) FROM dalil_loyalty_internal.benefit_uses u WHERE u.benefit_id=(b).id),0) END,
+ 'proof',dalil_loyalty_internal.benefit_proof(b))
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.benefit_projection(dalil_loyalty_internal.benefit_issues) FROM PUBLIC,anon,authenticated,service_role;
+-- One professional RPC; strict action-specific shape and current session. No service role grant.
+CREATE FUNCTION public.dalil_loyalty_pilot_benefits(p_business text,p_operation text,p_reference uuid,p_kind text,p_label text,p_contact uuid,p_order uuid,p_program uuid,p_units bigint,p_after uuid,p_confirm boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE b dalil_loyalty_internal.benefit_issues; old dalil_loyalty_internal.benefit_uses; o public.dalil_boutique_customer_orders; g public.dalil_sales_programs; contact_name text; j jsonb; items jsonb; next_id text; amount bigint:=0; v_id uuid; remaining bigint; u uuid:=auth.uid();
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) THEN RAISE EXCEPTION 'Refus'; END IF;
+ PERFORM 1 FROM public.entreprise WHERE id=p_business AND approved AND statut_publication='Publié' AND statut_validation='publie' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Commerce indisponible'; END IF;
+ IF p_operation IN ('list','contacts','orders','programs') THEN
+  IF p_confirm IS DISTINCT FROM false OR p_reference IS NOT NULL OR p_kind IS NOT NULL OR p_label IS NOT NULL OR p_contact IS NOT NULL OR p_order IS NOT NULL OR p_program IS NOT NULL OR p_units IS NOT NULL THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+  IF p_operation='list' THEN SELECT coalesce(jsonb_agg(dalil_loyalty_internal.benefit_projection(x.b) ORDER BY x.id),'[]'::jsonb) INTO items FROM (SELECT z AS b,z.id FROM dalil_loyalty_internal.benefit_issues z WHERE z.entreprise_id=p_business AND (p_after IS NULL OR z.id>p_after) ORDER BY z.id LIMIT 31) x;
+  ELSIF p_operation='contacts' THEN SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (SELECT c.id,left(c.name,120) label FROM public.dalil_business_connect_contacts c WHERE c.scope_id=p_business AND c.kind='client' AND (p_after IS NULL OR c.id>p_after) ORDER BY c.id LIMIT 31) x;
+  ELSIF p_operation='orders' THEN SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (SELECT q.id,left(q.customer_name||' - '||q.product_title,120) label,(q.amount_total*1000)::bigint AS amount FROM public.dalil_boutique_customer_orders q WHERE q.entreprise_id=p_business AND dalil_loyalty_internal.eligible_source(q) AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes s WHERE s.order_id=q.id) AND (p_after IS NULL OR q.id>p_after) ORDER BY q.id LIMIT 31) x;
+  ELSE SELECT coalesce(jsonb_agg(x ORDER BY x.id),'[]'::jsonb) INTO items FROM (SELECT p.id,left(p.title,120) label,(p.value*1000)::bigint AS amount FROM public.dalil_sales_programs p WHERE p.entreprise_id=p_business AND p.kind='gift_card' AND p.active AND p.value BETWEEN 0.001 AND 1000000 AND p.value=round(p.value,3) AND (p_after IS NULL OR p.id>p_after) ORDER BY p.id LIMIT 31) x;
+  END IF;
+  IF jsonb_array_length(items)>30 THEN next_id:=items->29->>'id'; items:=items-30; END IF;
+  RETURN jsonb_build_object('items',items,'next',next_id);
+ END IF;
+ IF p_confirm IS DISTINCT FROM true OR p_reference IS NULL OR p_after IS NOT NULL OR p_units IS NULL OR p_units NOT BETWEEN 1 AND 1000000000 THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+ IF p_operation='issue' THEN
+  IF p_kind IS NULL OR p_kind NOT IN ('gift','pack','coupon') OR p_label IS NULL OR length(btrim(p_label)) NOT BETWEEN 1 AND 120 OR p_contact IS NULL
+  OR (p_kind='gift' AND (p_order IS NULL OR p_program IS NULL)) OR (p_kind='pack' AND (p_order IS NULL OR p_program IS NOT NULL OR p_units>1000)) OR (p_kind='coupon' AND (p_order IS NOT NULL OR p_program IS NOT NULL OR p_units<>1)) THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('benefit-issue:'||p_business||':'||p_reference::text,0));
+  SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE entreprise_id=p_business AND request_id=p_reference;
+  IF FOUND THEN
+   IF b.actor<>u OR b.kind<>p_kind OR b.label<>btrim(p_label) OR b.contact_id<>p_contact OR b.order_id IS DISTINCT FROM p_order OR b.program_id IS DISTINCT FROM p_program OR b.initial_units<>p_units THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+   RETURN dalil_loyalty_internal.benefit_projection(b)||jsonb_build_object('replayed',true);
+  END IF;
+  SELECT name INTO contact_name FROM public.dalil_business_connect_contacts WHERE id=p_contact AND scope_id=p_business AND kind='client' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Contact indisponible'; END IF;
+  IF p_kind<>'coupon' THEN
+   SELECT * INTO o FROM public.dalil_boutique_customer_orders WHERE id=p_order AND entreprise_id=p_business FOR UPDATE;
+   IF NOT FOUND OR NOT dalil_loyalty_internal.eligible_source(o) OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.source_purposes WHERE order_id=p_order) THEN RAISE EXCEPTION 'Commande indisponible'; END IF;
+   amount:=(o.amount_total*1000)::bigint;
+  END IF;
+  v_id:=gen_random_uuid();
+  IF p_kind='gift' THEN
+   SELECT * INTO g FROM public.dalil_sales_programs WHERE id=p_program AND entreprise_id=p_business AND kind='gift_card' AND active FOR SHARE;
+   IF NOT FOUND OR g.value IS DISTINCT FROM o.amount_total OR amount<>p_units THEN RAISE EXCEPTION 'Valeur cadeau invalide'; END IF;
+   INSERT INTO public.dalil_sales_gift_cards(id,entreprise_id,program_id,recipient_label,face_value,balance,state) VALUES(v_id,p_business,p_program,left(contact_name,120),o.amount_total,o.amount_total,'pending');
+   INSERT INTO dalil_loyalty_internal.gift_links(order_id,card_id) VALUES(p_order,v_id);
+   PERFORM dalil_loyalty_internal.apply_gift(p_order,v_id,p_reference,'activate',0);
+  ELSIF p_kind='pack' THEN INSERT INTO dalil_loyalty_internal.source_purposes(order_id,purpose) VALUES(p_order,'pack'); END IF;
+  INSERT INTO dalil_loyalty_internal.benefit_issues(id,entreprise_id,request_id,actor,kind,label,contact_id,order_id,program_id,initial_units,paid_minor) VALUES(v_id,p_business,p_reference,u,p_kind,btrim(p_label),p_contact,p_order,p_program,p_units,amount) RETURNING * INTO b;
+  RETURN dalil_loyalty_internal.benefit_projection(b)||jsonb_build_object('replayed',false);
+ ELSIF p_operation='use' THEN
+  -- p_contact is the benefit ID for this action (not a contact); no other mutable source arguments.
+  IF p_contact IS NULL OR p_kind IS NOT NULL OR p_label IS NOT NULL OR p_order IS NOT NULL OR p_program IS NOT NULL THEN RAISE EXCEPTION 'Demande invalide'; END IF;
+  SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE id=p_contact AND entreprise_id=p_business;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+  -- Source first, then benefit; serialize concurrent consumption and payment change.
+  IF b.order_id IS NOT NULL THEN PERFORM 1 FROM public.dalil_boutique_customer_orders WHERE id=b.order_id FOR UPDATE; END IF;
+  SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE id=p_contact AND entreprise_id=p_business FOR UPDATE;
+  SELECT * INTO old FROM dalil_loyalty_internal.benefit_uses WHERE entreprise_id=p_business AND request_id=p_reference;
+  IF FOUND THEN
+   IF old.actor<>u OR old.benefit_id<>b.id OR old.units<>p_units THEN RAISE EXCEPTION 'Conflit de reference'; END IF;
+   RETURN dalil_loyalty_internal.benefit_projection(b)||jsonb_build_object('replayed',true);
+  END IF;
+  IF NOT dalil_loyalty_internal.benefit_proof(b) THEN RAISE EXCEPTION 'Preuve a verifier'; END IF;
+  remaining:=(dalil_loyalty_internal.benefit_projection(b)->>'remaining')::bigint;
+  IF remaining IS NULL OR p_units>remaining THEN RAISE EXCEPTION 'Solde insuffisant'; END IF;
+  IF b.kind='gift' THEN
+   j:=dalil_loyalty_internal.apply_gift(b.order_id,b.id,p_reference,'redeem',p_units::numeric/1000);
+   remaining:=(j->>'balance')::numeric*1000;
+  ELSE remaining:=remaining-p_units; END IF;
+  INSERT INTO dalil_loyalty_internal.benefit_uses VALUES(p_business,p_reference,b.id,u,p_units,remaining,now());
+  RETURN dalil_loyalty_internal.benefit_projection(b)||jsonb_build_object('replayed',false);
+ END IF;
+ RAISE EXCEPTION 'Demande invalide';
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_benefits(text,text,uuid,text,text,uuid,uuid,uuid,bigint,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_benefits(text,text,uuid,text,text,uuid,uuid,uuid,bigint,uuid,boolean) TO authenticated;
+-- Keep the existing public gift lookup for old cards. Managed gift lookup is suppressed
+-- when payment proof is lost or the pilot is closed. No client names are returned.
+ALTER FUNCTION public.dalil_sales_card_status(text,text,uuid) SET SCHEMA dalil_loyalty_internal;
+ALTER FUNCTION dalil_loyalty_internal.dalil_sales_card_status(text,text,uuid) RENAME TO legacy_card_status_core;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.legacy_card_status_core(text,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_sales_card_status(p_business text,p_kind text,p_code uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE b dalil_loyalty_internal.benefit_issues;
+BEGIN
+ IF p_kind='gift_card' THEN
+  SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE id=p_code AND kind='gift' AND entreprise_id=p_business;
+  IF FOUND AND (NOT dalil_loyalty_internal.benefit_proof(b) OR NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.pilot_scopes WHERE entreprise_id=p_business AND enabled)) THEN RETURN NULL; END IF;
+ END IF;
+ RETURN dalil_loyalty_internal.legacy_card_status_core(p_business,p_kind,p_code);
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_sales_card_status(text,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_sales_card_status(text,text,uuid) TO anon,authenticated;
+CREATE FUNCTION dalil_loyalty_internal.legacy_gift_visible(p_card uuid,p_business text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM public.professional_profile_access a WHERE a.entreprise_id=p_business AND a.user_id=auth.uid())
+ AND EXISTS(SELECT 1 FROM public.dalil_sales_gift_cards c WHERE c.id=p_card AND c.entreprise_id=p_business)
+ AND NOT EXISTS(SELECT 1 FROM dalil_loyalty_internal.gift_links l WHERE l.card_id=p_card)
+$$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.legacy_gift_visible(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION dalil_loyalty_internal.legacy_gift_visible(uuid,text) TO authenticated;
+ALTER POLICY "Gift owner read" ON public.dalil_sales_gift_cards USING(dalil_loyalty_internal.legacy_gift_visible(id,entreprise_id));
+
+-- ===== Source recette 8 =====
+-- Candidate only. Not a hosted migration. Client read-only benefit links.
+
+CREATE TABLE dalil_loyalty_internal.benefit_tokens (
+ token_hash bytea PRIMARY KEY CHECK(octet_length(token_hash)=32),
+ benefit_id uuid NOT NULL REFERENCES dalil_loyalty_internal.benefit_issues(id) ON DELETE RESTRICT,
+ issued_by uuid NOT NULL, issued_at timestamptz NOT NULL,
+ expires_at timestamptz NOT NULL, revoked_at timestamptz,
+ CHECK(expires_at>issued_at), CHECK(revoked_at IS NULL OR revoked_at>=issued_at)
+);
+CREATE UNIQUE INDEX benefit_tokens_current ON dalil_loyalty_internal.benefit_tokens(benefit_id) WHERE revoked_at IS NULL;
+ALTER TABLE dalil_loyalty_internal.benefit_tokens ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON dalil_loyalty_internal.benefit_tokens FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.dalil_loyalty_pilot_benefit_link(p_business text,p_benefit uuid,p_operation text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE b dalil_loyalty_internal.benefit_issues; t text; v_now timestamptz; v_exp timestamptz;
+BEGIN
+ IF NOT dalil_loyalty_internal.pilot_session(p_business) OR p_operation IS NULL OR p_operation NOT IN ('issue','revoke') THEN RAISE EXCEPTION 'Refus'; END IF;
+ SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE id=p_benefit AND entreprise_id=p_business FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Refus'; END IF;
+ v_now:=clock_timestamp();
+ IF p_operation='issue' THEN
+  IF NOT EXISTS(SELECT 1 FROM public.entreprise WHERE id=p_business AND approved AND statut_publication='Publié' AND statut_validation='publie') OR NOT dalil_loyalty_internal.benefit_proof(b) THEN RAISE EXCEPTION 'Avantage indisponible'; END IF;
+ END IF;
+ UPDATE dalil_loyalty_internal.benefit_tokens SET revoked_at=greatest(v_now,issued_at) WHERE benefit_id=b.id AND revoked_at IS NULL;
+ IF p_operation='revoke' THEN RETURN to_jsonb(true); END IF;
+ t:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-',''); v_exp:=v_now+interval '30 days';
+ INSERT INTO dalil_loyalty_internal.benefit_tokens(token_hash,benefit_id,issued_by,issued_at,expires_at) VALUES(sha256(convert_to(t,'UTF8')),b.id,auth.uid(),v_now,v_exp);
+ RETURN jsonb_build_object('token',t,'expires_at',v_exp);
+END $$;
+CREATE FUNCTION public.dalil_loyalty_pilot_benefit_read(p_business text,p_token text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE b dalil_loyalty_internal.benefit_issues; h bytea; v_id uuid; j jsonb;
+BEGIN
+ IF p_token IS NULL OR p_token !~ '^[0-9a-f]{64}$' OR NOT dalil_loyalty_internal.pilot_enabled(p_business) THEN RETURN NULL; END IF;
+ h:=sha256(convert_to(p_token,'UTF8'));
+ SELECT benefit_id INTO v_id FROM dalil_loyalty_internal.benefit_tokens WHERE token_hash=h AND revoked_at IS NULL AND expires_at>clock_timestamp();
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ SELECT * INTO b FROM dalil_loyalty_internal.benefit_issues WHERE id=v_id AND entreprise_id=p_business FOR SHARE;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ PERFORM 1 FROM dalil_loyalty_internal.benefit_tokens WHERE token_hash=h AND benefit_id=b.id AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM public.entreprise WHERE id=p_business AND approved AND statut_publication='Publié' AND statut_validation='publie') THEN RETURN NULL; END IF;
+ j:=dalil_loyalty_internal.benefit_projection(b);
+ RETURN jsonb_build_object('kind',b.kind,'currency','TND','initial',j->'initial','remaining',j->'remaining','proof',j->'proof');
+END $$;
+REVOKE ALL ON FUNCTION public.dalil_loyalty_pilot_benefit_link(text,uuid,text),public.dalil_loyalty_pilot_benefit_read(text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_benefit_link(text,uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.dalil_loyalty_pilot_benefit_read(text,text) TO service_role;
+CREATE FUNCTION dalil_loyalty_internal.revoke_benefit_links_on_close() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_scope text;
+BEGIN
+ IF TG_OP='DELETE' THEN v_scope:=OLD.entreprise_id;
+ ELSE IF NEW.enabled THEN RETURN NEW; END IF; v_scope:=NEW.entreprise_id; END IF;
+ UPDATE dalil_loyalty_internal.benefit_tokens t SET revoked_at=greatest(clock_timestamp(),t.issued_at) FROM dalil_loyalty_internal.benefit_issues b WHERE t.benefit_id=b.id AND b.entreprise_id=v_scope AND t.revoked_at IS NULL;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.revoke_benefit_links_on_close() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER loyalty_benefit_link_close AFTER UPDATE OR DELETE ON dalil_loyalty_internal.pilot_scopes FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.revoke_benefit_links_on_close();
+-- Managed new gifts use revocable tokens instead of their internal UUID.
+-- Existing non-managed gifts retain the old lookup behavior.
+CREATE OR REPLACE FUNCTION public.dalil_sales_card_status(p_business text,p_kind text,p_code uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF p_kind='gift_card' AND EXISTS(SELECT 1 FROM dalil_loyalty_internal.benefit_issues WHERE id=p_code AND kind='gift' AND entreprise_id=p_business) THEN RETURN NULL; END IF;
+ RETURN dalil_loyalty_internal.legacy_card_status_core(p_business,p_kind,p_code);
+END $$;
+
+-- ===== Verrou pilote classique valide 9/9 =====
+-- Candidate restriction: classical loyalty pilot only. Never apply without approval.
+CREATE FUNCTION dalil_loyalty_internal.block_new_benefit_issuance() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ RAISE EXCEPTION 'Emission de nouveaux avantages fermee: validation fiscale requise' USING ERRCODE='55000';
+END $$;
+REVOKE ALL ON FUNCTION dalil_loyalty_internal.block_new_benefit_issuance() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER pilot_classic_only BEFORE INSERT ON dalil_loyalty_internal.benefit_issues
+FOR EACH ROW EXECUTE FUNCTION dalil_loyalty_internal.block_new_benefit_issuance();
+
+-- PROPOSITION ACL: limitee aux nouveaux objets du chantier et aux anciens cores deplaces.
+-- Ne modifie pas les droits globaux, les tables natives, les roles ni les autres chantiers.
+DO $review_acl$
+DECLARE r record;
+BEGIN
+ FOR r IN
+  SELECT DISTINCT n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) args, a.grantee, pg_get_userbyid(a.grantee) role_name
+  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+  CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+  WHERE (n.nspname IN ('dalil_loyalty_internal') OR (n.nspname='public' AND left(p.proname,20)='dalil_loyalty_pilot_'))
+    AND a.grantee NOT IN (0,p.proowner) AND pg_get_userbyid(a.grantee) NOT IN ('anon','authenticated','service_role')
+ LOOP
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.%I(%s) FROM %I',r.nspname,r.proname,r.args,r.role_name);
+ END LOOP;
+ FOR r IN
+  SELECT DISTINCT n.nspname,c.relname,c.relkind,pg_get_userbyid(a.grantee) role_name
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault(CASE WHEN c.relkind='S' THEN 's'::"char" ELSE 'r'::"char" END,c.relowner))) a
+  WHERE n.nspname IN ('dalil_loyalty_internal') AND c.relkind IN ('r','p','v','m','S')
+    AND a.grantee NOT IN (0,c.relowner) AND pg_get_userbyid(a.grantee) NOT IN ('anon','authenticated','service_role')
+ LOOP
+  EXECUTE format('REVOKE ALL ON %s %I.%I FROM %I',CASE WHEN r.relkind='S' THEN 'SEQUENCE' ELSE 'TABLE' END,r.nspname,r.relname,r.role_name);
+ END LOOP;
+ FOR r IN
+  SELECT DISTINCT n.nspname,pg_get_userbyid(a.grantee) role_name
+  FROM pg_namespace n CROSS JOIN LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a
+  WHERE n.nspname IN ('dalil_loyalty_internal') AND a.grantee NOT IN (0,n.nspowner)
+    AND pg_get_userbyid(a.grantee) NOT IN ('anon','authenticated','service_role')
+ LOOP
+  EXECUTE format('REVOKE ALL ON SCHEMA %I FROM %I',r.nspname,r.role_name);
+ END LOOP;
+END $review_acl$;
+-- Ne jamais activer le pilote dans la migration de structure.
+DO $review_pilot$ BEGIN
+ IF EXISTS(SELECT 1 FROM dalil_loyalty_internal.pilot_scopes) THEN RAISE EXCEPTION 'Pilote non vide'; END IF;
+END $review_pilot$;
+
+-- Garde post-migration proposee: controle avant COMMIT, pilote toujours ferme.
+DO $release_postcheck$
+BEGIN
+ IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname='dalil_loyalty_internal')<>24 THEN RAISE EXCEPTION 'Inventaire des nouvelles tables different'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname='dalil_loyalty_internal' AND NOT c.relrowsecurity) THEN RAISE EXCEPTION 'RLS absente'; END IF;
+ IF (SELECT count(*) FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname='public' AND left(f.proname,20)='dalil_loyalty_pilot_')<>12 THEN RAISE EXCEPTION 'Inventaire RPC different'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname='public' AND left(f.proname,20)='dalil_loyalty_pilot_' AND (NOT f.prosecdef OR has_function_privilege('anon',f.oid,'EXECUTE') OR has_function_privilege('authenticated',f.oid,'EXECUTE') IS DISTINCT FROM (f.proname NOT IN ('dalil_loyalty_pilot_client','dalil_loyalty_pilot_benefit_read')) OR has_function_privilege('service_role',f.oid,'EXECUTE') IS DISTINCT FROM (f.proname IN ('dalil_loyalty_pilot_client','dalil_loyalty_pilot_benefit_read')))) THEN RAISE EXCEPTION 'Droits RPC differents'; END IF;
+ IF EXISTS(SELECT 1 FROM dalil_loyalty_internal.pilot_scopes) OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.benefit_issues) OR EXISTS(SELECT 1 FROM dalil_loyalty_internal.card_modes) THEN RAISE EXCEPTION 'Activation ou conversion inattendue'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='dalil_loyalty_internal' AND c.relname='benefit_issues' AND t.tgname='pilot_classic_only' AND t.tgenabled IN ('O','A') AND NOT t.tgisinternal) THEN RAISE EXCEPTION 'Verrou fiscal absent'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_roles r CROSS JOIN pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE r.rolname ~* 'whalesync' AND (n.nspname='dalil_loyalty_internal' OR (n.nspname='public' AND left(f.proname,20)='dalil_loyalty_pilot_')) AND has_function_privilege(r.oid,f.oid,'EXECUTE')) THEN RAISE EXCEPTION 'Acces Whalesync au nouveau moteur'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_programs t) a WHERE s.table_name='dalil_sales_programs' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_programs'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_loyalty_cards t) a WHERE s.table_name='dalil_sales_loyalty_cards' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_loyalty_cards'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_gift_cards t) a WHERE s.table_name='dalil_sales_gift_cards' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_gift_cards'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_operations t) a WHERE s.table_name='dalil_sales_operations' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_operations'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_loyalty_lookup_limits t) a WHERE s.table_name='dalil_sales_loyalty_lookup_limits' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_loyalty_lookup_limits'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_promo_sent t) a WHERE s.table_name='dalil_sales_promo_sent' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_promo_sent'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM loyalty_release_snapshot s CROSS JOIN (SELECT count(*) n,md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY md5(to_jsonb(t)::text)),'')) digest FROM public.dalil_sales_promo_subscriptions t) a WHERE s.table_name='dalil_sales_promo_subscriptions' AND s.row_count=a.n AND s.digest=a.digest) THEN RAISE EXCEPTION 'Donnees historiques changees: dalil_sales_promo_subscriptions'; END IF;
+END $release_postcheck$;
+ROLLBACK;

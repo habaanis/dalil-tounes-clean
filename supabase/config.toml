@@ -56,3 +56,7 @@ verify_jwt = false
 # Infrastructure flags default to false; manual acquisition is not implemented.
 [functions.dalil-business-communications-links]
 verify_jwt = false
+
+# Registration retry: private scheduler secret required in addition to the JWT.
+[functions.dalil-registration-airtable-retry-worker]
+verify_jwt = true
