@@ -1,0 +1,33 @@
+import type {BenefitView} from './benefitLinkProtocol.mjs';
+import type {Transport,Mode} from './protocol.mjs';
+export type Choice={id:string;label:string};
+export type CardForm={program:string;label:string;mode:Mode;target:number;step:number;points:number};
+export type OrderChoice={id:string;customer:string;product:string;amount:number;created_at:string};
+export type SourceAction='attach'|'detach'|'attest'|'withdraw';
+export type Page<T>={items:T[];next:string|null};
+export type ChoiceKind='cards'|'card'|'programs'|'contacts'|'orders';
+export type Segment='recent'|'inactive'|'no_purchase'|'other';
+export type Referral={id:string;state:'pending'|'qualified'|'cancelled';referrer:string;referred:string;proof:boolean;delivered_label:string|null};
+export type Statistics={currency:'TND';minor_per_unit:1000;credited_purchases:number;credited_amount_minor:number;verified_purchases:number;verified_amount_minor:number;reversed_credits:number;review_credits:number;advanced_cards_current:number;rewards_delivered:number;referrals_created:number;referrals_qualified_history:number;referrals_qualified_current_proof:number};
+export type BenefitKind='gift'|'pack'|'coupon';
+export type Benefit={id:string;kind:BenefitKind;label:string;initial:number;remaining:number;proof:boolean};
+export type BenefitRead={action:'list'|'contacts'|'orders'|'programs';reference:null;kind:null;label:null;contact:null;order:null;program:null;units:null;after:string|null;confirmed:false};
+export type BenefitWrite={action:'issue'|'use';reference:string;kind:BenefitKind|null;label:string|null;contact:string;order:string|null;program:string|null;units:number;after:null;confirmed:true};
+export type BenefitChoice=Choice & {amount?:number};
+export interface GatewayTransport extends Transport {
+ benefitLink(benefit:string,signal?:AbortSignal):Promise<{url:string;expires_at:string}>;
+ revokeBenefit(benefit:string,signal?:AbortSignal):Promise<boolean>;
+ readBenefit(token:string,signal?:AbortSignal):Promise<BenefitView>;
+ benefits(body:BenefitRead & {action:'list'},signal?:AbortSignal):Promise<Page<Benefit>>;
+ benefits(body:BenefitRead & {action:'contacts'|'orders'|'programs'},signal?:AbortSignal):Promise<Page<BenefitChoice>>;
+ benefits(body:BenefitWrite,signal?:AbortSignal):Promise<Benefit & {replayed:boolean}>;
+commercial(op:'statistics',body:{from:string;to:string},signal?:AbortSignal):Promise<Statistics>;
+commercial(op:'referral',body:{action:'invite'|'qualify'|'cancel';reference:string;referrer:string|null;referred:string|null;confirmed:true},signal?:AbortSignal):Promise<{id:string;state:Referral['state'];replayed:boolean}>;
+commercial(op:'commercial',body:{action:'referrals';reference:null;after:string|null;text:null;confirmed:false},signal?:AbortSignal):Promise<Page<Referral>>;
+commercial(op:'commercial',body:{action:'segment';reference:null;after:string|null;text:Segment;confirmed:false},signal?:AbortSignal):Promise<Page<Choice>>;
+commercial(op:'commercial',body:{action:'settings'|'configure'|'deliver';reference:string|null;after:null;text:string|null;confirmed:boolean},signal?:AbortSignal):Promise<{label:string|null;replayed?:boolean}>;
+commercial(op:'draft',body:{reference:string;segment:Segment;contacts:string[];title:string;message:string;channel:'email'|'whatsapp';confirmed:true},signal?:AbortSignal):Promise<string>;
+ choicePage(kind:ChoiceKind,card:string|null,after:string|null,signal?:AbortSignal):Promise<Page<Choice>>; availablePage(card:string,after:string|null,signal?:AbortSignal):Promise<Page<OrderChoice>>; programs(signal?:AbortSignal):Promise<Choice[]>;createCard(request:string,form:CardForm,signal?:AbortSignal):Promise<{id:string;replayed:boolean}>;contacts(card:string,signal?:AbortSignal):Promise<Choice[]>;contact(card:string,signal?:AbortSignal):Promise<Choice|null>;available(card:string,signal?:AbortSignal):Promise<OrderChoice[]>;changeSource(op:SourceAction,card:string,source:string,confirmed:boolean,signal?:AbortSignal):Promise<boolean>; cards(signal?:AbortSignal):Promise<{id:string;label:string}[]>; orders(card:string,signal?:AbortSignal):Promise<{id:string;label:string}[]>; }
+export function createGatewayTransport(business:string,options?:{getAccessToken?:()=>Promise<string|null|undefined>;fetcher?:typeof fetch}):GatewayTransport;
+export function customerLink(origin:string,business:string,token:string):string;
+export {parseLink} from './protocol.mjs';

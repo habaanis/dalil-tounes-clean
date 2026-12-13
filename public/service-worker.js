@@ -30,6 +30,8 @@ function shouldBypass(request) {
 
   // Never cache dynamic first-party API responses (including business manifests).
   if (url.pathname.startsWith('/api/')) return true;
+  // Personal loyalty links never use the offline shell.
+  if (url.pathname === '/fidelite' || url.pathname === '/fidelite.html') return true;
 
   // Never intercept Edge Function paths served via our own origin proxy
   if (url.pathname.startsWith('/functions/v1/')) return true;
