@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import {supabase} from '../lib/supabaseClient';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
 import JobPostForm from '../components/forms/JobPostForm';
+import ProfessionalEstablishmentLinks from '../components/ProfessionalEstablishmentLinks';
 
 const getConnectClient = () => supabase;
 
@@ -16,9 +17,14 @@ interface CompanyDashboardProps {
   onNavigate?: (page: 'home' | 'candidateList') => void;
 }
 
-export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) {
+export default function CompanyDashboard(props: CompanyDashboardProps) {
+  const {user}=useAuth();
+  return <VerifiedCompanyDashboard key={user?.id??'guest'} {...props}/>;
+}
+
+function VerifiedCompanyDashboard({ onNavigate }: CompanyDashboardProps) {
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading } = useAuth();
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
@@ -58,6 +64,8 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
     if (onNavigate) onNavigate('home'); else navigate('/');
   };
 
+  if(loading)return <main dir={ar?'rtl':'ltr'} className="p-6" role="status">{tr("Vérification de la session…","جارٍ التحقق من الجلسة…")}</main>;
+  if(!user)return <main dir={ar?'rtl':'ltr'} className="p-6"><a href="/login" className="underline">{tr("Connectez-vous pour accéder à votre espace professionnel.","سجّل الدخول للوصول إلى مساحتك المهنية.")}</a></main>;
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-gray-50">
       {showWelcome && (
@@ -100,9 +108,9 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex gap-6">
-          <div className="w-64 flex-shrink-0">
-            {accounts.map(id=><a key={id} href={'https://app.dalil-tounes.com/'+encodeURIComponent(id)+'/compte'} className="block rounded-xl border p-3">{tr("Mes informations et ma vitrine", "معلوماتي وواجهتي المهنية")}{accounts.length>1?' · '+id:''}</a>)}
+        <ProfessionalEstablishmentLinks userId={user.id} language={language} refreshToken={accounts.length}/>
+        <div className="flex flex-col gap-6 lg:flex-row">
+          <div className="w-full flex-shrink-0 lg:w-64">
             {accountError&&<p role="alert">{tr("Impossible de charger les accès professionnels.", "تعذّر تحميل صلاحيات الدخول المهنية.")}</p>}
             <nav className="bg-white rounded-lg shadow-sm p-4 space-y-2">
               {connectAvailable && user && pilotScope && <button type="button" onClick={()=>setActiveTab('connect')} aria-current={activeTab==='connect'?'page':undefined} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab==='connect'?'bg-orange-50 text-orange-700':'text-gray-700 hover:bg-gray-50'}`}><Users className="w-5 h-5"/><span className="font-medium">{tr("Mes contacts", "جهات اتصالي")}</span></button>}
@@ -143,7 +151,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
             </nav>
           </div>
 
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div className="bg-white rounded-lg shadow-sm p-6">
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {connectAvailable && activeTab==='connect' && user && accounts.filter(id=>id===pilotScope).map(id=><BusinessConnectAccount key={user.id+':'+id} brand="Dalil Tounes" ownerId={user.id} scopeId={id} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>)}
@@ -160,7 +168,7 @@ export default function CompanyDashboard({ onNavigate }: CompanyDashboardProps) 
                   <h2 className="text-2xl font-bold text-gray-900 mb-6">{tr("Candidats disponibles", "المترشحون المتاحون")}</h2>
                   <div className="text-center py-12 text-gray-500">
                     <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <p>{tr("Aucun candidat pour le moment", "لا يوجد مترشحون حاليًا")}</p>
+                    <p>{tr("Consultez les profils publics disponibles dans l’espace Emploi.", "اطّلع على الملفات العامة المتاحة في قسم التشغيل.")}</p>
                     <button
                       onClick={() => onNavigate ? onNavigate('candidateList') : navigate('/candidats')}
                       className="mt-4 px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
