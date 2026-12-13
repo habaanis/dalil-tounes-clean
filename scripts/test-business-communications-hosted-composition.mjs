@@ -100,6 +100,14 @@ try{
  }
  check(attemptedExternal,0,'no external network');assert.ok(network>0,'bridge exercised');
  const entry=readFileSync(new URL(`../supabase/functions/${prefix}-business-communications-links/index.ts`,import.meta.url),'utf8');
- check(brand==='Dalil Tounes'?entry.includes('const hostedReleaseHold=true;')&&entry.includes('const emailProviderReleaseHold=true;')&&entry.includes("manualEnabled:false,recipientRouteVerified:flag('RECIPIENT_ROUTE_VERIFIED'),recipientIntakeVerified:false"):entry.includes('manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false'),true,'entrypoint hard lock');
+ if(prefix==='dalil'){
+  const {selectDalilPilotMode}=await import('../supabase/functions/dalil-business-communications-links/pilotReleaseMode.mjs');
+  // The actual startup policy must fail closed even if every legacy flag is on.
+  check(selectDalilPilotMode(name=>!name.startsWith('ASA_')),{recipient:false,email:false,proof:true},'legacy flags cannot open ASA');
+  check(selectDalilPilotMode(()=>false),{recipient:false,email:false,proof:false},'all switches absent: closed');
+  check(entry.includes('const mode=selectDalilPilotMode(flag);')&&entry.includes('if(mode.proof)')&&entry.includes('else if(mode.recipient)')&&entry.includes('if(mode.email)')&&entry.includes('campaignsEnabled:false,recipientEnabled:true,manualEnabled:false,recipientRouteVerified:true,recipientIntakeVerified:false'),true,'dedicated mode wired and commercial paths hard closed');
+ }else{
+  check(entry.includes('manualEnabled:false,recipientRouteVerified:false,recipientIntakeVerified:false'),true,'Lienora entrypoint hard lock');
+ }
  console.log(`${assertions} hosted composition assertions passed (${brand}; real modules, mocked Auth/RPC, no network)`);
 }finally{globalThis.fetch=originalFetch;}
