@@ -557,7 +557,7 @@ export default function BusinessQr() {
         productLabel={modelText.product}
         poweredText={text.powered}
         openHref={browserCvUrl}
-        accountHref={ownerAccountVisible ? accountHref : undefined}
+        accountHref={ownerAccountVisible ? accountHref : isClientApp ? accountHref.replace('/compte?', '/connexion?') : undefined}
         internalNavigation={isClientApp}
         onOpen={isClientApp ? () => {
           // Both CV routes can render immediately from the full record shown by the QR.
