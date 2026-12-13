@@ -1,6 +1,6 @@
 import type { Approval } from './essentialApproval.ts';
 const fields={name:'fld6THJJqQmeAXvFC',city:'fld5PSio3tJcGzxXE',phone:'fldG7OTBoQPDY8Apt',category:'fldIIcE1DPdcwm40B',page:'fld4CGEZ8oLqMsdvx',place:'fldRa1cMKbVsFxS9m',rating:'fld7mmvwcs20mnhcU',reviews:'fldBT4Ekl75NBpYnz',approved:'fldXnmgyyySVC5E3z',validation:'fldCMVfHSQAijXP7e',publication:'fldujEM2z37bTh635',plan:'fldJX9MHc7QYdx1Pg',request:'fldUZNXsLk2TauE27'} as const;
-const categories=new Set(['Artisanal & Terroir','Commerce & Matériaux','Services à la personne','Artisans & BTP','Automobile','Medical','Beauté & Bien-être','Alimentation ','Education & Formation','Transport & Logistique','Informatique & Télécom']);
+const categories=new Set(['Artisanal & Terroir','Commerce & Matériaux','Services à la personne','Artisans & BTP','Automobile','Medical','Beauté & Bien-être','Alimentation ','Education & Formation','Transport & Logistique','Informatique & Télécom','agence architecture']);
 const pages=new Set(['commerces & magasins','services citoyens','entreprises ','santé','éducation']);
 export function draftFields(a:Approval):Record<string,unknown>{
  const d=a.draft; if(d.categorie.length!==1||d.liste_pages.length!==1)throw Error('classification');
