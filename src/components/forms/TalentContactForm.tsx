@@ -18,13 +18,13 @@ const refusal = {
  ru: ['Нельзя связаться со своим профилем.', 'Анкета больше не опубликована.', 'Отправка отклонена. Проверьте свой аккаунт.', 'Проверьте длину полей и адрес электронной почты.', 'Отправка не подтверждена. Проверьте соединение.']
 };
 
-export default function TalentContactForm({candidateId,recruitmentScope,onSuccess}:{candidateId:string;recruitmentScope?:{id:string;companyName:string};onSuccess?:()=>void}){
+export default function TalentContactForm({candidateId}:{candidateId:string}){
  const {language}=useLanguage();const t=copy[language as keyof typeof copy]||copy.fr;
- const [company,setCompany]=useState(recruitmentScope?.companyName??''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[login,setLogin]=useState(false),[done,setDone]=useState(false);
+ const [company,setCompany]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[login,setLogin]=useState(false),[done,setDone]=useState(false);
  const errors = refusal[language as keyof typeof refusal] || refusal.fr;
  const submit=async(e:FormEvent)=>{e.preventDefault();if(busy||done)return;setBusy(true);setFeedback('');setLogin(false);
  try{const {data:{user}}=await supabase.auth.getUser();if(!user?.email){setLogin(true);setFeedback(t[3]);return;}
- const r=await supabase.from('emploi_talent_contacts').insert({candidate_id:candidateId,company:company.trim(),email:user.email,message:message.trim(),...(recruitmentScope?{recruitment_entreprise_id:recruitmentScope.id}:{})});
+ const r=await supabase.from('emploi_talent_contacts').insert({candidate_id:candidateId,company:company.trim(),email:user.email,message:message.trim()});
  if (r.error) {
    if (r.error.code === '42501') {
      const [own, published] = await Promise.all([
@@ -44,11 +44,10 @@ export default function TalentContactForm({candidateId,recruitmentScope,onSucces
  }
  setDone(true);
  setFeedback(t[5]);
- onSuccess?.();
  } catch {
    setFeedback(errors[4]);
  } finally {
    setBusy(false);
  }};
- return <form onSubmit={submit} className="space-y-3 text-[#292725]"><p className="text-sm">{t[9]}</p>{feedback&&<div role="status" aria-live="polite" className={done?'flex items-start gap-2 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-medium text-green-900':'rounded-lg bg-[#FFF8EA] p-3 text-sm'}>{done&&<span aria-hidden="true" className="font-bold text-green-700">✓</span>}<span>{feedback}</span></div>}{login&&!recruitmentScope&&<Link to="/login" state={{from:'/candidats?talent='+encodeURIComponent(candidateId)}} className="block underline">{t[4]}</Link>}{!done&&<><label className="block text-sm">{t[0]}<input className="mt-1 w-full rounded-lg border border-[#D4AF37] p-2" required minLength={2} maxLength={180} value={company} readOnly={Boolean(recruitmentScope)} onChange={e=>setCompany(e.target.value)}/></label><label className="block text-sm">{t[1]}<textarea className="mt-1 w-full rounded-lg border border-[#D4AF37] p-2" required minLength={10} maxLength={2000} rows={5} value={message} onChange={e=>setMessage(e.target.value)}/></label><button disabled={busy} className="w-full rounded-lg bg-[#292725] p-3 text-white disabled:opacity-50">{busy?t[8]:t[2]}</button></>}</form>;
+ return <form onSubmit={submit} className="space-y-3 text-[#292725]"><p className="text-sm">{t[9]}</p>{feedback&&<div role="status" aria-live="polite" className={done?'flex items-start gap-2 rounded-lg border border-green-300 bg-green-50 p-3 text-sm font-medium text-green-900':'rounded-lg bg-[#FFF8EA] p-3 text-sm'}>{done&&<span aria-hidden="true" className="font-bold text-green-700">✓</span>}<span>{feedback}</span></div>}{login&&<Link to="/login" state={{from:'/candidats?talent='+encodeURIComponent(candidateId)}} className="block underline">{t[4]}</Link>}{!done&&<><label className="block text-sm">{t[0]}<input className="mt-1 w-full rounded-lg border border-[#D4AF37] p-2" required minLength={2} maxLength={180} value={company} onChange={e=>setCompany(e.target.value)}/></label><label className="block text-sm">{t[1]}<textarea className="mt-1 w-full rounded-lg border border-[#D4AF37] p-2" required minLength={10} maxLength={2000} rows={5} value={message} onChange={e=>setMessage(e.target.value)}/></label><button disabled={busy} className="w-full rounded-lg bg-[#292725] p-3 text-white disabled:opacity-50">{busy?t[8]:t[2]}</button></>}</form>;
 }

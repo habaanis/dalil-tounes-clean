@@ -1,4 +1,3 @@
-import PrivateRecruitmentWorkspace from '../components/PrivateRecruitmentWorkspace';
 import HostedBillingPilot from '../components/business-billing/HostedBillingPilot';
 import { previewAllowed } from '../components/business-billing/billing-preview-session.mjs';
 import { billingPilotHostAllowed } from '../components/business-billing/pilot-connection.mjs';
@@ -379,7 +378,6 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
-            {clientAppMode&&accountId&&user&&import.meta.env.VITE_DALIL_RECRUITMENT_SCOPE_PILOT==='true'&&<PrivateRecruitmentWorkspace key={user.id+':'+accountId} userId={user.id} scopeId={accountId} language={language}/>}
             <div className="rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6">
               {loyaltyAvailable && activeTab==='loyalty' && user && accountId && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'} openOnMount/>}
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}

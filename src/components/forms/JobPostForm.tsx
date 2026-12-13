@@ -12,7 +12,6 @@ interface JobPostFormProps {
   mode?: JobRequestMode;
   initialTitle?: string;
   candidateId?: string;
-  recruitmentScope?: string;
   onSuccess?: () => void;
 }
 
@@ -29,7 +28,6 @@ export default function JobPostForm({
   mode = 'employer',
   initialTitle = '',
   candidateId,
-  recruitmentScope,
   onSuccess,
 }: JobPostFormProps) {
   const { language } = useLanguage();
@@ -85,7 +83,6 @@ export default function JobPostForm({
         email,
         message: requestMessage,
         language: submission_lang,
-        ...(recruitmentScope!==undefined?{recruitmentScope}:{}),
       });
       requestId.current = crypto.randomUUID();
 
@@ -112,7 +109,7 @@ export default function JobPostForm({
   if (mode === 'candidate-contact' && candidateId) return <TalentContactForm candidateId={candidateId} />;
   if (!isEmployer) return <Link to={mode === 'candidate-contact' ? '/candidats' : '/candidate-profile'} className="block rounded-lg bg-[#292725] p-3 text-center text-white">{copy.candidateButton}</Link>;
   return (
-    <form data-public-form={recruitmentScope===undefined?"true":undefined} onSubmit={handleSubmit} className="space-y-4">
+    <form data-public-form="true" onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-[#D4AF37] bg-[#FCF8F0] p-4">
         <p className="text-sm leading-relaxed text-[#493B38]">
           {isEmployer || isCandidateContact ? copy.form.employerIntro : copy.form.candidateIntro}

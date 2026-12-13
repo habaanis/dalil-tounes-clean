@@ -1,4 +1,4 @@
-import { supabase, supabaseAnonKey, supabaseUrl } from './supabaseClient';
+import { supabaseAnonKey, supabaseUrl } from './supabaseClient';
 
 export type EmploymentRequestMode = 'candidate' | 'employer' | 'candidate-contact' | 'candidate-info';
 
@@ -10,14 +10,7 @@ export async function submitEmploymentRequest(payload: {
   email: string;
   message: string;
   language: string;
-  recruitmentScope?: string;
 }): Promise<{ requestId: string; airtable: 'ok' | 'pending' }> {
-  let bearer=supabaseAnonKey;
-  if(payload.recruitmentScope!==undefined){
-    const {data:session,error}=await supabase.auth.getSession();
-    if(error||!session.session?.access_token)throw new Error('Professional session required');
-    bearer=session.session.access_token;
-  }
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
@@ -26,7 +19,7 @@ export async function submitEmploymentRequest(payload: {
       headers: {
         'Content-Type': 'application/json',
         apikey: supabaseAnonKey,
-        Authorization: `Bearer ${bearer}`,
+        Authorization: `Bearer ${supabaseAnonKey}`,
       },
       body: JSON.stringify(payload),
       signal: controller.signal,

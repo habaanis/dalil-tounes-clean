@@ -52,7 +52,7 @@ function profileScore(candidate: PublicCandidate) {
   return Math.min(score, 100);
 }
 
-export default function CandidateList({recruitmentScope,onContactSuccess}:{recruitmentScope?:{id:string;companyName:string};onContactSuccess?:()=>void}={}) {
+export default function CandidateList() {
   const { language } = useLanguage();
   const copy = getCandidateSelectionTranslations(language);
   const [candidates, setCandidates] = useState<PublicCandidate[]>([]);
@@ -72,10 +72,10 @@ export default function CandidateList({recruitmentScope,onContactSuccess}:{recru
   const [params, setParams] = useSearchParams();
   const returnTalent = params.get('talent');
   useEffect(() => {
-    if (recruitmentScope || loading || error || !returnTalent) return;
+    if (loading || error || !returnTalent) return;
     if (/^[0-9a-f-]{36}$/i.test(returnTalent)) setSelectedCandidate(candidates.find(c => c.id === returnTalent) ?? null);
     setParams(previous => { const next = new URLSearchParams(previous); next.delete('talent'); return next; }, { replace: true });
-  }, [loading, error, returnTalent, candidates, setParams, recruitmentScope]);
+  }, [loading, error, returnTalent, candidates, setParams]);
 
   useEffect(() => {
     let active = true;
@@ -151,22 +151,21 @@ export default function CandidateList({recruitmentScope,onContactSuccess}:{recru
   useEffect(() => setPage(1), [experienceFilter, searchTerm, selectedCity, educationFilter, contractFilter, availabilityFilter]);
   const pageCount = Math.max(1, Math.ceil(filteredCandidates.length / 10));
   const currentPage = Math.min(page, pageCount);
-  const Container=recruitmentScope?"section":"main";
   return (
-    <Container className={recruitmentScope?"bg-[#F8F6F2] py-3":"public-surface min-h-screen bg-[#F8F6F2] px-4 py-8"} dir={language === 'ar' ? 'rtl' : 'ltr'}>
-      {!recruitmentScope&&<SEOHead
+    <main className="public-surface min-h-screen bg-[#F8F6F2] px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+      <SEOHead
         title={copy.seoTitle}
         description={copy.seoDescription}
         canonical="https://dalil-tounes.com/candidats"
         currentPath="/candidats"
-      />}
+      />
 
       <div className="mx-auto max-w-6xl">
         <header className="mb-8 text-center">
           <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-[#9A7418]">{copy.eyebrow}</p>
           <h1 className="public-title mb-3 font-serif text-3xl text-[#292725] md:text-5xl">{copy.title}</h1>
           <p className="mx-auto max-w-3xl text-sm leading-7 text-gray-700 md:text-base">{copy.subtitle}</p>
-          {!recruitmentScope&&<Link to="/candidate-profile" className="mt-4 inline-flex rounded-lg bg-[#292725] px-4 py-2 text-sm font-semibold text-white">{copy.submitProfile}</Link>}
+          <Link to="/candidate-profile" className="mt-4 inline-flex rounded-lg bg-[#292725] px-4 py-2 text-sm font-semibold text-white">{copy.submitProfile}</Link>
         </header>
 
         <section className="mb-8 grid gap-4 md:grid-cols-2" aria-label={copy.methodTitle}>
@@ -271,9 +270,9 @@ export default function CandidateList({recruitmentScope,onContactSuccess}:{recru
         )}
 
         {pageCount>1&&<nav aria-label="Pagination" className="mt-4 flex items-center justify-center gap-3"><button aria-label="Previous" disabled={currentPage===1} onClick={()=>setPage(currentPage-1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">‹</button><span>{currentPage} / {pageCount}</span><button aria-label="Next" disabled={currentPage===pageCount} onClick={()=>setPage(currentPage+1)} className="rounded border border-[#D4AF37] px-3 py-2 disabled:opacity-40">›</button></nav>}
-        {!recruitmentScope&&<div className="mt-8 text-center"><EmploymentContactAlerts />
+        <div className="mt-8 text-center"><EmploymentContactAlerts />
           <Link to="/jobs" className="text-sm font-semibold text-[#292725] underline decoration-[#D4AF37] underline-offset-4">{copy.backToJobs}</Link>
-        </div>}
+        </div>
       </div>
 
       {selectedCandidate && (
@@ -284,11 +283,11 @@ export default function CandidateList({recruitmentScope,onContactSuccess}:{recru
               <button type="button" onClick={() => setSelectedCandidate(null)} aria-label={copy.close} className="rounded-full p-2 text-white hover:bg-white/15"><X className="h-6 w-6" aria-hidden="true" /></button>
             </div>
             <div className="max-h-[calc(100vh-8rem)] overflow-y-auto p-4 md:p-7">
-              <TalentContactForm candidateId={selectedCandidate.id} recruitmentScope={recruitmentScope} onSuccess={onContactSuccess} />
+              <TalentContactForm candidateId={selectedCandidate.id} />
             </div>
           </div>
         </div>
       )}
-    </Container>
+    </main>
   );
 }

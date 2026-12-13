@@ -61,24 +61,6 @@ Deno.serve(async request => {
       return json({ success: false, error: 'Invalid request' }, 400, headers);
     }
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    let recruitmentScope: string | null = null;
-    let requesterId: string | null = null;
-    if (body.recruitmentScope !== undefined) {
-      if (Deno.env.get('DALIL_RECRUITMENT_SCOPE_ENABLED') !== 'true') {
-        return json({ success: false, error: 'Scoped recruitment disabled' }, 403, headers);
-      }
-      if (typeof body.recruitmentScope !== 'string' || !body.recruitmentScope.trim() || body.recruitmentScope.length > 200) {
-        return json({ success: false, error: 'Invalid scope' }, 400, headers);
-      }
-      recruitmentScope = body.recruitmentScope;
-      const token = request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
-      if (!token) return json({ success: false, error: 'Authentication required' }, 401, headers);
-      const identity = await admin.auth.getUser(token);
-      if (identity.error || !identity.data.user?.id) return json({ success: false, error: 'Authentication required' }, 401, headers);
-      requesterId = identity.data.user.id;
-      const grant = await admin.from('dalil_recruitment_access').select('entreprise_id').eq('user_id', requesterId).eq('entreprise_id', recruitmentScope).maybeSingle();
-      if (grant.error || !grant.data) return json({ success: false, error: 'Recruitment scope denied' }, 403, headers);
-    }
     const { data: existing, error: existingError } = await admin.from('suggestions_entreprises')
       .select('id').eq('id', id).maybeSingle();
     if (existingError) return json({ success: false, error: 'Database lookup failed' }, 500, headers);
@@ -108,7 +90,6 @@ Deno.serve(async request => {
         submission_lang: lang,
         langue: lang,
         statut: 'Nouveau',
-        ...(recruitmentScope!==null?{recruitment_entreprise_id:recruitmentScope,requester_user_id:requesterId}:{}),
       };
       const inserted = await admin.from('suggestions_entreprises').insert(row);
       if (inserted.error && inserted.error.code !== '23505') {
@@ -118,12 +99,11 @@ Deno.serve(async request => {
     }
     // Freeze the original stored request, never trust a retry's notification payload.
     const saved = await admin.from('suggestions_entreprises')
-      .select('id,source_page,secteur,titre_demande,telephone,email,message,submission_lang,created_at,synced_to_airtable,airtable_record_id,recruitment_entreprise_id,requester_user_id')
+      .select('id,source_page,secteur,titre_demande,telephone,email,message,submission_lang,created_at,synced_to_airtable,airtable_record_id')
       .eq('id', id).maybeSingle();
     if (saved.error || !saved.data) return json({ success: false, error: 'Database lookup failed' }, 500, headers);
     const row = saved.data;
-    if ((row.recruitment_entreprise_id??null)!==recruitmentScope || (recruitmentScope!==null&&row.requester_user_id!==requesterId) ||
-        row.source_page !== 'emploi' || row.secteur !== labelByMode[mode] ||
+    if (row.source_page !== 'emploi' || row.secteur !== labelByMode[mode] ||
         row.titre_demande !== title || (row.telephone || '') !== phone ||
         (row.email || '') !== email || (row.message || '') !== message || row.submission_lang !== lang) {
       return json({ success: false, error: 'Request ID already in use' }, 409, headers);
