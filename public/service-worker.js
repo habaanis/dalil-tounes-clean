@@ -22,6 +22,9 @@ function shouldBypass(request) {
   // Never intercept non-GET requests (POST reservations, etc.)
   if (request.method !== 'GET') return true;
 
+  // Consent pages, scripts and private short-link redirects must always go to the network.
+  if (url.pathname === '/consentement' || url.pathname.startsWith('/consentement/') || url.pathname.startsWith('/c/')) return true;
+
   // Never intercept Supabase (API, Edge Functions, storage)
   if (url.hostname.includes('supabase.co')) return true;
 
