@@ -26,8 +26,8 @@ export default function ProfessionalEstablishmentLinks({userId,language,refreshT
       const ids=[...new Set((data??[]).map(row=>row.entreprise_id))];
       if(!ids.length){if(current)setResult({key,status:claimFailed?'error':'ready',entries:[]});return;}
       const names=await supabase.from('entreprise').select('id,nom').in('id',ids);
-      if(names.error)throw names.error;
-      const byId=new Map((names.data??[]).map(row=>[row.id,row.nom]));
+      // A name lookup must never remove an independently verified access grant.
+      const byId=new Map((names.error?[]:names.data??[]).map(row=>[row.id,row.nom]));
       if(current)setResult({key,status:'ready',entries:ids.map(id=>({id,name:byId.get(id)||id}))});
     })().catch(()=>{if(current)setResult({key,status:'error',entries:[]});});
     return ()=>{current=false;};
