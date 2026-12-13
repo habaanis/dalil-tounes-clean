@@ -43,6 +43,20 @@ verify_jwt = false
 [functions.dalil-billing-archive]
 verify_jwt = true
 
+[functions.dalil-business-communications-reminder-worker]
+verify_jwt = false
+
+[functions.dalil-business-communications-reminders]
+verify_jwt = false
+
+[functions.dalil-business-communications-results]
+verify_jwt = false
+
+# Public links and withdrawal require no account; professional Auth is verified inside the gateway.
+# Infrastructure flags default to false; manual acquisition is not implemented.
+[functions.dalil-business-communications-links]
+verify_jwt = false
+
 # Registration retry: private scheduler secret required in addition to the JWT.
 [functions.dalil-registration-airtable-retry-worker]
 verify_jwt = true

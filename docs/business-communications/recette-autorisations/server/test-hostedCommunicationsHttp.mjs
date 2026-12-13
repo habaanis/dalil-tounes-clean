@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {createHostedCommunicationsHttp as make,hostedCommunicationsBrands as brands} from './hostedCommunicationsHttp.mjs';
+let count=0;
+const owner='11111111-1111-4111-8111-111111111111',session='22222222-2222-4222-8222-222222222222',draft='33333333-3333-4333-8333-333333333333',other='44444444-4444-4444-8444-444444444444';
+for(const [brand,c] of Object.entries(brands)){
+ const {scopeId,origin,redirectOrigin}=c;
+ let calls=[],sessionContext={brand,scopeId,ownerId:owner,sessionId:session,sessionVerified:true,anonymous:false,enabled:true,connectEnabled:true},destination=redirectOrigin+'/test',answer,throws=false;
+ const args={brand,scopeId,verifySession:async v=>{calls.push(['auth',v]);if(throws)throw Error('SECRET');return sessionContext;},makeProfessional:async ctx=>{calls.push(['professional',ctx]);return {manageCampaign:async v=>{calls.push(['campaign',v]);return answer??{status:({list:'ready',create:'created',revoke:'revoked'})[v.operation]};},prepareManual:async v=>{calls.push(['manual',v]);return answer??{status:v.operation==='inspect'?'ready':'composer-ready',sent:false,deliveryVerified:false};}};},resolveCampaign:async req=>{calls.push(['public',req.url]);return new Response(null,{status:302,headers:{Location:destination}});},recipient:async req=>{calls.push(['recipient',req.url]);return new Response('recipient fixture',{headers:{'Cache-Control':'no-store'}});}};
+ const req=(path,body,{host=origin,from=host,method='POST',auth='Bearer a.b.c',type='application/json',fetchSite='same-origin',raw=false,headers={}}={})=>new Request(host+path,{method,headers:{...(from?{Origin:from}:{}),...(auth?{Authorization:auth}:{}),'Content-Type':type,'Sec-Fetch-Site':fetchSite,...headers},...(['GET','HEAD'].includes(method)?{}:{body:raw?body:JSON.stringify(body)})});
+ const campaign='/api/communications/campaigns',manual='/api/communications/manual',list={operation:'list',scopeId},inspect={operation:'inspect',scopeId,draftId:draft,revision:1,language:'fr'},open={...inspect,operation:'open',receipt:'a'.repeat(64),explicit:true};
+ const all={campaignsEnabled:true,manualEnabled:true,recipientEnabled:true,recipientRouteVerified:true,recipientIntakeVerified:true};
+ const check=async(h,r,status,expectedCalls)=>{calls=[];const response=await h(r);assert.equal(response.status,status);assert.deepEqual(calls.map(x=>x[0]),expectedCalls);count++;return response;};
+ const closed=make(args),active=make({...args,...all});
+ assert.throws(()=>make({...args,scopeId:other}),/invalid-context/);count++;
+ await check(closed,req(campaign,list),503,[]);
+ await check(closed,req(manual,inspect),503,[]);
+ await check(closed,req('/c/Abcd1234Efgh',null,{method:'GET'}),404,[]);
+ await check(closed,req('/consentement?lang=fr',null,{method:'GET'}),404,[]);
+ for(const field of ['recipientEnabled','recipientRouteVerified','recipientIntakeVerified','manualEnabled']){
+  const h=make({...args,...all,[field]:false});await check(h,req(manual,inspect),503,[]);
+ }
+ const withdrawOnly=make({...args,recipientEnabled:true});
+ await check(withdrawOnly,req('/consentement?lang=ar',null,{method:'GET'}),200,['recipient']);
+ await check(withdrawOnly,req('/consentement/action',{operation:'inspect',action:'withdraw',value:'fixture'}),200,['recipient']);
+ await check(withdrawOnly,req('/consentement/client.js',null,{method:'GET'}),200,['recipient']);
+ await check(withdrawOnly,req('/consentement/style.css',null,{method:'GET'}),200,['recipient']);
+ await check(withdrawOnly,req('/consentement?token=forbidden',null,{method:'GET'}),404,[]);
+ await check(withdrawOnly,req('/consentement?lang=fr&lang=en',null,{method:'GET'}),404,[]);
+ await check(withdrawOnly,req('/consentement/action',{operation:'apply'},{from:'https://evil.invalid'}),404,[]);
+ await check(withdrawOnly,req('/consentement/action',null,{method:'GET'}),404,[]);
+ await check(withdrawOnly,req('/consentement/unknown',null,{method:'GET'}),404,[]);
+ await check(withdrawOnly,req(manual,inspect),503,[]);
+ let r=await check(active,req(campaign,list),200,['auth','professional','campaign']);
+ assert.deepEqual(await r.json(),{data:{status:'ready'}});assert.match(r.headers.get('cache-control'),/no-store/);count++;
+ assert.equal(calls[1][1].context.ownerId,owner);assert.equal(calls[1][1].context.sessionId,session);count++;
+ for(const host of c.professionalOrigins)await check(active,req(campaign,list,{host}),200,['auth','professional','campaign']);
+ await check(active,req(campaign,list,{host:'https://evil.invalid'}),403,[]);
+ await check(active,req(campaign,list,{from:'https://evil.invalid'}),403,[]);
+ await check(active,req(campaign,list,{fetchSite:'cross-site'}),403,[]);
+ await check(active,req(campaign+'?scope=x',list),405,[]);
+ await check(active,req(campaign,null,{method:'GET'}),405,[]);
+ await check(active,req(campaign,list,{auth:null}),401,[]);
+ await check(active,req(campaign,list,{auth:'Bearer bad'}),401,[]);
+ await check(active,req(campaign,list,{type:'text/plain'}),415,[]);
+ await check(active,req(campaign,'{bad',{raw:true}),400,[]);
+ await check(active,req(campaign,'x'.repeat(8193),{raw:true}),400,[]);
+ await check(active,req(campaign,list,{headers:{'Content-Length':'8193'}}),400,[]);
+ await check(active,req(campaign,{...list,scopeId:other}),400,[]);
+ await check(active,req(campaign,{...list,ownerId:other}),400,[]);
+ await check(active,req(campaign,{operation:'create',scopeId,label:'test'}),400,[]);
+ await check(active,req(campaign,{operation:'create',scopeId,targetId:'showcase',label:'test'}),200,['auth','professional','campaign']);
+ await check(active,req(campaign,{operation:'revoke',scopeId,code:'Abcd1234Efgh'}),200,['auth','professional','campaign']);
+ await check(active,req(campaign,{operation:'send',scopeId}),400,[]);
+ for(const bad of [null,{brand:'wrong'},{scopeId:other},{sessionVerified:false},{anonymous:true},{enabled:false},{connectEnabled:false},{sessionId:'bad'},{ownerId:'bad'}]){
+  const saved=sessionContext;sessionContext=bad===null?null:{...saved,...bad};await check(active,req(campaign,list),403,['auth']);sessionContext=saved;
+ }
+ throws=true;r=await check(active,req(campaign,list),503,['auth']);assert.deepEqual(await r.json(),{error:'unavailable'});throws=false;count++;
+ answer={status:'created'};await check(active,req(campaign,list),403,['auth','professional','campaign']);answer=undefined;
+ await check(active,req(manual,inspect),200,['auth','professional','manual']);
+ await check(active,req(manual,open),200,['auth','professional','manual']);
+ await check(active,req(manual,{...open,channel:'email'}),400,[]);
+ answer={status:'composer-ready',sent:true,deliveryVerified:false};await check(active,req(manual,open),403,['auth','professional','manual']);answer=undefined;
+ answer={status:'composer-ready',sent:false};await check(active,req(manual,open),403,['auth','professional','manual']);answer=undefined;
+ r=await check(active,req('/c/Abcd1234Efgh',null,{method:'GET'}),302,['public']);assert.equal(r.headers.get('location'),destination);assert.match(r.headers.get('cache-control'),/no-store/);count++;
+ await check(active,req('/c/Abcd1234Efgh?x=1',null,{method:'GET'}),404,[]);
+ await check(active,req('/c/Abcd1234Efgh',null,{method:'GET',host:'https://evil.invalid'}),404,[]);
+ await check(active,req('/c/bad',null,{method:'GET'}),404,[]);
+ await check(active,req('/c/Abcd1234Efgh',{}),404,[]);
+ destination='https://evil.invalid/';await check(active,req('/c/Abcd1234Efgh',null,{method:'GET'}),404,['public']);
+ destination=redirectOrigin+'/test#fragment';await check(active,req('/c/Abcd1234Efgh',null,{method:'GET'}),404,['public']);
+ await check(active,req('/api/communications/worker',{}),404,[]);
+ console.log(`${brand}: controles de frontiere HTTP reussis (moteurs et Auth simules).`);
+}
+console.log(`${count}/${count} controles HTTP reussis.`);
