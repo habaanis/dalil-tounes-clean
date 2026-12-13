@@ -2,7 +2,7 @@ import {approveEssential,proposeClassification,type Source,type Review,type Appr
 import {parseEssentialAdminList} from './essentialAdminList.ts';
 import type {DraftTransport} from './essentialAirtableAdapter.ts';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const sectors=['Artisanat','Commerce','Services aux particuliers','Bâtiment et travaux','Automobile','Santé','Beauté et bien-être','Restauration et alimentation','Éducation et formation','Transport et logistique','Informatique et numérique'];
+const sectors=['Artisanat','Commerce','Services aux particuliers','Bâtiment et travaux','Automobile','Santé','Beauté et bien-être','Restauration et alimentation','Éducation et formation','Transport et logistique','Informatique et numérique','Profession libérale'];
 export const allowedPairs=sectors.map(proposeClassification).filter((p):p is Classification=>p!==null);
 export type Input={requestId:string;review:Review};
 export interface Ports {

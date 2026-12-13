@@ -15,6 +15,7 @@ const proposals: Readonly<Record<string, Classification>> = {
   'Commerce': {category:'Commerce & Matériaux',page:'commerces & magasins'},
   'Services aux particuliers': {category:'Services à la personne',page:'services citoyens'},
   'Bâtiment et travaux': {category:'Artisans & BTP',page:'entreprises'},
+  'Profession libérale': {category:'agence architecture',page:'entreprises'},
   'Automobile': {category:'Automobile',page:'entreprises'},
   'Santé': {category:'Medical',page:'santé'},
   'Beauté et bien-être': {category:'Beauté & Bien-être',page:'commerces & magasins'},

@@ -1,7 +1,7 @@
 import {useState,useRef,useEffect} from 'react';
 import {supabase} from '../lib/supabaseClient';
 import type {EssentialAdminRow} from '../lib/essentialAdminList';
-const pairs=[['Artisanal & Terroir','commerces & magasins'],['Commerce & Matériaux','commerces & magasins'],['Services à la personne','services citoyens'],['Artisans & BTP','entreprises'],['Automobile','entreprises'],['Medical','santé'],['Beauté & Bien-être','commerces & magasins'],['Alimentation','commerces & magasins'],['Education & Formation','éducation'],['Transport & Logistique','entreprises'],['Informatique & Télécom','entreprises']];
+const pairs=[['Artisanal & Terroir','commerces & magasins'],['Commerce & Matériaux','commerces & magasins'],['Services à la personne','services citoyens'],['Artisans & BTP','entreprises'],['Automobile','entreprises'],['Medical','santé'],['Beauté & Bien-être','commerces & magasins'],['Alimentation','commerces & magasins'],['Education & Formation','éducation'],['Transport & Logistique','entreprises'],['Informatique & Télécom','entreprises'],['agence architecture','entreprises']];
 export default function EssentialReviewForm({row,ar}:{row:EssentialAdminRow;ar:boolean}){
  const tr=(fr:string,a:string)=>ar?a:fr;
  const [pair,setPair]=useState(''),[place,setPlace]=useState(''),[rating,setRating]=useState(''),[count,setCount]=useState(''),[identity,setIdentity]=useState(false),[phone,setPhone]=useState(false),[fresh,setFresh]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState('');
