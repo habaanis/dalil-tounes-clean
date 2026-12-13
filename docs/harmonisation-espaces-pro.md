@@ -11,3 +11,7 @@ Recette V3 confirmée code 0 le 13/12/2026 : site 18 erreurs historiques, averti
 
 ## Validation grand lot — 13 décembre 2026, 23:20 CET
 Bilan utilisateur BILAN(6).txt, FIN GRAND LOT code=0. Site 1857d2170cdbde7e15cd908f3d8acad7268d41a8 : typecheck, lint ciblé, Vite et comparaison historique PASS (18 erreurs, 68 avertissements inchangés). PWA c3fcb60a6e44dc4aed443b3842e0672da2496624 : mêmes contrôles PASS (271 erreurs, 66 avertissements inchangés). France c9ed2f4373836122edc8de3f1e82014e4acd83be : 3/3 acquis, non rejoués. SQL PostgreSQL 17.6 image locale réseau none, fixture, proposition et assertions PASS, 30/30 sur schéma synthétique/Auth simulée. Dossiers originaux préservés. Ces acquis concernent les SHA exacts; une modification de journal uniquement ne change pas le code testé. Pas de nouvelle compilation sans changement de code. Restent Auth/REST/Edge réels en recette isolée, navigateur, Android, build SEO de livraison, et vérification de la couverture fonctionnelle des rubriques/droits. Ne pas déclarer la migration ou la mise en production validées. Aucun grant ou activation, aucun déploiement.
+
+
+## Livraison autorisée
+Autorisation utilisateur de fusion et déploiement après réussite des contrôles obligatoires. Ouverture de la PR de livraison sans skip CI, aucun changement de code dans ce commit de journal. Aucun nouveau budget ni changement de configuration.
