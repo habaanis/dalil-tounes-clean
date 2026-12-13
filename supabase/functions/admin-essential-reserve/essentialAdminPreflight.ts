@@ -22,22 +22,23 @@ export function parseInput(v:unknown):Input|null{
 export type Verification = {ok:true;approval:Approval}|{ok:false;status:number;reason:string};
 export async function verifyApproval(token:string,body:unknown,p:Ports):Promise<Verification>{
  const fail=(status:number,reason:string):Verification=>({ok:false,status,reason});
+ let stage='authenticate';
  try{
   const adminId=await p.authenticate(token);if(!adminId||!uuid.test(adminId))return fail(403,'admin_required');
   const input=parseInput(body);if(!input)return fail(400,'invalid_review');
-  const rows=parseEssentialAdminList(await p.load(token,input.requestId));
+  stage='load_source';const rows=parseEssentialAdminList(await p.load(token,input.requestId));
   if(!rows||rows.length!==1||rows[0].id!==input.requestId)return fail(404,'request_unconfirmed');
   const s=rows[0]; const source:Source={...s,type_demande:'inscription_entreprise',source_page:'inscription-entreprise',pack_type:null,submission_lang:s.submission_lang??'fr'};
   // Preliminary validation only; duplicate evidence is evaluated immediately below.
   const a=approveEssential(source,input.review,{adminVerified:true,adminId,receiptStored:true,duplicateCheck:'clear',allowedPairs,checkedAt:p.now()});
   if(!a.ok)return fail(409,a.reason);
-  const [markers,conflicts,dbConflict]=await Promise.all([p.airtable.findExact(a.approval.requestId),p.airtable.findConflicts(a.approval),p.directoryConflict(a.approval)]);
+  stage='duplicate_checks';const [markers,conflicts,dbConflict]=await Promise.all([p.airtable.findExact(a.approval.requestId),p.airtable.findConflicts(a.approval),p.directoryConflict(a.approval)]);
   if(markers.length||conflicts.length||dbConflict)return fail(409,'duplicate_review');
   // Recheck identity, role and snapshot after provider reads. No reservation or write.
-  const fresh=parseEssentialAdminList(await p.load(token,input.requestId));
+  stage='recheck_authority';const fresh=parseEssentialAdminList(await p.load(token,input.requestId));
   if(await p.authenticate(token)!==adminId||!fresh||fresh.length!==1||fresh[0].id!==input.requestId||fresh[0].snapshotVersion!==s.snapshotVersion)return fail(409,'authority_or_source_changed');
   return {ok:true,approval:a.approval};
- }catch{return fail(503,'verification_unavailable')}
+ }catch{console.warn('[essential-reserve-diag] verification_failed',stage);return fail(503,'verification_unavailable')}
 }
 
 export async function preflight(token:string,body:unknown,p:Ports):Promise<{status:number;body:Record<string,unknown>}>{

@@ -8,7 +8,7 @@ export function createPorts(anon:string,service:string,airtable:string,f:typeof 
  if(!anon||!service||anon===service||!airtable)throw Error('missing_configuration');
  async function request(path:string,key:string,token:string,body?:unknown){
   const r=await f(api+path,{method:body===undefined?'GET':'POST',headers:{apikey:key,Authorization:`Bearer ${token}`,'Content-Type':'application/json',Accept:'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
-  if(!r.ok)throw Error('provider_read_failed'); return await r.json();
+  if(!r.ok){const endpoint=path.startsWith('/rest/v1/entreprise?')?'directory':path==='/auth/v1/user'?'auth':path==='/rest/v1/rpc/dalil_admin_essential_list'?'request_list':'admin_role';console.warn('[essential-reserve-diag] supabase_read_failed',endpoint,r.status);throw Error('provider_read_failed');} return await r.json();
  }
  return {
   async authenticate(token){try{const u=await request('/auth/v1/user',anon,token);if(!u||typeof u.id!=='string'||!uuid.test(u.id))return null;const allowed=await request('/rest/v1/rpc/dalil_registration_is_admin',anon,token,{});return allowed===true?u.id:null}catch{return null}},
