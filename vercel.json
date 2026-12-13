@@ -5,6 +5,56 @@
       "destination": "/fidelite.html"
     },
     {
+      "source": "/c/:code([A-Za-z0-9_-]{12})",
+      "destination": "/api/communications-public?__comm_route=link&__comm_code=:code",
+      "has": [
+        {
+          "type": "host",
+          "value": "dalil-tounes\\.com"
+        }
+      ]
+    },
+    {
+      "source": "/consentement",
+      "destination": "/api/communications-public?__comm_route=page",
+      "has": [
+        {
+          "type": "host",
+          "value": "dalil-tounes\\.com"
+        }
+      ]
+    },
+    {
+      "source": "/consentement/style.css",
+      "destination": "/api/communications-public?__comm_route=style",
+      "has": [
+        {
+          "type": "host",
+          "value": "dalil-tounes\\.com"
+        }
+      ]
+    },
+    {
+      "source": "/consentement/client.js",
+      "destination": "/api/communications-public?__comm_route=script",
+      "has": [
+        {
+          "type": "host",
+          "value": "dalil-tounes\\.com"
+        }
+      ]
+    },
+    {
+      "source": "/consentement/action",
+      "destination": "/api/communications-public?__comm_route=action",
+      "has": [
+        {
+          "type": "host",
+          "value": "dalil-tounes\\.com"
+        }
+      ]
+    },
+    {
       "source": "/36f84b99-2c37-47d1-91ba-4c35cda8c1af/compte",
       "has": [
         {

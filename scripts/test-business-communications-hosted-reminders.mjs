@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {createHostedReminderHandler,createHostedReminderQuery} from '../docs/business-communications/recette-rappels/server/hostedReminderGateway.mjs';
+const token='a'.repeat(64),scope='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003';
+const totals={selected:1,accepted:1,none:0,blocked:0,skipped:0,failed:0,unknown:0,gone:0,rate_limited:0,unavailable:0,unconfirmed:0};
+let n=0,calls=0,now=Date.parse('2026-12-07T07:30:00Z');
+const ok=(v,label)=>{assert.ok(v,label);n++;console.log('PASS '+label);};
+const options={enabled:true,workerEnabled:true,scheduleEnabled:true,token,start:'08:00',end:'10:00',clock:()=>now,runReminders:async()=>{calls++;return totals;}};
+const req=(headers={},body='{}',method='POST',url='https://example.test/functions/v1/private-worker')=>new Request(url,{method,headers:{'content-type':'application/json','x-communications-worker-token':token,...headers},...(['GET','HEAD'].includes(method)?{}:{body})});
+const h=createHostedReminderHandler(options);
+ok((await h(req({},'{}','GET'))).status===403,'GET denied');
+ok((await h(req({origin:'https://example.test'}))).status===403,'browser origin denied');
+ok((await h(req({'x-communications-worker-token':'b'.repeat(64)}))).status===403,'wrong worker credential denied');
+ok((await h(req({'x-communications-worker-token':''}))).status===403,'missing worker credential denied');
+ok((await h(req({},'{}','POST','https://example.test/functions/v1/private-worker?scope=x'))).status===403,'query injection denied');
+ok((await h(req({},'{"scopeId":"'+other+'"}'))).status===403,'request cannot choose scope');
+ok((await h(req({},' '.repeat(65)+'{}'))).status===403,'oversize input rejected');
+ok((await h(req({'content-type':'text/plain'}))).status===403,'non JSON denied');
+for(const flag of ['enabled','workerEnabled','scheduleEnabled'])ok((await createHostedReminderHandler({...options,[flag]:false})(req())).status===503,'disabled '+flag+' prevents worker');
+ok(calls===0,'no rejected requests call worker');
+const success=await h(req());ok(success.status===200&&(await success.json()).totals.accepted===1&&calls===1,'authorized cron invokes existing worker');
+ok(success.headers.get('cache-control')==='no-store','private response not cached');
+now=Date.parse('2026-12-07T06:59:59Z');ok((await (await h(req())).json()).status==='outside-window'&&calls===1,'outside local window no work');now=Date.parse('2026-12-07T07:30:00Z');
+const failed=await createHostedReminderHandler({...options,runReminders:async()=>{throw Error('private secret');}})(req());ok(failed.status===503&&!((await failed.text()).includes('private secret')),'errors redacted');
+const unavailable=await createHostedReminderHandler({...options,runReminders:async()=>({...totals,selected:0,accepted:0,unavailable:1})})(req());ok(unavailable.status===503,'failed SQL batch visible as unavailable');
+let finish;const concurrent=createHostedReminderHandler({...options,runReminders:()=>new Promise(r=>{finish=r;})});const pending=concurrent(req());while(!finish)await new Promise(r=>setImmediate(r));ok((await (await concurrent(req())).json()).status==='busy','same-process overlap prevented');finish(totals);ok((await pending).status===200,'reserved run allowed to finish');
+for(const [brand,prefix] of [['Dalil Tounes','dalil'],['Lienora France','lienora']]){
+ let seen=[];const q=createHostedReminderQuery({brand,scopeId:scope,rpc:async(name,params)=>{seen.push({name,params});return {data:true,error:null};}});
+ await q('pilot_due_reminders',[scope,5]);ok(seen[0].name===prefix+'_communications_worker_due'&&seen[0].params.p_scope===scope,'brand bound due query '+prefix);
+ await q('claim_daily_reminder',[scope,id,other]);ok(seen[1].name===prefix+'_communications_worker_claim'&&seen[1].params.p_owner===id,'claim adapter '+prefix);
+ await q('read_reminder_device',[scope,id,other,id]);ok(seen[2].name===prefix+'_communications_worker_read'&&seen[2].params.p_session===id,'read adapter '+prefix);
+ await q('pilot_begin_reminder',[id,scope,id,other,id,'https://fcm.googleapis.com/fcm/send/fixture','k','a']);ok(seen[3].name===prefix+'_communications_worker_begin'&&seen[3].params.p_scope===scope,'begin adapter '+prefix);
+ await q('ack_daily_reminder',[id,'accepted']);ok(seen[4].name===prefix+'_communications_worker_ack'&&seen[4].params.p_scope===scope,'ack bound to same scope '+prefix);
+ await assert.rejects(()=>q('pilot_due_reminders',[other,5]));await assert.rejects(()=>q('pilot_due_reminders',[scope,6]));await assert.rejects(()=>q('set_reminder_optin',[]));await assert.rejects(()=>q('ack_daily_reminder',[id,'dispatching']));ok(seen.length===5,'wrong scope, limit, role and state rejected '+prefix);
+ const bad=createHostedReminderQuery({brand,scopeId:scope,rpc:async()=>({data:null,error:{message:'private db detail'}})});await assert.rejects(()=>bad('pilot_due_reminders',[scope,5]),{message:'private-query-unavailable'});ok(true,'SQL errors redacted '+prefix);
+}
+console.log(n+' hosted reminder gateway assertions passed');

@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "3ae588ae5d04cae206a3588b90869910116c1a4d",
+  "sourceBlobs": {
+    "docs/business-communications/recette-autorisations/server/hostedCampaignManualRuntime.mjs": "cb6f264e33fc89b532347e315234925a329b15c1",
+    "docs/business-communications/recette-autorisations/server/hostedCommunicationsHttp.mjs": "ddec9201a4e8415baca10a5ca12fcb06f2104861",
+    "docs/business-communications/recette-autorisations/server/hostedCommunicationsSqlAdapter.mjs": "fbe82ddd9924c47c017631a219760f95574f015c",
+    "docs/business-communications/recette-autorisations/server/hostedCommunicationsTransport.mjs": "fc70b093f8e977a8a43af8b88965f9df8e27d144",
+    "docs/business-communications/recette-autorisations/server/professionalSessionGate.mjs": "80c0cc52c5ec7cba232c78757c5815d1ec6e1f21",
+    "docs/business-communications/recette-autorisations/server/requestLimits.mjs": "c18ae906638101cc142250f39684fee0f46e349f",
+    "docs/business-communications/recette-autorisations/server/manualPilotRuntime.mjs": "4f82af594e3ae39052f09bfc1eca1a63f4f6eeae",
+    "docs/business-communications/recette-autorisations/server/manualHandoff.mjs": "182b1637cbc0c3fce99c9b4e3dfda7c07bf34c72",
+    "docs/business-communications/recette-autorisations/server/individualPreparation.mjs": "777f62b4591773a25d3ea29a3c11996795eb5587",
+    "docs/business-communications/recette-autorisations/server/consentLifecycle.mjs": "c31b06e3ea039b1ed9c42135643dd58feefd197e",
+    "docs/business-communications/recette-autorisations/server/manualWithdrawal.mjs": "a6685dfbcc3675c95ccc22ea25137206b692df2d",
+    "docs/business-communications/recette-autorisations/server/recipientConsentHandler.mjs": "b4a9c0a994344d8d9ea0424eaf5a2a4259cc3269",
+    "docs/business-communications/recette-liens/server/campaignLinks.mjs": "f44878f4080b32ddfe6627c342793004eb69eba9",
+    "docs/business-communications/recette-liens/server/publicationRepository.mjs": "4359401eb4b905e4f5eb77140a20231ffde16b8f",
+    "src/lib/businessCommunicationsSharing.mjs": "8c78b3e34764f0e7d08efc8b37897fa58b183448",
+    "src/lib/businessCommunicationsConsent.mjs": "74e967992a2a75365231e5e9e9b2196d2f40e484",
+    "docs/business-communications/recette-autorisations/recipient/consent.css": "1af053bcec2ef0b6921c562c44d068dc95c39123",
+    "docs/business-communications/recette-autorisations/recipient/consent.js": "25a514de8461c741d41a1a55ec533d5f15cce108",
+    "docs/business-communications/recette-autorisations/server/hostedRecipientEmail.mjs": "566c7067e7f8b832a9d507e9f7ca5ce13516fb97",
+    "docs/business-communications/recette-autorisations/server/recipientEmailIntake.mjs": "a7d701455081bd48ca7f18216589fa94bf9425b8"
+  },
+  "manualAcquisitionImplemented": true,
+  "sourceCommitMeaning": "Baseline parent; sourceBlobs identify exact sources in this candidate tree.",
+  "hostedReleaseHold": true,
+  "emailProviderReleaseHold": true
+}
