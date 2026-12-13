@@ -1,0 +1,46 @@
+# Dalil Tounes — inscriptions Essentielles : état du pilote réel
+
+**Date :** 13 décembre 2026  
+**Branche :** `docs/essential-pilot-status-20261213`  
+**Portée :** diagnostic et documentation uniquement. Aucune nouvelle validation administrative, publication, notification, activation ou modification de données n’a été effectuée pendant ce contrôle.
+
+## Acquis conservés
+
+- PR #603 : réception sécurisée des inscriptions et synchronisation Airtable.
+- PR #610 : parcours administratif Essentiel.
+- PR #611 : classification architecture.
+- PR #614 : normalisation du paramètre de réservation, commit `1f52b3c96cdf6d71e2eff12e2a008eef726b7c08`.
+- Fonctions actives : `admin-essential-reserve` v16, `essential-publication-tick` v14, `essential-receipt-tick` v13 et `sync-airtable` v68. Les appels `sync-airtable` conservent `verify_jwt=true`.
+- Les automatisations Airtable existantes restent activées et inchangées.
+
+## Contrôles du pilote
+
+L’identité de l’agence d’architecture à Sfax et sa fiche Google correspondent aux données administratives déjà enregistrées : 5,0/5 et 55 avis lors de la consultation. La validation administrative, déjà acceptée en HTTP 201, n’a pas été répétée.
+
+Le workflow Supabase est toujours privé, phase `approved`, version 0. Aucun identifiant de fiche Airtable ou d’entreprise Supabase n’est enregistré dans le workflow. Aucun événement de publication, reçu transactionnel ou clôture n’est présent. La demande source reste non clôturée; aucune fiche n’a été créée, synchronisée ou rendue publique. Aucune notification n’a été soumise à Resend. Aucune mutation n’a été réalisée sur les trois autres demandes.
+
+## Raccordements et services
+
+- Les deux automatisations Airtable (mise à jour et création d’entreprise) pointent vers `sync-airtable` et restent déployées. Leur dernière exécution réussie visible remonte respectivement au 3 décembre et au 27 novembre 2026. Aucune invocation récente de ces automatisations n’établit leur compatibilité opérationnelle avec `sync-airtable` v68.
+- Aucun job Supabase Cron actif lié à la publication Essentielle n’a été trouvé. Aucun appel récent au worker de publication ou au worker de reçu n’est visible dans les journaux de fonctions consultés.
+- Les noms des variables et interrupteurs attendus sont présents dans la configuration. Les valeurs sont masquées dans le tableau de bord; leur exactitude n’a donc pas été confirmée. L’accès disponible ne permet pas d’invoquer le worker de façon sûre.
+- Resend indique l’offre gratuite, sans consommation affichée, avec une limite de 3 000 e-mails transactionnels par mois et 100 par jour, sans moyen de paiement renseigné. Aucun domaine d’envoi n’est configuré dans le compte. Le sender déclaré dans le code n’est donc pas vérifié ni prêt à l’envoi. Aucun e-mail de pilote n’a été envoyé.
+- L’automatisation OMNI existante contient des références à des identifiants d’accès intégrés. Les valeurs n’ont pas été copiées dans ce document. Le traitement de ces identifiants est séparé du pilote : les déplacer vers des secrets adaptés après cartographie des dépendances, puis coordonner toute rotation pour ne pas interrompre les services.
+
+## Automatisations et catégories
+
+L’automatisation OMNI surveille les onze champs de contenu/traduction déjà configurés. Les automatisations historiques de publication gratuite et Essentielle restent conservées avec leurs préconditions de saisie complète, d’approbation et de publication prête. Le nouveau parcours doit conserver le worker et ses protections, et rester limité au seul pilote.
+
+Les catégories et sous-catégories FR/AR ne sont pas encore administrables dynamiquement : les listes du parcours de revue et du backend sont statiques. Les champs Airtable existants sont des multi-sélections. Cette gestion dynamique, avec prévention des doublons et sans modification inutile des anciennes fiches, demeure un préalable à l’ouverture générale.
+
+## Conclusion
+
+**Le pilote n’est pas terminé et l’ouverture générale reste bloquée.** Les blocages concrets sont l’absence de domaine Resend vérifié, l’absence d’ordonnanceur Supabase actif, les valeurs des interrupteurs/secrets qui ne peuvent pas être vérifiées par l’accès actuel, l’absence de test récent des deux raccordements Airtable sur la version v68, et l’absence de preuve de publication publique et de notification.
+
+## Suite nécessaire
+
+1. Vérifier les valeurs des interrupteurs et les secrets dans l’interface Supabase sans les afficher ni les recopier; établir un ordonnanceur sécurisé du worker sans modifier les autres tâches.
+2. Vérifier gratuitement le domaine d’envoi dans Resend. Les changements DNS éventuels doivent être faits sur le domaine du propriétaire; aucun paiement ou changement de plan.
+3. Confirmer les deux raccordements Airtable sur `sync-airtable` v68, en préservant `verify_jwt=true` et les garde-fous.
+4. Exécuter le worker contrôlé uniquement pour le dossier pilote : création Airtable privée, synchronisation Supabase, publication publique, soumission Resend, vérification de l’acceptation/livraison et clôture de la demande. Vérifier les doublons après chaque mutation et laisser les trois autres demandes intactes.
+5. Achever le gestionnaire dynamique de catégories FR/AR, puis les seules recettes ciblées manquantes. Ne pas annoncer la clôture avant les preuves réelles du parcours complet.
