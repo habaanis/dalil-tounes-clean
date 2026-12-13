@@ -27,34 +27,60 @@ for(const path of ['/consentement?__comm_route=style','/consentement/style.css?_
 ok((await handler(new Request('https://app.dalil-tounes.com/consentement?__comm_route=page'))).status===404,'source path still requires canonical host');
 for(const headers of [{origin:'https://evil.invalid','content-type':'application/json'},{origin,'content-type':'application/json','sec-fetch-site':'cross-site'}])ok((await handler(new Request(origin+'/consentement/action?__comm_route=action',{method:'POST',headers,body}))).status===403,'source path does not bypass origin checks');
 ok(seen.length===old,'all conflicting source paths blocked before forwarding');
-// Temporary neutral GET diagnostics. Fixed categories only; no sensitive inputs.
-let diagnosticCalls=0;
-const diagnosticHandler=createVercelPublicCommunicationsProxy({enabled:true,routeDiagnostics:true,fetchImpl:async()=>{diagnosticCalls++;return Response.json({status:200,type:'text/html',body:'fixture',location:null});}});
-for(const [url,expected] of [
- ['/api/communications-public','alias:missing-marker'],
- ['/api/communications-public?lang=fr','alias:missing-marker'],
- ['/api/communications-public?__comm_route=unrecognized','alias:invalid-marker'],
- ['/api/communications-public?__comm_route=page&private-fixture=synthetic-secret','alias:extra-query'],
- ['/api/communications-public?__comm_route=page&lang=fr&lang=en','alias:duplicate-query'],
- ['/api/communications-public?__comm_route=page&lang=invalid','alias:invalid-language'],
- ['/consentement/style.css?__comm_route=page','style:route-path-mismatch'],
- ['https://app.dalil-tounes.com/consentement?__comm_route=page','page:origin-host'],
- ['http://dalil-tounes.com/consentement?__comm_route=page','page:origin-scheme'],
- ['https://dalil-tounes.com:8443/consentement?__comm_route=page','page:origin-port'],
- ['/other','other:unexpected-path'],
- ['/api/communications-public?__comm_route=link&__comm_code=bad',null],
- ['/c/Abc12345Efgh?__comm_route=link&__comm_code=wrong',null],
- ['/api/communications-public?__comm_route=page&__comm_code=synthetic-secret',null],
- ['/consentement?invalid=synthetic-secret',null]
-]){
- const response=await diagnosticHandler(new Request(url.startsWith('/')?origin+url:url));
- ok(response.status===404&&response.headers.get('x-dalil-route-diagnostic')===expected&&await response.text()==='Lien indisponible / Link unavailable'&&response.headers.get('cache-control')?.includes('no-store'),'diagnostic rejection remains closed');
+// Vercel's rewrite compiler appends the unused has.host and source code captures.
+// This models the compiled URL shape on both the retained source and the destination.
+const generatedHost='&host=dalil-tounes.com',shortCode='Abc12345Efgh';
+for(const lang of ['fr','en','ar'])for(const path of ['/consentement','/api/communications-public']){
+ const r=await get(path+'?__comm_route=page&lang='+lang+generatedHost);
+ ok(r.status===200&&seen.at(-1).url===origin+'/consentement?lang='+lang&&!r.headers.has('x-dalil-route-diagnostic'),'host capture stripped, canonical language preserved');
 }
-const diagnosticPost=await diagnosticHandler(new Request(origin+'/api/communications-public?__comm_route=action&unexpected=yes',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'}));
-ok(diagnosticPost.status===404&&!diagnosticPost.headers.has('x-dalil-route-diagnostic'),'no diagnostics for POST');
-ok(diagnosticCalls===0,'diagnostics never forward rejected requests');
-const diagnosticPage=await diagnosticHandler(new Request(origin+'/consentement?lang=en&__comm_route=page'));
-ok(diagnosticPage.status===200&&!diagnosticPage.headers.has('x-dalil-route-diagnostic')&&diagnosticCalls===1,'normal page unchanged');
-const quiet=createVercelPublicCommunicationsProxy({enabled:true,fetchImpl:async()=>{throw Error('unexpected forwarding');}});
-ok(!(await quiet(new Request(origin+'/api/communications-public'))).headers.has('x-dalil-route-diagnostic'),'diagnostics off by default');
+for(const [path,route,type] of [['/consentement','page','text/html'],['/consentement/style.css','style','text/css'],['/consentement/client.js','script','application/javascript']])for(const entry of [path,'/api/communications-public']){
+ const r=await get(entry+'?__comm_route='+route+generatedHost);
+ ok(r.status===200&&r.headers.get('content-type')===type+'; charset=utf-8'&&seen.at(-1).url===origin+path,'host capture stripped for static resources');
+}
+for(const path of ['/c/'+shortCode,'/api/communications-public']){
+ const r=await get(path+'?__comm_route=link&__comm_code='+shortCode+'&code='+shortCode+generatedHost);
+ ok(r.status===302&&seen.at(-1).url===origin+'/c/'+shortCode&&r.headers.get('location')==='https://app.dalil-tounes.com/fixture','matching link captures stripped, restricted redirect preserved');
+ const action=await handler(new Request(origin+(path.startsWith('/c/')?'/consentement/action':path)+'?__comm_route=action'+generatedHost,{method:'POST',headers:{origin,'content-type':'application/json'},body}));
+ ok(action.status===200&&seen.at(-1).url===origin+'/consentement/action'&&seen.at(-1).body===body,'action body preserved, host capture stripped');
+}
+old=seen.length;
+for(const path of [
+ '/consentement?__comm_route=page&host=evil.invalid',
+ '/consentement?__comm_route=page&host=https%3A%2F%2Fdalil-tounes.com',
+ '/consentement?__comm_route=page&host=dalil-tounes.com.evil.invalid',
+ '/consentement?__comm_route=page&host=DALIL-TOUNES.COM',
+ '/consentement?__comm_route=page&host=',
+ '/consentement?__comm_route=page&host=dalil-tounes.com&host=dalil-tounes.com',
+ '/consentement?__comm_route=page&host=dalil-tounes.com&%68ost=dalil-tounes.com',
+ '/consentement?__comm_route=page'+generatedHost+'&token=fixture',
+ '/consentement?__comm_route=page'+generatedHost+'&code='+shortCode,
+ '/consentement?__comm_route=page'+generatedHost+'&lang=fr&lang=en',
+ '/consentement?__comm_route=page'+generatedHost+'&__comm_route=page',
+ '/consentement?host=dalil-tounes.com',
+ '/api/communications-public?host=dalil-tounes.com',
+ '/consentement/style.css?__comm_route=script'+generatedHost,
+ '/consentement/style.css?__comm_route=style'+generatedHost+'&lang=fr',
+ '/consentement/client.js?__comm_route=script'+generatedHost+'&host=evil.invalid',
+ '/c/'+shortCode+'?__comm_route=link&__comm_code='+shortCode+'&code=Zbc12345Efgh'+generatedHost,
+ '/c/'+shortCode+'?__comm_route=link&code='+shortCode+generatedHost,
+ '/c/'+shortCode+'?__comm_route=link&__comm_code=Zbc12345Efgh&code=Zbc12345Efgh'+generatedHost,
+ '/api/communications-public?__comm_route=link&__comm_code='+shortCode+'&code='+shortCode+'&code='+shortCode+generatedHost,
+ '/api/communications-public?__comm_route=link&__comm_code=bad&code=bad'+generatedHost,
+ '/api/communications-public?__comm_route=link&__comm_code='+shortCode+'&code='+shortCode+'&host=evil.invalid',
+ '/other?__comm_route=page'+generatedHost,
+ '/api/communications/manual?__comm_route=page'+generatedHost,
+ '/consentement/action?__comm_route=action'+generatedHost
+]){
+ const r=await get(path);
+ ok(r.status===404&&await r.text()==='Lien indisponible / Link unavailable'&&!r.headers.has('x-dalil-route-diagnostic'),'invalid capture rejected without diagnostic');
+}
+for(const badOrigin of ['https://app.dalil-tounes.com','https://appli.dalil-tounes.com','https://evil.invalid','http://dalil-tounes.com','https://dalil-tounes.com:8443'])ok((await handler(new Request(badOrigin+'/consentement?__comm_route=page'+generatedHost))).status===404,'host field is never origin authority');
+for(const headers of [{origin:'https://evil.invalid','content-type':'application/json'},{origin,'content-type':'application/json','sec-fetch-site':'cross-site'},{origin,'content-type':'text/plain'}])ok((await handler(new Request(origin+'/consentement/action?__comm_route=action'+generatedHost,{method:'POST',headers,body}))).status===403,'generated host does not bypass POST checks');
+ok((await handler(new Request(origin+'/consentement?__comm_route=page'+generatedHost,{method:'POST',headers:{origin,'content-type':'application/json'},body}))).status===404,'wrong method still denied');
+ok((await handler(new Request(origin+'/consentement/style.css?__comm_route=style'+generatedHost,{method:'HEAD'}))).status===404,'HEAD still denied');
+ok(old===seen.length,'all invalid capture and method requests refused before forwarding');
+const closed=createVercelPublicCommunicationsProxy({enabled:false,fetchImpl:async()=>{throw Error('disabled proxy must not forward');}});
+const disabled=await closed(new Request(origin+'/consentement?__comm_route=page'+generatedHost));
+ok(disabled.status===503&&!disabled.headers.has('x-dalil-route-diagnostic'),'disabled proxy remains closed');
 console.log(count+' Vercel rewrite adapter assertions passed');
