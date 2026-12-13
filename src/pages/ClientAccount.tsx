@@ -61,11 +61,17 @@ export function ClientAccountLogin() {
 }
 
 export default function ClientAccount() {
+  const {slug}=useParams<{slug:string}>();
+  const {user}=useAuth();
+  return <VerifiedClientAccount key={JSON.stringify([user?.id,slug])}/>;
+}
+
+function VerifiedClientAccount() {
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const {slug} = useParams<{slug:string}>();
-  const {user,loading}=useAuth();
+  const {user,loading,signOut}=useAuth();
   const navigate=useNavigate();
   const {search}=useLocation();
   const [publishedModel,setPublishedModel]=useState<CvModel>('business');
@@ -93,13 +99,27 @@ export default function ClientAccount() {
     if (!user?.id || !slug) return;
     const key=safeSlug(slug);
     void (async()=>{
-      const [{data:short,error:shortError},{data:long,error:longError}] = await Promise.all([
-        supabase.from('entreprise').select('id,modele_cv').eq('slug_court',key).maybeSingle(),
-        supabase.from('entreprise').select('id,modele_cv').eq('slug',key).maybeSingle(),
-      ]);
-      if (shortError || longError) { if(active)setState('error'); return; }
-      const businessId=short?.id || long?.id || (/^[0-9a-f-]{36}$/i.test(key)?key:null);
-      const savedModel=String(short?.modele_cv || long?.modele_cv || '').toLowerCase();
+      const {data:identity,error:identityError}=await supabase.auth.getUser();
+      if(identityError || identity.user?.id!==user.id){if(active)setState('error');return;}
+      if(!active)return;
+      const isId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
+      // UUID links originate from verified grants. Never reinterpret an ID as a slug.
+      // Resolve the public model when possible, but do not make a public label a condition of ownership.
+      let businessId:string|null=null;
+      let savedModel='';
+      if(isId){
+        businessId=key;
+        const {data:record}=await supabase.from('entreprise').select('id,modele_cv').eq('id',key).maybeSingle();
+        savedModel=String(record?.modele_cv||'').toLowerCase();
+      }else{
+        const [{data:short,error:shortError},{data:long,error:longError}] = await Promise.all([
+          supabase.from('entreprise').select('id,modele_cv').eq('slug_court',key).maybeSingle(),
+          supabase.from('entreprise').select('id,modele_cv').eq('slug',key).maybeSingle(),
+        ]);
+        if(shortError||longError||(short?.id&&long?.id&&short.id!==long.id)){if(active)setState('error');return;}
+        businessId=short?.id||long?.id||null;
+        savedModel=String(short?.modele_cv||long?.modele_cv||'').toLowerCase();
+      }
       if(active && savedModel)setPublishedModel(savedModel.includes('portfolio')?'portfolio':'business');
       if (!businessId) { if(active)setState('denied'); return; }
       const readAccess = () => supabase.from('professional_profile_access')
@@ -127,9 +147,10 @@ export default function ClientAccount() {
   if(state!=='allowed')return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
     <div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5">
       <p>{tr("Ce compte n’est pas encore associé à cette vitrine.","هذا الحساب غير مرتبط بهذه الواجهة المهنية بعد.")}</p>
-      <Link className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#8f2530] px-5 text-white" to={accountLogin}>{tr("Revenir à mon compte professionnel","العودة إلى حسابي المهني")}</Link>
+      <button type="button" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#8f2530] px-5 text-white" onClick={()=>void signOut()}>{tr("Changer de compte","تغيير الحساب")}</button>
+      <a className="mt-3 block underline" href="https://dalil-tounes.com/dashboard/entreprise">{tr("Mes établissements","مؤسساتي")}</a>
       <Link className="mt-3 block underline" to={cvPath}>{tr("Voir le CV","عرض الصفحة المهنية")}</Link>
     </div>
   </main>;
-  return <div dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] pb-[env(safe-area-inset-bottom)]"><div className="mx-auto max-w-7xl px-4 pt-3"><Link className="inline-flex min-h-11 items-center text-sm underline" to={cvPath}>{tr("← Retour à mon CV","العودة إلى صفحتي المهنية →")} {returnModel==='portfolio'?'Portfolio':'Business'}</Link></div><CompanyDashboard accountId={accountId} clientAppMode onPresentationSaved={onPresentationSaved} onNavigate={(page)=>{if(page==='home')navigate(cvReturnPath(slug, savedModel ?? returnModel));}} /></div>;
+  return <div dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] pb-[env(safe-area-inset-bottom)]"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 pt-3"><Link className="inline-flex min-h-11 items-center text-sm underline" to={cvPath}>{tr("← Retour à mon CV","العودة إلى صفحتي المهنية →")} {returnModel==='portfolio'?'Portfolio':'Business'}</Link><Link className="inline-flex min-h-11 items-center text-sm underline" to={'/'+encodeURIComponent(slug)+'?lang='+encodeURIComponent(language)}>{tr("QR Business","رمز QR للأعمال")}</Link></div><CompanyDashboard key={user.id+':'+accountId} accountId={accountId} clientAppMode onPresentationSaved={onPresentationSaved} onNavigate={(page)=>{if(page==='home')navigate(cvReturnPath(slug, savedModel ?? returnModel));}} /></div>;
 }

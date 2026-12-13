@@ -1,3 +1,4 @@
+import PrivateRecruitmentWorkspace from '../components/PrivateRecruitmentWorkspace';
 import HostedBillingPilot from '../components/business-billing/HostedBillingPilot';
 import { previewAllowed } from '../components/business-billing/billing-preview-session.mjs';
 import { billingPilotHostAllowed } from '../components/business-billing/pilot-connection.mjs';
@@ -13,7 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import BusinessCommunicationsAccount, { businessCommunicationsPilotEnabled } from '../components/business-communications/BusinessCommunicationsAccount';
 import { MessagesSquare } from 'lucide-react';
-import { Award, Briefcase, Users, Building2, Settings, LogOut, Store, Package, BarChart3, ShieldCheck, ClipboardList, CalendarDays } from 'lucide-react';
+import { Award, Users, Building2, Settings, LogOut, Store, Package, BarChart3, ShieldCheck, ClipboardList, CalendarDays } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { isProfessionalEntitlements, type ProfessionalEntitlements } from '../lib/professionalEntitlements';
@@ -21,13 +22,13 @@ import { professionalRightsText } from '../lib/professionalRightsTranslations';
 import { invalidateShowcaseRecord } from '../lib/showcaseRecordCache';
 import OwnerProfileEditor from '../components/OwnerProfileEditor';
 import OwnerShowcaseMedia from '../components/OwnerShowcaseMedia';
-import JobPostForm from '../components/forms/JobPostForm';
 import BoutiqueProductManagement from '../components/boutique/BoutiqueProductManagement';
 import SalesLoyaltyManagement from '../components/boutique/SalesLoyaltyManagement';
 import DalilLoyaltyPilot, { dalilLoyaltyPilotScopeId } from '../components/loyalty/DalilLoyaltyPilot';
 import BoutiqueCustomerOrders from '../components/boutique/BoutiqueCustomerOrders';
 import BoutiqueMerchantOrderAlerts from '../components/boutique/BoutiqueMerchantOrderAlerts';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
+import ProfessionalAccountHome from '../components/ProfessionalAccountHome';
 
 const getConnectClient = () => import('../lib/supabaseClient').then(m=>m.supabase);
 
@@ -39,21 +40,29 @@ interface CompanyDashboardProps {
   onPresentationSaved?: (model: 'business' | 'portfolio') => void;
 }
 
-export default function CompanyDashboard({ onNavigate, clientAppMode = false, accountId, onPresentationSaved }: CompanyDashboardProps) {
+export default function CompanyDashboard(props: CompanyDashboardProps) {
+  const {user}=useAuth();
+  if(!props.clientAppMode)return <ProfessionalAccountHome/>;
+  return <IndividualCompanyDashboard key={JSON.stringify([user?.id,props.accountId])} {...props}/>;
+}
+
+function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, accountId, onPresentationSaved }: CompanyDashboardProps) {
   const { user, signOut, loading } = useAuth();
   const { language } = useLanguage();
   const ar = language === 'ar';
   const tr = (fr: string, arabic: string) => ar ? arabic : fr;
   const rightsText = professionalRightsText(language);
+  const presentationUnavailable = tr("Présentation temporairement indisponible.", "العرض غير متاح مؤقتًا.");
   const [entitlements, setEntitlements] = useState<ProfessionalEntitlements | null>(null);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
+  const [activeTab, setActiveTab] = useState<'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
   const [showWelcome, setShowWelcome] = useState(false);
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const pilotScope=stats.find(row=>row.entreprise_id===businessConnectPilotScopeId && (!accountId||row.entreprise_id===accountId))?.entreprise_id;
   const connectAvailable=useBusinessConnectPilot(user?.id,pilotScope,getConnectClient);
   const [connectLinkPending,setConnectLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='connect');
   useEffect(()=>{if(connectLinkPending&&connectAvailable){setConnectLinkPending(false);setActiveTab('connect');}},[connectLinkPending,connectAvailable]);
+  useEffect(()=>{if(activeTab==='connect'&&!connectAvailable)setActiveTab('showcase');},[activeTab,connectAvailable]);
   // ClientAccount has already verified the professional account ID. Agenda access must not depend on boutique statistics loading successfully.
   const agendaScope=accountId ? (accountId===businessAgendaPilotScopeId ? accountId : undefined) : stats.find(row=>row.entreprise_id===businessAgendaPilotScopeId)?.entreprise_id;
   const agendaAccess=useBusinessAgendaPilotAccess(user?.id,agendaScope,getConnectClient);
@@ -64,6 +73,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
   const loyaltyAvailable=Boolean(clientAppMode && window.location.hostname==='app.dalil-tounes.com' && import.meta.env.VITE_DALIL_LOYALTY_PILOT==='true' && user?.id && accountId===dalilLoyaltyPilotScopeId && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId));
+  useEffect(()=>{if(activeTab==='loyalty'&&!loyaltyAvailable)setActiveTab('showcase');},[activeTab,loyaltyAvailable]);
   const communicationsAvailable=Boolean(businessCommunicationsPilotEnabled && clientAppMode && window.location.hostname==='app.dalil-tounes.com' && user?.id && accountId && accountId===pilotScope && connectAvailable && !statsLoading && !statsError);
   // A notification only requests a tab; it never grants access. Wait for the existing verified pilot.
   const [communicationsLinkPending,setCommunicationsLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='communications');
@@ -125,17 +135,21 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   }, [user?.id,statsRetry,accountId]);
 
   useEffect(() => {
-    if (!user?.id || stats.length === 0) { setProductRequests([]); return; }
+    setProductRequests([]);
+    if (!user?.id || stats.length === 0) return;
+    const allowedIds=stats.map(row=>row.entreprise_id).filter(id=>!accountId||id===accountId);
+    if (!allowedIds.length) return;
     let cancelled = false;
     import('../lib/supabaseClient').then(({supabase}) =>
       supabase.from('dalil_boutique_product_requests')
         .select('id,entreprise_id,title,status,created_at')
+        .eq('user_id',user.id).in('entreprise_id',allowedIds)
         .order('created_at',{ascending:false}).limit(30)
     ).then(({data,error}) => {
-      if (!cancelled && !error) setProductRequests(data ?? []);
+      if (!cancelled && !error) setProductRequests((data ?? []).filter(row=>allowedIds.includes(row.entreprise_id)));
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [user?.id, stats]);
+  }, [user?.id, stats, accountId]);
 
   useEffect(() => {
     if (!clientAppMode || !user?.id || !stats[0]?.entreprise_id) return;
@@ -152,10 +166,10 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
       setOpeningChoice(data.current_opening);
       setPaletteChoice(data.current_palette);
     }).catch(()=>{
-      if (active) setPresentationFeedback(tr("Présentation temporairement indisponible.", "العرض غير متاح مؤقتًا."));
+      if (active) setPresentationFeedback(presentationUnavailable);
     }).finally(()=>{if(active)setPresentationLoading(false)});
     return ()=>{active=false};
-  },[clientAppMode,user?.id,stats,rightsText.unavailable]);
+  },[clientAppMode,user?.id,stats,rightsText.unavailable,presentationUnavailable]);
 
   const savePresentation = async () => {
     if (!user?.id || !stats[0]?.entreprise_id || presentationSaving || !entitlements?.models.includes(cvChoice) || !entitlements.openings.includes(openingChoice)) return;
@@ -250,7 +264,8 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
     }
   }, [user]);
 
-  const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty') => {
+  const openProfessionalTab = (tab: 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty') => {
+    setConnectLinkPending(false);
     setAgendaLinkPending(false);
     setCommunicationsLinkPending(false);
     setActiveTab(tab);
@@ -297,9 +312,9 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
               </div>
               <div>
                 <h1 className="text-xl font-bold text-gray-900">
-                  {clientAppMode ? tr("Mon compte", "حسابي") : tr("Mon espace professionnel", "مساحتي المهنية")}
+                  {tr("Mon espace professionnel", "مساحتي المهنية")}
                 </h1>
-                <p className="text-sm text-gray-500">{user?.email}</p>
+                <a className="text-sm text-gray-500 underline" href="https://dalil-tounes.com/dashboard/entreprise">{tr("Mon compte personnel et mes établissements","حسابي الشخصي ومؤسساتي")}</a>
               </div>
             </div>
             <button
@@ -318,57 +333,42 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
         <div className={clientAppMode ? 'flex flex-col gap-3' : 'flex flex-col gap-5 lg:flex-row'}>
           <div className={clientAppMode ? 'w-full' : 'w-full flex-shrink-0 lg:w-60'}>
             <nav className={clientAppMode ? 'grid grid-cols-2 gap-1 rounded-2xl border border-[#e8d9bd] bg-white p-2 shadow-sm' : 'grid grid-cols-2 gap-2 rounded-2xl border border-[#e8d9bd] bg-white p-3 shadow-sm sm:grid-cols-3 lg:flex lg:flex-col'} aria-label={tr("Rubriques professionnelles", "الأقسام المهنية")}>
-              {([
-                { id: 'showcase', label: tr("Ma vitrine", "واجهتي المهنية"), Icon: Store },
-                { id: 'boutique', label: tr("Ma boutique", "متجري"), Icon: Package },
-                { id: 'orders', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), Icon: ClipboardList },
-                { id: 'stats', label: tr("Mes statistiques", "إحصاءاتي"), Icon: BarChart3 },
-                { id: 'connect', label: tr("Mes contacts", "جهات اتصالي"), Icon: Users },
-                { id: 'loyalty', label: language==='en'?'My loyalty':tr("Ma fidélisation", "برنامج الولاء"), Icon: Award },
-                { id: 'communications', label: language==='en'?'My communications':tr("Mes communications", "مراسلاتي"), Icon: MessagesSquare },
-                { id: 'agenda', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), Icon: CalendarDays },
-              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).map(({ id, label, Icon }) => (
-                <button key={id} type="button" onClick={() => openProfessionalTab(id)}
+              {(['digital','commercial','development','management'] as const).map(group=>{
+                const tabs=([
+                { id: 'showcase', group: 'digital', label: tr("Ma vitrine", "واجهتي المهنية"), Icon: Store },
+                { id: 'boutique', group: 'digital', label: tr("Ma boutique", "متجري"), Icon: Package },
+                { id: 'orders', group: 'commercial', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), Icon: ClipboardList },
+                { id: 'stats', group: 'management', label: tr("Mes statistiques", "إحصاءاتي"), Icon: BarChart3 },
+                { id: 'settings', group: 'management', label: tr("Mes paramètres", "إعدادات مؤسستي"), Icon: Settings },
+                { id: 'connect', group: 'commercial', label: tr("Mes contacts", "جهات اتصالي"), Icon: Users },
+                { id: 'loyalty', group: 'development', label: language==='en'?'My loyalty':tr("Ma fidélisation", "برنامج الولاء"), Icon: Award },
+                { id: 'communications', group: 'development', label: language==='en'?'My communications':tr("Mes communications", "مراسلاتي"), Icon: MessagesSquare },
+                { id: 'agenda', group: 'commercial', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), Icon: CalendarDays },
+              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).filter(tab=>tab.group===group);
+                if(!tabs.length)return null;
+                const title=group==='digital'?tr("Ma présence digitale","حضوري الرقمي"):group==='commercial'?tr("Ma gestion commerciale","إدارتي التجارية"):group==='development'?tr("Mon développement","تطوير أعمالي"):tr("Gestion de mon établissement","إدارة مؤسستي");
+                return <section key={group} className="col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3" aria-label={title}>
+                  <h3 className="mb-1 px-2 text-sm font-semibold text-[#62212a]">{title}</h3>
+                  <div className={clientAppMode?'grid grid-cols-2 gap-1':'grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1'}>
+                    {tabs.map(({id,label,Icon})=>(
+                      <button key={id} type="button" onClick={() => openProfessionalTab(id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                   className={`flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${clientAppMode ? 'flex-col justify-center px-1 py-2 text-center text-xs' : ''} ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
                   <Icon className="h-5 w-5 shrink-0" /><span>{label}</span>
                 </button>
-              ))}
-              {!clientAppMode && <>
-              <button
-                onClick={() => openProfessionalTab('jobs')}
-                className={`w-full flex items-center gap-2 px-3 py-3 rounded-xl text-start text-sm transition-colors ${
-                  activeTab === 'jobs'
-                    ? 'bg-[#fbf1df] text-[#8f2530]'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <Briefcase className="w-5 h-5" />
-                <span className="font-medium">{tr("Mes offres", "عروضي")}</span>
-              </button>
-              <button
-                onClick={() => openProfessionalTab('candidates')}
-                className={`w-full flex items-center gap-2 px-3 py-3 rounded-xl text-start text-sm transition-colors ${
-                  activeTab === 'candidates'
-                    ? 'bg-[#fbf1df] text-[#8f2530]'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <Users className="w-5 h-5" />
-                <span className="font-medium">{tr("Candidats", "المترشحون")}</span>
-              </button>
-              <button
-                onClick={() => openProfessionalTab('settings')}
-                className={`w-full flex items-center gap-2 px-3 py-3 rounded-xl text-start text-sm transition-colors ${
-                  activeTab === 'settings'
-                    ? 'bg-[#fbf1df] text-[#8f2530]'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-              >
-                <Settings className="w-5 h-5" />
-                <span className="font-medium">{tr("Paramètres", "الإعدادات")}</span>
-              </button>
-              </>}
+                    ))}
+                  </div>
+                </section>;
+              })}
+
+              {clientAppMode && accountId && user && <section className="col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3" aria-label={tr("Services Emploi publics","خدمات التشغيل العامة")}>
+                <h3 className="mb-1 px-2 text-sm font-semibold text-[#62212a]">{tr("Services Emploi publics","خدمات التشغيل العامة")}</h3>
+                <p className="px-2 text-xs text-gray-600">{tr("Accès aux services publics, indépendamment des droits de votre établissement.","خدمات التشغيل العامة مستقلة عن صلاحيات المؤسسة.")}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1">
+                  <a className="flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]" href="https://dalil-tounes.com/emplois/publier">{tr("Proposer une offre d’emploi","اقتراح عرض عمل")}</a>
+                  <a className="flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]" href="https://dalil-tounes.com/candidats">{tr("Consulter les talents publics","الاطّلاع على المواهب العامة")}</a>
+                </div>
+              </section>}
             </nav>
             {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
             {/* Independently server-verified private grants. Flags remain off by default. */}
@@ -379,6 +379,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
           </div>
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
+            {clientAppMode&&accountId&&user&&import.meta.env.VITE_DALIL_RECRUITMENT_SCOPE_PILOT==='true'&&<PrivateRecruitmentWorkspace key={user.id+':'+accountId} userId={user.id} scopeId={accountId} language={language}/>}
             <div className="rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6">
               {loyaltyAvailable && activeTab==='loyalty' && user && accountId && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'} openOnMount/>}
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
@@ -421,7 +422,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     </div>)}</div>}
                   {activeTab==='showcase' && !statsLoading && !statsError && stats.map(row=><div key={row.entreprise_id}>
                     {stats.length>1&&<p>{tr("Établissement", "المؤسسة")} {row.entreprise_id}</p>}
-                    <OwnerProfileEditor id={row.entreprise_id} section="infos"/>
+                    <button type="button" className="mb-3 text-sm underline text-[#62212a]" onClick={()=>openProfessionalTab('settings')}>{tr("Modifier les coordonnées et horaires dans Mes paramètres", "تعديل المعلومات وساعات العمل في الإعدادات")}</button>
                     <OwnerProfileEditor id={row.entreprise_id} section="presentation"/>
                     <OwnerShowcaseMedia id={row.entreprise_id} field="logo_url"/>
                     <OwnerShowcaseMedia id={row.entreprise_id} field="image_url"/>
@@ -556,9 +557,9 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                       <button disabled={productSaving} className="rounded-xl bg-[#8f2530] p-3 font-semibold text-white disabled:opacity-50" type="submit">{productSaving ? tr("Envoi…", "جارٍ الإرسال…") : tr("Soumettre à validation", "إرسال للمراجعة")}</button>
                       {productMessage && <p role="status" className="text-sm text-[#62212a]">{productMessage}</p>}
                     </form>
-                    {productRequests.length > 0 && <div className="mt-5 border-t border-[#dfcda8] pt-4">
+                    {productRequests.some(request=>stats.some(row=>row.entreprise_id===request.entreprise_id)&&(!accountId||request.entreprise_id===accountId)) && <div className="mt-5 border-t border-[#dfcda8] pt-4">
                       <h4 className="mb-2 font-semibold text-[#62212a]">{tr("Mes propositions récentes", "اقتراحاتي الأخيرة")}</h4>
-                      <ul className="space-y-2">{productRequests.map(request => <li key={request.id} className="flex justify-between gap-3 rounded-lg bg-[#fbf8f0] p-3 text-sm">
+                      <ul className="space-y-2">{productRequests.filter(request=>stats.some(row=>row.entreprise_id===request.entreprise_id)&&(!accountId||request.entreprise_id===accountId)).map(request => <li key={request.id} className="flex justify-between gap-3 rounded-lg bg-[#fbf8f0] p-3 text-sm">
                         <span className="break-words">{request.title}</span><span className="shrink-0 text-[#62212a]">{request.status === 'pending' ? tr("En attente", "قيد الانتظار") : request.status === 'approved' ? tr("Validée", "تمت الموافقة") : tr("Refusée", "مرفوضة")}</span>
                       </li>)}</ul>
                     </div>}
@@ -581,43 +582,19 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                       </div>}
                 </section>
               )}
-              {activeTab === 'jobs' && (
-                <div>
-                  <h2 className="mb-6 text-xl font-semibold text-[#62212a]">{tr("Publier une offre d'emploi", "نشر عرض عمل")}</h2>
-                  {user && <JobPostForm userId={user.id} />}
-                </div>
-              )}
-
-              {activeTab === 'candidates' && (
-                <div>
-                  <h2 className="mb-6 text-xl font-semibold text-[#62212a]">{tr("Candidats disponibles", "المترشحون المتاحون")}</h2>
-                  <div className="text-center py-12 text-gray-500">
-                    <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                    <p>{tr("Aucun candidat pour le moment", "لا يوجد مترشحون حاليًا")}</p>
-                    <button
-                      onClick={() => onNavigate ? onNavigate('candidateList') : navigate('/candidats')}
-                      className="mt-4 px-6 py-2 bg-[#8f2530] text-white rounded-lg hover:bg-[#73202a] transition-colors"
-                    >
-                      {tr("Voir les candidats", "عرض المترشحين")}
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {activeTab === 'settings' && (
-                <div>
-                  <h2 className="mb-6 text-xl font-semibold text-[#62212a]">{tr("Paramètres", "الإعدادات")}</h2>
-                  <div className="space-y-4">
-                    <div className="border-b pb-4">
-                      <h3 className="font-semibold text-gray-900 mb-2">{tr("Email", "البريد الإلكتروني")}</h3>
-                      <p className="text-gray-600">{user?.email}</p>
+                <section>
+                  <h2 className="mb-4 text-xl font-semibold text-[#62212a]">{tr("Mes paramètres", "إعدادات مؤسستي")}</h2>
+                  {statsLoading?<p role="status">{tr("Vérification des accès…","جارٍ التحقق من الصلاحيات…")}</p>:statsError?<div role="alert">{tr("Accès momentanément indisponible.","الصلاحيات غير متاحة مؤقتًا.")}<button type="button" className="ml-2 underline" onClick={()=>setStatsRetry(n=>n+1)}>{tr("Réessayer","إعادة المحاولة")}</button></div>:accountId&&stats.some(row=>row.entreprise_id===accountId)?<>
+                    <OwnerProfileEditor key={user.id+':'+accountId} id={accountId} section="infos"/>
+                    <div className="mt-4 rounded-xl border border-[#e8d9bd] p-3">
+                      <h3 className="font-semibold text-[#62212a]">{tr("Ma formule","باقتي")}</h3>
+                      <p className="mt-2 text-sm text-gray-700">{entitlements?entitlements.confirmation_required?rightsText.unconfirmed:rightsText[entitlements.plan==='unconfirmed'?'legacy':entitlements.plan]:rightsText.loading}</p>
+                      <button type="button" className="mt-2 underline text-sm" onClick={()=>openProfessionalTab('showcase')}>{tr("Apparence de ma vitrine","مظهر واجهتي")}</button>
                     </div>
-                    <div className="border-b pb-4">
-                      <h3 className="font-semibold text-gray-900 mb-2">{tr("Type de compte", "نوع الحساب")}</h3>
-                      <p className="text-gray-600">{tr("Entreprise", "مؤسسة")}</p>
-                    </div>
-                  </div>
-                </div>
+                  </>:<p>{tr("Aucun établissement autorisé disponible.","لا توجد مؤسسة مصرح بها.")}</p>}
+                  <a className="mt-4 block text-sm underline" href="https://dalil-tounes.com/dashboard/entreprise">{tr("Retour à mon compte personnel","العودة إلى حسابي الشخصي")}</a>
+                </section>
               )}
             </div>
           </div>
