@@ -13,7 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import BusinessCommunicationsAccount, { businessCommunicationsPilotEnabled } from '../components/business-communications/BusinessCommunicationsAccount';
 import { MessagesSquare } from 'lucide-react';
-import { Briefcase, Users, Building2, Settings, LogOut, Store, Package, BarChart3, ShieldCheck, ClipboardList, CalendarDays } from 'lucide-react';
+import { Award, Briefcase, Users, Building2, Settings, LogOut, Store, Package, BarChart3, ShieldCheck, ClipboardList, CalendarDays } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { isProfessionalEntitlements, type ProfessionalEntitlements } from '../lib/professionalEntitlements';
@@ -24,7 +24,7 @@ import OwnerShowcaseMedia from '../components/OwnerShowcaseMedia';
 import JobPostForm from '../components/forms/JobPostForm';
 import BoutiqueProductManagement from '../components/boutique/BoutiqueProductManagement';
 import SalesLoyaltyManagement from '../components/boutique/SalesLoyaltyManagement';
-import DalilLoyaltyPilot from '../components/loyalty/DalilLoyaltyPilot';
+import DalilLoyaltyPilot, { dalilLoyaltyPilotScopeId } from '../components/loyalty/DalilLoyaltyPilot';
 import BoutiqueCustomerOrders from '../components/boutique/BoutiqueCustomerOrders';
 import BoutiqueMerchantOrderAlerts from '../components/boutique/BoutiqueMerchantOrderAlerts';
 import { claimMyMiniapps } from '../lib/professionalAccountClaim';
@@ -47,7 +47,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   const rightsText = professionalRightsText(language);
   const [entitlements, setEntitlements] = useState<ProfessionalEntitlements | null>(null);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
+  const [activeTab, setActiveTab] = useState<'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
   const [showWelcome, setShowWelcome] = useState(false);
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const pilotScope=stats.find(row=>row.entreprise_id===businessConnectPilotScopeId && (!accountId||row.entreprise_id===accountId))?.entreprise_id;
@@ -63,6 +63,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
   useEffect(()=>{if(activeTab==='agenda'&&!agendaAccess.eligible)setActiveTab('showcase');},[activeTab,agendaAccess.eligible]);
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState(false);
+  const loyaltyAvailable=Boolean(clientAppMode && window.location.hostname==='app.dalil-tounes.com' && import.meta.env.VITE_DALIL_LOYALTY_PILOT==='true' && user?.id && accountId===dalilLoyaltyPilotScopeId && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId));
   const communicationsAvailable=Boolean(businessCommunicationsPilotEnabled && clientAppMode && window.location.hostname==='app.dalil-tounes.com' && user?.id && accountId && accountId===pilotScope && connectAvailable && !statsLoading && !statsError);
   // A notification only requests a tab; it never grants access. Wait for the existing verified pilot.
   const [communicationsLinkPending,setCommunicationsLinkPending]=useState(()=>new URLSearchParams(window.location.search).get('tab')==='communications');
@@ -249,7 +250,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
     }
   }, [user]);
 
-  const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications') => {
+  const openProfessionalTab = (tab: 'jobs' | 'candidates' | 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty') => {
     setAgendaLinkPending(false);
     setCommunicationsLinkPending(false);
     setActiveTab(tab);
@@ -323,9 +324,10 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                 { id: 'orders', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), Icon: ClipboardList },
                 { id: 'stats', label: tr("Mes statistiques", "إحصاءاتي"), Icon: BarChart3 },
                 { id: 'connect', label: tr("Mes contacts", "جهات اتصالي"), Icon: Users },
+                { id: 'loyalty', label: language==='en'?'My loyalty':tr("Ma fidélisation", "برنامج الولاء"), Icon: Award },
                 { id: 'communications', label: language==='en'?'My communications':tr("Mes communications", "مراسلاتي"), Icon: MessagesSquare },
                 { id: 'agenda', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), Icon: CalendarDays },
-              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)).map(({ id, label, Icon }) => (
+              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).map(({ id, label, Icon }) => (
                 <button key={id} type="button" onClick={() => openProfessionalTab(id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                   className={`flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${clientAppMode ? 'flex-col justify-center px-1 py-2 text-center text-xs' : ''} ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
@@ -378,6 +380,7 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
 
           <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
             <div className="rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6">
+              {loyaltyAvailable && activeTab==='loyalty' && user && accountId && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'} openOnMount/>}
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {agendaAccess.eligible && !agendaAvailable && activeTab==='agenda' && <BusinessAgendaAccessStatus checking={agendaAccess.checking} retry={agendaAccess.retry} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {communicationsAvailable && activeTab==='communications' && user && pilotScope && <BusinessCommunicationsAccount key={user.id+':'+pilotScope} brand="Dalil Tounes" ownerId={user.id} scopeId={pilotScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'} onOpenContacts={()=>openProfessionalTab('connect')} onOpenAgenda={agendaAccess.eligible&&agendaScope===pilotScope?()=>openProfessionalTab('agenda'):undefined}/>}
@@ -505,8 +508,10 @@ export default function CompanyDashboard({ onNavigate, clientAppMode = false, ac
                     </div>
                     {boutiquePanel==='manage' && user &&
                       <BoutiqueProductManagement entrepriseIds={stats.map(record => record.entreprise_id)} userId={user.id} />}
-                    {boutiquePanel==='sales' && <SalesLoyaltyManagement entrepriseIds={stats.map(record => record.entreprise_id)} />}
-                    {boutiquePanel==='sales' && clientAppMode && accountId && user && stats.some(row=>row.entreprise_id===accountId) && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'}/>}
+                    {boutiquePanel==='sales' && <>
+                      <SalesLoyaltyManagement entrepriseIds={stats.map(record => record.entreprise_id)} />
+                      <p className="mt-3 text-xs leading-5 text-gray-600">{tr("Ventes & Fidélité conserve les fonctions historiques. Ouvrez Ma fidélisation depuis le bouton principal pour accéder au module séparé.", "تحتفظ المبيعات والولاء بالوظائف التاريخية. افتح برنامجي للولاء من الزر الرئيسي للوصول إلى الوحدة المنفصلة.")}</p>
+                    </>}
                   </>}
                   {activeTab === 'boutique' && boutiquePanel==='create' && stats.length > 0 && !statsLoading && !statsError && <div className="mt-3 rounded-xl border border-[#dfcda8] bg-white p-4 sm:p-5">
                     <h3 className="mb-2 font-semibold text-[#62212a]">{tr("Proposer un produit, un pack ou une carte cadeau", "اقتراح منتج أو حزمة هدايا أو بطاقة هدية")}</h3>
