@@ -27,7 +27,6 @@ export function createEssentialRuntime(c:Config,f:typeof fetch=fetch){
  const releaseMode=chooseEssentialReleaseMode(c.emailEnabled,c.resendKey,c.manualPilotId);
  const ready=c.enabled===true&&c.automationVerified===true&&c.directoryUiVerified===true&&releaseMode.kind!=='disabled'&&!!c.airtableToken.trim()&&c.anonKey!==c.serviceKey&&validKey(c.anonKey,'anon')&&validKey(c.serviceKey,'service_role');
  return async(req:Request)=>{
-  if(req.body!==null)return Response.json({error:'body_not_allowed'},{status:400});
   return handleEssentialTick(req,{enabled:ready,secret:c.secret,service,step:async(id)=>{
    if(!releasePermitsRequest(releaseMode,id))throw Error('release_scope_mismatch');
    const airtable=new EssentialAirtableHttp(c.airtableToken,f),directory=new EssentialDirectoryHttp(c.serviceKey,c.anonKey,f);
