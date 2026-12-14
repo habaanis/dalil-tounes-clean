@@ -7,3 +7,10 @@ Instrumentation seule : démarrage (booléen), étape de vérification, statut H
 ## Cause confirmée et correctif
 
 Les diagnostics des versions 14 et 15 indiquent `reservation_disabled`. Le tableau de bord affiche encore l'empreinte SHA-256 de `true` suivi d'un saut de ligne (préfixe a17fcf0a2f50e2d4). Le parseur de ce seul interrupteur accepte les espaces périphériques en comparant strictement la valeur normalisée à `true`. Douze cas de valeurs contrôlés, dont faux, absent et invalide. Tous les contrôles d'administration, JWT, origine et périmètre pilote SQL restent inchangés. Aucun autre interrupteur modifié. La réservation réelle reste à vérifier par l'administrateur.
+
+
+## Bouton temporaire de diagnostic administratif
+
+Le propriétaire autorise le bouton temporaire de lecture seule dans la page existante des inscriptions essentielles, exclusivement sur le site officiel. La branche de recette est basée sur le site actuellement publié et ne contient pas le référentiel FR/AR en préparation. Le contrôle utilise le client authentifié existant, vérifie l'identité et les droits avant et après l'appel, refuse une origine différente et n'affiche qu'un rapport à champs autorisés. Aucun jeton ni réponse brute du fournisseur n'est affiché. L'expiration reprend celle du diagnostic serveur. Le bouton n'appelle ni réservation ni publication ni envoi; la PWA indépendante et les données restent inchangées.
+
+Recette ciblée du modèle : 29/29 assertions JS sur ports simulés; 9/9 contrôles de raccordement source. Les vérifications de compilation, preview et usage administrateur réel restent à confirmer par la livraison. Aucun nouveau budget ou service. Retirer le bouton et le diagnostic après vérification. La cause de l'échec Airtable n'est pas encore confirmée.

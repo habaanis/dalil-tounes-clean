@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import EssentialReviewForm from './EssentialReviewForm';
+import EssentialReadinessButton from './EssentialReadinessButton';
 import {useAuth} from '../context/AuthContext';
 import {useLanguage} from '../context/LanguageContext';
 import {supabase} from '../lib/supabaseClient';
@@ -40,6 +41,7 @@ export default function AdminEssentialRequests(){
    {!visible&&<p role="status">{authLoading||status==='checking'||status==='loading'?tr('Chargement sécurisé…','جارٍ التحميل الآمن…'):status==='denied'?tr('Accès administrateur requis.','الدخول مخصص للإدارة.'):tr('Liste indisponible.','القائمة غير متاحة.')}</p>}
    {status==='error'&&userId&&<button type="button" className="rounded-lg border p-2" onClick={()=>setRevision(v=>v+1)}>{tr('Réessayer','إعادة المحاولة')}</button>}
    {visible&&<>
+    <EssentialReadinessButton key={userId!} owner={userId!} ar={ar}/>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();setQuery(search.trim());setRevision(v=>v+1)}}>
      <label className="flex-1">{tr('Rechercher','بحث')}<input className="block w-full rounded-lg border p-2" type="search" value={search} maxLength={160} onChange={e=>setSearch(e.target.value)}/></label>
      <button className="self-end rounded-lg border p-2" type="submit">{tr('Actualiser','تحديث')}</button>
