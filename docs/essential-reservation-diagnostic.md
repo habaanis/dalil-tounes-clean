@@ -14,3 +14,12 @@ Les diagnostics des versions 14 et 15 indiquent `reservation_disabled`. Le table
 Le propriétaire autorise le bouton temporaire de lecture seule dans la page existante des inscriptions essentielles, exclusivement sur le site officiel. La branche de recette est basée sur le site actuellement publié et ne contient pas le référentiel FR/AR en préparation. Le contrôle utilise le client authentifié existant, vérifie l'identité et les droits avant et après l'appel, refuse une origine différente et n'affiche qu'un rapport à champs autorisés. Aucun jeton ni réponse brute du fournisseur n'est affiché. L'expiration reprend celle du diagnostic serveur. Le bouton n'appelle ni réservation ni publication ni envoi; la PWA indépendante et les données restent inchangées.
 
 Recette ciblée du modèle : 29/29 assertions JS sur ports simulés; 9/9 contrôles de raccordement source. Les vérifications de compilation, preview et usage administrateur réel restent à confirmer par la livraison. Aucun nouveau budget ou service. Retirer le bouton et le diagnostic après vérification. La cause de l'échec Airtable n'est pas encore confirmée.
+
+
+## Validation réelle du diagnostic — 14 décembre 2026
+
+Le propriétaire a exécuté le bouton administratif en production. Le diagnostic en lecture seule confirme les connexions à Supabase et Airtable, avec réponse HTTP 200 d'Airtable. Le journal serveur corrobore cette réussite. La normalisation des espaces n'a pas modifié le jeton : la cause unique de l'erreur antérieure n'est pas isolée, plusieurs paramètres du transport ayant été ajustés simultanément. Ne pas renouveler le jeton sur cette seule base.
+
+La réservation pilote demeure approuvée, sans création de brouillon, de fiche publiée ou d'envoi. La publication réelle, les automatisations, la preuve d'annuaire et le traitement des notifications restent des validations distinctes. Ne pas les déduire du succès du diagnostic de lecture.
+
+Candidat de convergence des trois adaptateurs de lecture : URL HTTPS fixe sous forme de chaîne, normalisation de la configuration du transport, refus explicite des redirections et conservation des validations et de la pagination. 81 assertions ciblées exécutées sur les méthodes modifiées avec transport fictif. Compilation native et livraison du candidat non encore validées. Aucun changement de worker hébergé ni activation de publication dans cette préparation.
