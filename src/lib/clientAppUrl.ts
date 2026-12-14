@@ -16,7 +16,10 @@ export function getClientAppIdentifier(business: string | ClientAppBusinessIdent
 }
 
 export function isDedicatedClientHostname(hostname: string): boolean {
-  return hostname === 'app.dalil-tounes.com';
+  // Isolated Vercel preview for the professional-space redesign. Production remains
+  // restricted to app.dalil-tounes.com; private ownership is verified independently.
+  return hostname === 'app.dalil-tounes.com'
+    || hostname === 'dalil-tounes-clean-git-ui-dalil-profe-c65416-haba-anis-projects.vercel.app';
 }
 
 export function buildClientAppUrl(
