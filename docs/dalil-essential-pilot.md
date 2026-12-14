@@ -66,3 +66,8 @@ Les quatre modules serveur sélectionnés ont été vérifiés contre les source
 ## Validation SQL du référentiel rapportée par le propriétaire
 
 Le lanceur SQL isolé a retourné 43/43 scénarios réussis selon le terminal du propriétaire. Cette preuve concerne le schéma candidat de référentiel sur fixture, pas le schéma complet de production. Le rapport détaillé reste local. Conserver les acquis sans rejeu; compléter la recette de compilation et d'interface. Le pilote réel reste en attente de raccordement sécurisé et de validation des automatismes de synchronisation et de notification. Aucun changement de production, aucun déploiement, aucune activation et aucun envoi par ce lot.
+
+
+## Recette interface du socle FR/AR — résultat rapporté
+
+Le lanceur V3 a terminé avec code 0 et 4/4 contrôles réussis, selon le terminal du propriétaire. La correction concernait le lanceur npm, pas les fichiers applicatifs. Le rapport détaillé reste local. Cumul des dernières recettes ciblées : 144/144, dont 43 scénarios SQL sur fixture et 4 contrôles d'interface simulée. La branche ne doit pas être confondue avec une livraison opérationnelle : le référentiel reste indépendant du formulaire d'approbation et le pilote réservé n'est pas encore publié. Poursuivre les contrôles hébergés et l'adaptation coordonnée sans répéter la validation administrative. Aucune activation, fusion ou notification réelle par cette étape.
