@@ -20,5 +20,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Verify account orders and CV navigation
         run: node scripts/test-client-account-orders-cv-return.mjs
+      - name: Verify public QR and private owner boundary
+        run: node scripts/test-dalil-public-qr-owner-boundary.mjs
       - name: Compile site without deployment
         run: npm run build
