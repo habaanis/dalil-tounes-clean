@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import EssentialReviewForm from './EssentialReviewForm';
+import EssentialTaxonomyManager from './EssentialTaxonomyManager';
 import {useAuth} from '../context/AuthContext';
 import {useLanguage} from '../context/LanguageContext';
 import {supabase} from '../lib/supabaseClient';
@@ -14,6 +15,7 @@ export default function AdminEssentialRequests(){
  const [owner,setOwner]=useState<string|null>(null);
  const [rows,setRows]=useState<EssentialAdminRow[]>([]);
  const [status,setStatus]=useState<'checking'|'loading'|'ready'|'denied'|'error'>('checking');
+ const [taxonomyOpen,setTaxonomyOpen]=useState(false);
  const [search,setSearch]=useState('');const [query,setQuery]=useState('');const [revision,setRevision]=useState(0);
  useEffect(()=>{
   let live=true; setOwner(null);setRows([]);setStatus('checking');
@@ -40,6 +42,8 @@ export default function AdminEssentialRequests(){
    {!visible&&<p role="status">{authLoading||status==='checking'||status==='loading'?tr('Chargement sécurisé…','جارٍ التحميل الآمن…'):status==='denied'?tr('Accès administrateur requis.','الدخول مخصص للإدارة.'):tr('Liste indisponible.','القائمة غير متاحة.')}</p>}
    {status==='error'&&userId&&<button type="button" className="rounded-lg border p-2" onClick={()=>setRevision(v=>v+1)}>{tr('Réessayer','إعادة المحاولة')}</button>}
    {visible&&<>
+    <button type="button" className="rounded-lg border border-[#07543F] p-2 text-[#07543F]" aria-expanded={taxonomyOpen} onClick={()=>setTaxonomyOpen(v=>!v)}>{tr('Référentiel catégories FR/AR','مرجع الفئات بالفرنسية والعربية')}</button>
+    {taxonomyOpen&&<EssentialTaxonomyManager key={userId??'none'} ar={ar}/>}
     <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();setQuery(search.trim());setRevision(v=>v+1)}}>
      <label className="flex-1">{tr('Rechercher','بحث')}<input className="block w-full rounded-lg border p-2" type="search" value={search} maxLength={160} onChange={e=>setSearch(e.target.value)}/></label>
      <button className="self-end rounded-lg border p-2" type="submit">{tr('Actualiser','تحديث')}</button>

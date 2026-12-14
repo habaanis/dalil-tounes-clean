@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {normalizationKey,taxonomySlug,parseTaxonomyImport,validateTaxonomyDraft} from '../src/lib/essentialTaxonomy.mjs';
+let n=0;
+const ok=(value)=>{assert.ok(value);n++};
+ok(taxonomySlug('  Éducation & Formation ')==='education-formation');
+ok(taxonomySlug('هندسة')==='');
+ok(normalizationKey('  Foo   BAR ')==='foo bar');
+const sample=parseTaxonomyImport(JSON.stringify({pages:['entreprises ','entreprises','{}','entreprises '],categories:['Medical','Medical'],subcategories:['Architecture & Plans','عيادة طبية']}));
+ok(sample.length===6);
+ok(sample.filter(x=>x.kind==='page').length===3);
+ok(sample.some(x=>x.raw_value==='{}'));
+ok(sample.every(x=>x.source==='airtable'&&!('status' in x)));
+for(const invalid of ['{}','{"pages":[],"categories":[],"subcategories":[1]}','{"pages":[],"categories":["\\u0000"],"subcategories":[]}',JSON.stringify({pages:Array(1001).fill('a'),categories:[],subcategories:[]})]){assert.throws(()=>parseTaxonomyImport(invalid));n++}
+const draft={slug:'architecture',label_fr:'Architecture',label_ar:'',legacy_value:'agence architecture',sort_order:0,status:'draft'};
+ok(validateTaxonomyDraft(draft));
+ok(!validateTaxonomyDraft({...draft,status:'published'}));
+ok(validateTaxonomyDraft({...draft,status:'published',label_ar:'الهندسة المعمارية'}));
+ok(!validateTaxonomyDraft({...draft,slug:'Architecture!'}));
+ok(!validateTaxonomyDraft({...draft,sort_order:-1}));
+ok(!validateTaxonomyDraft({...draft,label_fr:' '}));
+ok(!validateTaxonomyDraft({...draft,label_ar:'\n'}));
+console.log('Taxonomy model: '+n+'/'+n+' passed');
