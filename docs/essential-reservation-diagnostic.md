@@ -23,3 +23,15 @@ Le propriétaire a exécuté le bouton administratif en production. Le diagnosti
 La réservation pilote demeure approuvée, sans création de brouillon, de fiche publiée ou d'envoi. La publication réelle, les automatisations, la preuve d'annuaire et le traitement des notifications restent des validations distinctes. Ne pas les déduire du succès du diagnostic de lecture.
 
 Candidat de convergence des trois adaptateurs de lecture : URL HTTPS fixe sous forme de chaîne, normalisation de la configuration du transport, refus explicite des redirections et conservation des validations et de la pagination. 81 assertions ciblées exécutées sur les méthodes modifiées avec transport fictif. Compilation native et livraison du candidat non encore validées. Aucun changement de worker hébergé ni activation de publication dans cette préparation.
+
+
+## Préparation du pilote avec confirmation manuelle
+
+La lecture de contrôle confirme la réservation unique approuvée, la source inchangée, les droits administratifs toujours valides, l'absence de doublon dans l'annuaire et l'absence de preuve d'autorisation d'envoi automatique. Le worker actuel exige néanmoins l'activation du canal e-mail avant de traiter une inscription. Le candidat sépare le mode automatique inchangé et un mode manuel explicitement limité à une seule demande désignée côté serveur. Les trois verrous de publication, d'automatisations et de preuve d'annuaire, la validation des clés et les contrôles de bail SQL restent obligatoires. Le mode manuel refuse toute autre demande, toute configuration e-mail contradictoire et tout changement d'autorisation e-mail. Il ne fabrique pas de consentement ni de preuve d'envoi. Le plan de notification existant peut aboutir à l'absence de canal autorisé; aucun message n'est envoyé automatiquement. La confirmation client reste une action humaine distincte.
+
+La politique pure a réussi 30 assertions Node et un typecheck strict isolé; la composition complète du runtime doit encore être testée. Ce candidat n'est ni fusionné, ni déployé, ni activé. Aucun interrupteur de production ni enregistrement client modifié. La revue des scripts d'automatisation déployés et la recette de visibilité restent nécessaires avant toute publication.
+
+
+## Recette ciblée du déclenchement du pilote manuel
+
+Recette Node 22 isolée sur les sources du candidat vérifiées par empreintes Git : 30/30 assertions de politique et 67/67 assertions de composition du runtime et du planificateur avec worker aval et entrées/sorties simulés. Le test a reproduit le refus erroné d'un flux HTTP de zéro octet. Le correctif inspecte le flux après authentification, avec délai et nombre de blocs bornés, et refuse tout contenu non vide. Le contrôle TypeScript strict de la politique et du planificateur a réussi avec des types de dépendances isolés. Le mode manuel refuse un autre dossier ou une autorisation e-mail nouvelle; le mode historique conserve ses conditions. Ces recettes ne constituent pas une publication réelle ni un test complet des effets des automatisations Airtable. Aucun secret modifié, aucun envoi, aucun appel de mutation en production.
