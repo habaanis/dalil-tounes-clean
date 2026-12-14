@@ -54,7 +54,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
   const presentationUnavailable = tr("Présentation temporairement indisponible.", "العرض غير متاح مؤقتًا.");
   const [entitlements, setEntitlements] = useState<ProfessionalEntitlements | null>(null);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty'>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
+  const [activeTab, setActiveTab] = useState<'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty' | null>(() => new URLSearchParams(window.location.search).get('tab') === 'orders' ? 'orders' : clientAppMode ? 'boutique' : 'showcase');
   const [showWelcome, setShowWelcome] = useState(false);
   const [stats, setStats] = useState<ScopedBoutiqueStats[]>([]);
   const pilotScope=stats.find(row=>row.entreprise_id===businessConnectPilotScopeId && (!accountId||row.entreprise_id===accountId))?.entreprise_id;
@@ -263,7 +263,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
     }
   }, [user]);
 
-  const openProfessionalTab = (tab: 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty') => {
+  const openProfessionalTab = (tab: 'settings' | 'showcase' | 'boutique' | 'orders' | 'stats' | 'connect' | 'agenda' | 'communications' | 'loyalty' | null) => {
     setConnectLinkPending(false);
     setAgendaLinkPending(false);
     setCommunicationsLinkPending(false);
@@ -271,7 +271,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
     // In the dedicated client app, the selected panel expands directly below
     // its card (Lienora-style accordion). Keep the current scroll position.
     // The full dashboard keeps its existing content-focus behavior.
-    if (!clientAppMode) {
+    if (!clientAppMode && tab !== null) {
       window.requestAnimationFrame(() => {
         document.getElementById('professional-tab-content')?.scrollIntoView({
           behavior: 'smooth', block: 'start',
@@ -279,6 +279,15 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
       });
     }
   };
+
+  const handleSignOut = async () => {
+    await signOut();
+    if (onNavigate) onNavigate('home');
+    else navigate('/');
+  };
+
+  if (loading) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8 text-center" role="status">{tr("Vérification de votre session…", "جارٍ التحقق من جلستك…")}</main>;
+  if (!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8"><section className="mx-auto max-w-md rounded-2xl border border-[#dac59b] bg-white p-6 text-center"><ShieldCheck className="mx-auto mb-3 text-[#8f2530]" /><h1 className="text-xl font-semibold text-[#62212a]">{tr("Espace professionnel", "المساحة المهنية")}</h1><p className="my-4 text-sm text-gray-700">{tr("Connectez-vous pour accéder à votre espace privé.", "سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><a className="inline-block rounded-full bg-[#8f2530] px-5 py-3 text-sm font-semibold text-white" href="/connexion">{tr("Se connecter", "تسجيل الدخول")}</a></section></main>;
 
   const professionalTabContent = (
 <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
@@ -502,14 +511,6 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
           </div>
   );
 
-  const handleSignOut = async () => {
-    await signOut();
-    if (onNavigate) onNavigate('home');
-    else navigate('/');
-  };
-
-  if (loading) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8 text-center" role="status">{tr("Vérification de votre session…", "جارٍ التحقق من جلستك…")}</main>;
-  if (!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8"><section className="mx-auto max-w-md rounded-2xl border border-[#dac59b] bg-white p-6 text-center"><ShieldCheck className="mx-auto mb-3 text-[#8f2530]" /><h1 className="text-xl font-semibold text-[#62212a]">{tr("Espace professionnel", "المساحة المهنية")}</h1><p className="my-4 text-sm text-gray-700">{tr("Connectez-vous pour accéder à votre espace privé.", "سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><a className="inline-block rounded-full bg-[#8f2530] px-5 py-3 text-sm font-semibold text-white" href="/connexion">{tr("Se connecter", "تسجيل الدخول")}</a></section></main>;
 
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className={clientAppMode ? 'min-h-dvh bg-[#fbf8f0] text-[#4f3a39]' : 'min-h-screen bg-[#fbf8f0]'}>
@@ -594,7 +595,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
                   <div className={clientAppMode ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1'}>
                     {tabs.map(({id,label,description,Icon})=>(
                       <div key={id} className={clientAppMode ? "space-y-2" : "contents"}>
-                      <button type="button" onClick={() => openProfessionalTab(id)}
+                      <button type="button" onClick={() => openProfessionalTab(clientAppMode && activeTab === id ? null : id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                   aria-expanded={clientAppMode ? activeTab === id : undefined}
                   aria-controls={clientAppMode && activeTab === id ? 'professional-tab-content' : undefined}
@@ -608,7 +609,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
                       <small className="mt-1 block text-[11px] font-normal leading-snug text-[#846e69]">{description}</small>
                     </span>
                     <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${activeTab === id ? 'border-[#a97749] bg-[#6a2d3b] text-[#fff7ed]' : 'border-[#e0cba9] bg-[#fff8ec] text-[#8a6239]'}`}>
-                      {activeTab === id ? (language === 'en' ? 'Open' : tr("Ouvert", "مفتوح")) : (language === 'en' ? 'Open +' : tr("Ouvrir +", "فتح +"))}
+                      {activeTab === id ? (language === 'en' ? 'Collapse −' : tr("Réduire −", "طيّ −")) : (language === 'en' ? 'Expand +' : tr("Agrandir +", "توسيع +"))}
                     </span>
                   </> : <span>{label}</span>}
                 </button>
