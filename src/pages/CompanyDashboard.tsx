@@ -268,145 +268,20 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
     setAgendaLinkPending(false);
     setCommunicationsLinkPending(false);
     setActiveTab(tab);
-    // Switching from a long Boutique/Fidelity panel can leave mobile scrolled
-    // below the newly selected section, making existing orders appear missing.
-    window.requestAnimationFrame(() => {
-      document.getElementById('professional-tab-content')?.scrollIntoView({
-        behavior: 'smooth', block: 'start',
+    // In the dedicated client app, the selected panel expands directly below
+    // its card (Lienora-style accordion). Keep the current scroll position.
+    // The full dashboard keeps its existing content-focus behavior.
+    if (!clientAppMode) {
+      window.requestAnimationFrame(() => {
+        document.getElementById('professional-tab-content')?.scrollIntoView({
+          behavior: 'smooth', block: 'start',
+        });
       });
-    });
+    }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    if (onNavigate) onNavigate('home');
-    else navigate('/');
-  };
-
-  if (loading) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8 text-center" role="status">{tr("Vérification de votre session…", "جارٍ التحقق من جلستك…")}</main>;
-  if (!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8"><section className="mx-auto max-w-md rounded-2xl border border-[#dac59b] bg-white p-6 text-center"><ShieldCheck className="mx-auto mb-3 text-[#8f2530]" /><h1 className="text-xl font-semibold text-[#62212a]">{tr("Espace professionnel", "المساحة المهنية")}</h1><p className="my-4 text-sm text-gray-700">{tr("Connectez-vous pour accéder à votre espace privé.", "سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><a className="inline-block rounded-full bg-[#8f2530] px-5 py-3 text-sm font-semibold text-white" href="/connexion">{tr("Se connecter", "تسجيل الدخول")}</a></section></main>;
-
-  return (
-    <div dir={ar ? 'rtl' : 'ltr'} className={clientAppMode ? 'min-h-dvh bg-[#fbf8f0] text-[#4f3a39]' : 'min-h-screen bg-[#fbf8f0]'}>
-      {showWelcome && (
-        <div className="fixed top-4 right-4 z-50 bg-[#8f2530] text-white px-6 py-4 rounded-lg shadow-2xl animate-slide-in-right">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center">
-              <span className="text-2xl">🎉</span>
-            </div>
-            <div>
-              <div className="font-bold text-lg">{tr("Bienvenue sur Dalil Tounes !", "مرحبًا بك في دليل تونس!")}</div>
-              <div className="text-sm text-white/80">{tr("Votre compte entreprise a été créé avec succès", "تم إنشاء حساب مؤسستك بنجاح")}</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className={clientAppMode ? "rounded-b-[24px] border-b border-[#c9a15a] bg-gradient-to-br from-[#4a1f2a] via-[#672d3b] to-[#3d1b27] shadow-[0_8px_24px_rgba(62,28,38,0.18)]" : "border-b border-[#e8d9bd] bg-white shadow-sm"}>
-        <div className={clientAppMode ? 'mx-auto max-w-3xl px-4 py-4 sm:py-5' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4'}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className={clientAppMode ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#d5b879] bg-white/10 text-[#f1d9a8] shadow-inner" : "flex h-12 w-12 items-center justify-center rounded-full bg-[#fbf1df]"}>
-                <Building2 className={clientAppMode ? "h-6 w-6 text-[#f1d9a8]" : "h-6 w-6 text-[#8f2530]"} />
-              </div>
-              <div className="min-w-0">
-                {clientAppMode && <p className={`mb-1 text-[9px] font-extrabold ${ar ? "tracking-normal" : "uppercase tracking-[0.24em]"} text-[#e7c98f]`}>{language === "en" ? "DALIL TOUNES" : "DALIL TOUNES"}</p>}
-                <h1 className={clientAppMode ? "font-serif text-xl font-semibold leading-tight text-[#fff8ed] sm:text-2xl" : "text-xl font-bold text-gray-900"}>
-                  {tr("Mon espace professionnel", "مساحتي المهنية")}
-                </h1>
-                <a className={clientAppMode ? "mt-1 inline-block text-xs text-[#f0dfc9] underline decoration-[#c9a15a]/70 underline-offset-4 sm:text-sm" : "text-sm text-gray-500 underline"} href="https://dalil-tounes.com/dashboard/entreprise">{tr("Mon compte personnel et mes établissements","حسابي الشخصي ومؤسساتي")}</a>
-              </div>
-            </div>
-            <button
-              onClick={handleSignOut}
-              className={clientAppMode ? "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#c9a15a] bg-white/5 px-3 py-2 text-xs font-semibold text-[#fff4e6] transition-colors hover:bg-white/10 sm:px-4 sm:text-sm" : "flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"}
-            >
-              <LogOut className="w-5 h-5" />
-              <span>{tr("Déconnexion", "تسجيل الخروج")}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {clientAppMode && (
-        <section className="mx-auto mt-4 flex max-w-3xl items-center gap-3 rounded-2xl border border-[#e1cfc3] bg-gradient-to-r from-[#fffaf6] via-[#fffdf9] to-[#f7ece8] px-4 py-4 shadow-sm sm:mt-5 sm:gap-4 sm:px-5" aria-label={language === "en" ? "Professional workspace introduction" : ar ? "مقدمة المساحة المهنية" : "Présentation de l’espace professionnel"}>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e2c59b] bg-[#f6e8e2] text-[#8b3c4a]">
-            <Store className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className={`text-[9px] font-extrabold text-[#9a754c] ${ar ? "tracking-normal" : "uppercase tracking-[0.18em]"}`}>{language === "en" ? "YOUR PROFESSIONAL SPACE" : ar ? "مساحتك المهنية" : "VOTRE ESPACE PROFESSIONNEL"}</p>
-            <h2 className="mt-1 font-serif text-[17px] font-semibold leading-tight text-[#62212a]">{language === "en" ? "Your business, all in one place" : ar ? "نشاطك وأدواتك في مكان واحد" : "Votre activité, réunie au même endroit"}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[#806c68]">{language === "en" ? "Manage your storefront, shop and customer relationships from your private space." : ar ? "أدر واجهتك ومتجرك وعلاقاتك مع العملاء من مساحتك الخاصة." : "Retrouvez votre vitrine, votre boutique et vos outils de gestion dans un espace privé."}</p>
-          </div>
-          <div className="hidden shrink-0 flex-col items-center gap-1 border-s border-[#e5d1c1] ps-4 text-[#9b7144] sm:flex">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            <span className="text-[9px] font-bold tracking-wider">{language === "en" ? "PRIVATE" : ar ? "خاص" : "PRIVÉ"}</span>
-          </div>
-        </section>
-      )}
-
-      <div className={clientAppMode ? 'mx-auto max-w-3xl px-4 py-4 pb-8 sm:py-5' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'}>
-        {!clientAppMode && <p className="mb-5 max-w-2xl text-sm text-[#684d47]">{tr("Retrouvez vos services professionnels dans un seul espace. L’accès aux informations d’une fiche nécessite une attribution vérifiée.", "جميع خدماتك المهنية في مكان واحد. يتطلّب الوصول إلى بيانات المؤسسة إثبات الارتباط بها.")}</p>}
-        <div className={clientAppMode ? 'flex flex-col gap-4' : 'flex flex-col gap-5 lg:flex-row'}>
-          <div className={clientAppMode ? 'w-full' : 'w-full flex-shrink-0 lg:w-60'}>
-            <nav className={clientAppMode ? "grid grid-cols-1 gap-3 border-0 bg-transparent p-0 shadow-none" : "grid grid-cols-2 gap-2 rounded-2xl border border-[#e8d9bd] bg-white p-3 shadow-sm sm:grid-cols-3 lg:flex lg:flex-col"} aria-label={tr("Rubriques professionnelles", "الأقسام المهنية")}>
-              {(['digital','commercial','development','management'] as const).map(group=>{
-                const tabs=([
-                { id: 'showcase', group: 'digital', label: tr("Ma vitrine", "واجهتي المهنية"), description: language === 'en' ? "Models, photos and presentation" : tr("Modèles, photos et présentation", "النماذج والصور والعرض"), Icon: Store },
-                { id: 'boutique', group: 'digital', label: tr("Ma boutique", "متجري"), description: language === 'en' ? "Products, catalogue and services" : tr("Produits, catalogue et prestations", "المنتجات والكتالوج والخدمات"), Icon: Package },
-                { id: 'orders', group: 'commercial', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), description: language === 'en' ? "Orders, quotes and follow-up" : tr("Commandes reçues, devis et suivi", "الطلبات المستلمة وعروض الأسعار والمتابعة"), Icon: ClipboardList },
-                { id: 'stats', group: 'management', label: tr("Mes statistiques", "إحصاءاتي"), description: language === 'en' ? "Activity and available indicators" : tr("Activité et indicateurs disponibles", "النشاط والمؤشرات المتاحة"), Icon: BarChart3 },
-                { id: 'settings', group: 'management', label: tr("Mes paramètres", "إعدادات مؤسستي"), description: language === 'en' ? "Contact details, hours and information" : tr("Coordonnées, horaires et informations", "بيانات الاتصال وساعات العمل والمعلومات"), Icon: Settings },
-                { id: 'connect', group: 'commercial', label: tr("Mes contacts", "جهات اتصالي"), description: language === 'en' ? "Clients, prospects and partners" : tr("Clients, prospects et partenaires", "العملاء والعملاء المحتملون والشركاء"), Icon: Users },
-                { id: 'loyalty', group: 'development', label: language==='en'?'My loyalty':tr("Ma fidélisation", "برنامج الولاء"), description: language === 'en' ? "Customer cards and rewards" : tr("Cartes et avantages clients", "بطاقات ومزايا العملاء"), Icon: Award },
-                { id: 'communications', group: 'development', label: language==='en'?'My communications':tr("Mes communications", "مراسلاتي"), description: language === 'en' ? "Messages and consent-based follow-ups" : tr("Messages et relances consenties", "الرسائل والمتابعات بموافقة"), Icon: MessagesSquare },
-                { id: 'agenda', group: 'commercial', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), description: language === 'en' ? "Appointments and planning" : tr("Rendez-vous et organisation", "المواعيد والتنظيم"), Icon: CalendarDays },
-              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).filter(tab=>tab.group===group);
-                if(!tabs.length)return null;
-                const title=group==='digital'?tr("Ma présence digitale","حضوري الرقمي"):group==='commercial'?tr("Ma gestion commerciale","إدارتي التجارية"):group==='development'?tr("Mon développement","تطوير أعمالي"):tr("Gestion de mon établissement","إدارة مؤسستي");
-                return <section key={group} className={clientAppMode ? "rounded-2xl border border-[#e4d4ca] bg-[#fffaf6] p-3 shadow-[0_4px_14px_rgba(83,47,45,0.05)] sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={title}>
-                  <h3 className={clientAppMode ? `mb-3 px-1 text-[10px] font-extrabold text-[#926f4c] ${ar ? "tracking-normal" : "uppercase tracking-[0.18em]"}` : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{title}</h3>
-                  <div className={clientAppMode ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1'}>
-                    {tabs.map(({id,label,description,Icon})=>(
-                      <button key={id} type="button" onClick={() => openProfessionalTab(id)}
-                  aria-current={activeTab === id ? 'page' : undefined}
-                  className={clientAppMode
-                    ? `group flex min-h-[72px] w-full items-center gap-3 rounded-xl border px-3 py-3 text-start transition-all ${activeTab === id ? 'border-[#bd925f] bg-[#f7e9e5] text-[#642c39] shadow-sm' : 'border-[#eadbd2] bg-white text-[#584443] hover:border-[#d2b58f] hover:bg-[#fffaf5]'}`
-                    : `flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
-                  <Icon className={clientAppMode ? "h-5 w-5 shrink-0 text-[#9a6a43]" : "h-5 w-5 shrink-0"} />
-                  {clientAppMode ? <>
-                    <span className="min-w-0 flex-1">
-                      <strong className="block font-serif text-[15px] leading-tight text-[#62212a]">{label}</strong>
-                      <small className="mt-1 block text-[11px] font-normal leading-snug text-[#846e69]">{description}</small>
-                    </span>
-                    <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${activeTab === id ? 'border-[#a97749] bg-[#6a2d3b] text-[#fff7ed]' : 'border-[#e0cba9] bg-[#fff8ec] text-[#8a6239]'}`}>
-                      {activeTab === id ? (language === 'en' ? 'Open' : tr("Ouvert", "مفتوح")) : (language === 'en' ? 'Open +' : tr("Ouvrir +", "فتح +"))}
-                    </span>
-                  </> : <span>{label}</span>}
-                </button>
-                    ))}
-                  </div>
-                </section>;
-              })}
-
-              {clientAppMode && accountId && user && <section className={clientAppMode ? "rounded-2xl border border-[#e5d2d7] bg-[#fbf2f3] p-3 sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={tr("Services Emploi publics","خدمات التشغيل العامة")}>
-                <h3 className={clientAppMode ? "mb-2 px-1 text-sm font-semibold text-[#62212a]" : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{tr("Services Emploi publics","خدمات التشغيل العامة")}</h3>
-                <p className={clientAppMode ? "px-1 text-xs leading-relaxed text-[#806c68]" : "px-2 text-xs text-gray-600"}>{tr("Accès aux services publics, indépendamment des droits de votre établissement.","خدمات التشغيل العامة مستقلة عن صلاحيات المؤسسة.")}</p>
-                <div className="mt-2 grid grid-cols-2 gap-1">
-                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border border-[#e5d2d7] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/emplois/publier">{tr("Proposer une offre d’emploi","اقتراح عرض عمل")}</a>
-                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border border-[#e5d2d7] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/candidats">{tr("Consulter les talents publics","الاطّلاع على المواهب العامة")}</a>
-                </div>
-              </section>}
-            </nav>
-            {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
-            {/* Independently server-verified private grants. Flags remain off by default. */}
-            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <>
-              <ConnectedBilateralDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
-              <ConnectedNetworkPilots identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
-            </>}
-          </div>
-
-          <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
+  const professionalTabContent = (
+<div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
             <div className={clientAppMode ? "rounded-2xl border border-[#e4d2c7] bg-[#fffdfb] p-4 shadow-[0_8px_24px_rgba(74,38,43,0.07)] sm:p-6" : "rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6"}>
               {loyaltyAvailable && activeTab==='loyalty' && user && accountId && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'} openOnMount/>}
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
@@ -625,6 +500,143 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
               )}
             </div>
           </div>
+  );
+
+  const handleSignOut = async () => {
+    await signOut();
+    if (onNavigate) onNavigate('home');
+    else navigate('/');
+  };
+
+  if (loading) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8 text-center" role="status">{tr("Vérification de votre session…", "جارٍ التحقق من جلستك…")}</main>;
+  if (!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbf8f0] p-8"><section className="mx-auto max-w-md rounded-2xl border border-[#dac59b] bg-white p-6 text-center"><ShieldCheck className="mx-auto mb-3 text-[#8f2530]" /><h1 className="text-xl font-semibold text-[#62212a]">{tr("Espace professionnel", "المساحة المهنية")}</h1><p className="my-4 text-sm text-gray-700">{tr("Connectez-vous pour accéder à votre espace privé.", "سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><a className="inline-block rounded-full bg-[#8f2530] px-5 py-3 text-sm font-semibold text-white" href="/connexion">{tr("Se connecter", "تسجيل الدخول")}</a></section></main>;
+
+  return (
+    <div dir={ar ? 'rtl' : 'ltr'} className={clientAppMode ? 'min-h-dvh bg-[#fbf8f0] text-[#4f3a39]' : 'min-h-screen bg-[#fbf8f0]'}>
+      {showWelcome && (
+        <div className="fixed top-4 right-4 z-50 bg-[#8f2530] text-white px-6 py-4 rounded-lg shadow-2xl animate-slide-in-right">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center">
+              <span className="text-2xl">🎉</span>
+            </div>
+            <div>
+              <div className="font-bold text-lg">{tr("Bienvenue sur Dalil Tounes !", "مرحبًا بك في دليل تونس!")}</div>
+              <div className="text-sm text-white/80">{tr("Votre compte entreprise a été créé avec succès", "تم إنشاء حساب مؤسستك بنجاح")}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className={clientAppMode ? "rounded-b-[24px] border-b border-[#c9a15a] bg-gradient-to-br from-[#4a1f2a] via-[#672d3b] to-[#3d1b27] shadow-[0_8px_24px_rgba(62,28,38,0.18)]" : "border-b border-[#e8d9bd] bg-white shadow-sm"}>
+        <div className={clientAppMode ? 'mx-auto max-w-3xl px-4 py-4 sm:py-5' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4'}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className={clientAppMode ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#d5b879] bg-white/10 text-[#f1d9a8] shadow-inner" : "flex h-12 w-12 items-center justify-center rounded-full bg-[#fbf1df]"}>
+                <Building2 className={clientAppMode ? "h-6 w-6 text-[#f1d9a8]" : "h-6 w-6 text-[#8f2530]"} />
+              </div>
+              <div className="min-w-0">
+                {clientAppMode && <p className={`mb-1 text-[9px] font-extrabold ${ar ? "tracking-normal" : "uppercase tracking-[0.24em]"} text-[#e7c98f]`}>{language === "en" ? "DALIL TOUNES" : "DALIL TOUNES"}</p>}
+                <h1 className={clientAppMode ? "font-serif text-xl font-semibold leading-tight text-[#fff8ed] sm:text-2xl" : "text-xl font-bold text-gray-900"}>
+                  {tr("Mon espace professionnel", "مساحتي المهنية")}
+                </h1>
+                <a className={clientAppMode ? "mt-1 inline-block text-xs text-[#f0dfc9] underline decoration-[#c9a15a]/70 underline-offset-4 sm:text-sm" : "text-sm text-gray-500 underline"} href="https://dalil-tounes.com/dashboard/entreprise">{tr("Mon compte personnel et mes établissements","حسابي الشخصي ومؤسساتي")}</a>
+              </div>
+            </div>
+            <button
+              onClick={handleSignOut}
+              className={clientAppMode ? "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#c9a15a] bg-white/5 px-3 py-2 text-xs font-semibold text-[#fff4e6] transition-colors hover:bg-white/10 sm:px-4 sm:text-sm" : "flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"}
+            >
+              <LogOut className="w-5 h-5" />
+              <span>{tr("Déconnexion", "تسجيل الخروج")}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {clientAppMode && (
+        <section className="mx-auto mt-4 flex max-w-3xl items-center gap-3 rounded-2xl border border-[#e1cfc3] bg-gradient-to-r from-[#fffaf6] via-[#fffdf9] to-[#f7ece8] px-4 py-4 shadow-sm sm:mt-5 sm:gap-4 sm:px-5" aria-label={language === "en" ? "Professional workspace introduction" : ar ? "مقدمة المساحة المهنية" : "Présentation de l’espace professionnel"}>
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e2c59b] bg-[#f6e8e2] text-[#8b3c4a]">
+            <Store className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className={`text-[9px] font-extrabold text-[#9a754c] ${ar ? "tracking-normal" : "uppercase tracking-[0.18em]"}`}>{language === "en" ? "YOUR PROFESSIONAL SPACE" : ar ? "مساحتك المهنية" : "VOTRE ESPACE PROFESSIONNEL"}</p>
+            <h2 className="mt-1 font-serif text-[17px] font-semibold leading-tight text-[#62212a]">{language === "en" ? "Your business, all in one place" : ar ? "نشاطك وأدواتك في مكان واحد" : "Votre activité, réunie au même endroit"}</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#806c68]">{language === "en" ? "Manage your storefront, shop and customer relationships from your private space." : ar ? "أدر واجهتك ومتجرك وعلاقاتك مع العملاء من مساحتك الخاصة." : "Retrouvez votre vitrine, votre boutique et vos outils de gestion dans un espace privé."}</p>
+          </div>
+          <div className="hidden shrink-0 flex-col items-center gap-1 border-s border-[#e5d1c1] ps-4 text-[#9b7144] sm:flex">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[9px] font-bold tracking-wider">{language === "en" ? "PRIVATE" : ar ? "خاص" : "PRIVÉ"}</span>
+          </div>
+        </section>
+      )}
+
+      <div className={clientAppMode ? 'mx-auto max-w-3xl px-4 py-4 pb-8 sm:py-5' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'}>
+        {!clientAppMode && <p className="mb-5 max-w-2xl text-sm text-[#684d47]">{tr("Retrouvez vos services professionnels dans un seul espace. L’accès aux informations d’une fiche nécessite une attribution vérifiée.", "جميع خدماتك المهنية في مكان واحد. يتطلّب الوصول إلى بيانات المؤسسة إثبات الارتباط بها.")}</p>}
+        <div className={clientAppMode ? 'flex flex-col gap-4' : 'flex flex-col gap-5 lg:flex-row'}>
+          <div className={clientAppMode ? 'w-full' : 'w-full flex-shrink-0 lg:w-60'}>
+            <nav className={clientAppMode ? "grid grid-cols-1 gap-3 border-0 bg-transparent p-0 shadow-none" : "grid grid-cols-2 gap-2 rounded-2xl border border-[#e8d9bd] bg-white p-3 shadow-sm sm:grid-cols-3 lg:flex lg:flex-col"} aria-label={tr("Rubriques professionnelles", "الأقسام المهنية")}>
+              {(['digital','commercial','development','management'] as const).map(group=>{
+                const tabs=([
+                { id: 'showcase', group: 'digital', label: tr("Ma vitrine", "واجهتي المهنية"), description: language === 'en' ? "Models, photos and presentation" : tr("Modèles, photos et présentation", "النماذج والصور والعرض"), Icon: Store },
+                { id: 'boutique', group: 'digital', label: tr("Ma boutique", "متجري"), description: language === 'en' ? "Products, catalogue and services" : tr("Produits, catalogue et prestations", "المنتجات والكتالوج والخدمات"), Icon: Package },
+                { id: 'orders', group: 'commercial', label: tr("Commandes & devis", "الطلبات وعروض الأسعار"), description: language === 'en' ? "Orders, quotes and follow-up" : tr("Commandes reçues, devis et suivi", "الطلبات المستلمة وعروض الأسعار والمتابعة"), Icon: ClipboardList },
+                { id: 'stats', group: 'management', label: tr("Mes statistiques", "إحصاءاتي"), description: language === 'en' ? "Activity and available indicators" : tr("Activité et indicateurs disponibles", "النشاط والمؤشرات المتاحة"), Icon: BarChart3 },
+                { id: 'settings', group: 'management', label: tr("Mes paramètres", "إعدادات مؤسستي"), description: language === 'en' ? "Contact details, hours and information" : tr("Coordonnées, horaires et informations", "بيانات الاتصال وساعات العمل والمعلومات"), Icon: Settings },
+                { id: 'connect', group: 'commercial', label: tr("Mes contacts", "جهات اتصالي"), description: language === 'en' ? "Clients, prospects and partners" : tr("Clients, prospects et partenaires", "العملاء والعملاء المحتملون والشركاء"), Icon: Users },
+                { id: 'loyalty', group: 'development', label: language==='en'?'My loyalty':tr("Ma fidélisation", "برنامج الولاء"), description: language === 'en' ? "Customer cards and rewards" : tr("Cartes et avantages clients", "بطاقات ومزايا العملاء"), Icon: Award },
+                { id: 'communications', group: 'development', label: language==='en'?'My communications':tr("Mes communications", "مراسلاتي"), description: language === 'en' ? "Messages and consent-based follow-ups" : tr("Messages et relances consenties", "الرسائل والمتابعات بموافقة"), Icon: MessagesSquare },
+                { id: 'agenda', group: 'commercial', label: language==='en'?'My agenda':tr("Mon agenda", "مواعيدي"), description: language === 'en' ? "Appointments and planning" : tr("Rendez-vous et organisation", "المواعيد والتنظيم"), Icon: CalendarDays },
+              ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).filter(tab=>tab.group===group);
+                if(!tabs.length)return null;
+                const title=group==='digital'?tr("Ma présence digitale","حضوري الرقمي"):group==='commercial'?tr("Ma gestion commerciale","إدارتي التجارية"):group==='development'?tr("Mon développement","تطوير أعمالي"):tr("Gestion de mon établissement","إدارة مؤسستي");
+                return <section key={group} className={clientAppMode ? "rounded-2xl border border-[#e4d4ca] bg-[#fffaf6] p-3 shadow-[0_4px_14px_rgba(83,47,45,0.05)] sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={title}>
+                  <h3 className={clientAppMode ? `mb-3 px-1 text-[10px] font-extrabold text-[#926f4c] ${ar ? "tracking-normal" : "uppercase tracking-[0.18em]"}` : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{title}</h3>
+                  <div className={clientAppMode ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1'}>
+                    {tabs.map(({id,label,description,Icon})=>(
+                      <div key={id} className={clientAppMode ? "space-y-2" : "contents"}>
+                      <button type="button" onClick={() => openProfessionalTab(id)}
+                  aria-current={activeTab === id ? 'page' : undefined}
+                  aria-expanded={clientAppMode ? activeTab === id : undefined}
+                  aria-controls={clientAppMode && activeTab === id ? 'professional-tab-content' : undefined}
+                  className={clientAppMode
+                    ? `group flex min-h-[72px] w-full items-center gap-3 rounded-xl border px-3 py-3 text-start transition-all ${activeTab === id ? 'border-[#bd925f] bg-[#f7e9e5] text-[#642c39] shadow-sm' : 'border-[#eadbd2] bg-white text-[#584443] hover:border-[#d2b58f] hover:bg-[#fffaf5]'}`
+                    : `flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
+                  <Icon className={clientAppMode ? "h-5 w-5 shrink-0 text-[#9a6a43]" : "h-5 w-5 shrink-0"} />
+                  {clientAppMode ? <>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block font-serif text-[15px] leading-tight text-[#62212a]">{label}</strong>
+                      <small className="mt-1 block text-[11px] font-normal leading-snug text-[#846e69]">{description}</small>
+                    </span>
+                    <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${activeTab === id ? 'border-[#a97749] bg-[#6a2d3b] text-[#fff7ed]' : 'border-[#e0cba9] bg-[#fff8ec] text-[#8a6239]'}`}>
+                      {activeTab === id ? (language === 'en' ? 'Open' : tr("Ouvert", "مفتوح")) : (language === 'en' ? 'Open +' : tr("Ouvrir +", "فتح +"))}
+                    </span>
+                  </> : <span>{label}</span>}
+                </button>
+                      {clientAppMode && activeTab === id && professionalTabContent}
+                      </div>
+                    ))}
+                  </div>
+                </section>;
+              })}
+
+              {clientAppMode && accountId && user && <section className={clientAppMode ? "rounded-2xl border border-[#e5d2d7] bg-[#fbf2f3] p-3 sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={tr("Services Emploi publics","خدمات التشغيل العامة")}>
+                <h3 className={clientAppMode ? "mb-2 px-1 text-sm font-semibold text-[#62212a]" : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{tr("Services Emploi publics","خدمات التشغيل العامة")}</h3>
+                <p className={clientAppMode ? "px-1 text-xs leading-relaxed text-[#806c68]" : "px-2 text-xs text-gray-600"}>{tr("Accès aux services publics, indépendamment des droits de votre établissement.","خدمات التشغيل العامة مستقلة عن صلاحيات المؤسسة.")}</p>
+                <div className="mt-2 grid grid-cols-2 gap-1">
+                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border border-[#e5d2d7] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/emplois/publier">{tr("Proposer une offre d’emploi","اقتراح عرض عمل")}</a>
+                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border border-[#e5d2d7] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/candidats">{tr("Consulter les talents publics","الاطّلاع على المواهب العامة")}</a>
+                </div>
+              </section>}
+            </nav>
+            {clientAppMode && accountId && accountId===businessConnectPilotScopeId && connectAvailable && pilotScope===accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <ConnectedDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient} destinations={{contacts:connectAvailable&&pilotScope===accountId?()=>openProfessionalTab("connect"):undefined,agenda:agendaAvailable&&agendaScope===accountId?()=>openProfessionalTab("agenda"):undefined}}/>}
+            {/* Independently server-verified private grants. Flags remain off by default. */}
+            {clientAppMode && accountId && user && !statsLoading && !statsError && stats.some(row=>row.entreprise_id===accountId) && <>
+              <ConnectedBilateralDistribution identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+              <ConnectedNetworkPilots identity={{market:"TN",ownerId:user.id,scopeId:accountId}} locale={ar?"ar":"fr"} getClient={getConnectClient}/>
+            </>}
+          </div>
+
+          {!clientAppMode && professionalTabContent}
         </div>
       </div>
       {clientAppMode && <div className="mx-auto max-w-3xl px-4 pb-6"><PlatformLegalLinks language={language} /></div>}
