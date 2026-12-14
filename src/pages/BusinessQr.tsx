@@ -525,7 +525,7 @@ export default function BusinessQr() {
   }
 
   return (
-    <main className="fixed inset-0 z-[10000] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:py-4" style={{ backgroundColor: paletteTheme.page }} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+    <main className="fixed inset-0 z-[10000] overflow-y-auto overscroll-contain touch-pan-y px-2.5 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:py-4" style={{ backgroundColor: paletteTheme.page, touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} dir={language === 'ar' ? 'rtl' : 'ltr'}>
       {qrAccess && isDedicatedClientHostname(window.location.hostname) && new URLSearchParams(window.location.search).get('source') === 'pwa' && new URLSearchParams(window.location.search).get('opening-preview') !== '1' && !new URLSearchParams(window.location.search).has('skip-opening') && logoUrl && coverUrl &&
         <ClientOpeningAuto clientId={business!.id} name={displayName} product={modelText.product} logo={logoUrl} cover={coverUrl} palette={paletteTheme} style={openingStyle} />}
       {isInAppBrowser && (
@@ -547,7 +547,7 @@ export default function BusinessQr() {
         category={displayCategory || undefined}
         coverImage={coverUrl}
         logo={logoUrl}
-        qrValue={business?.id === '36f84b99-2c37-47d1-91ba-4c35cda8c1af' ? buildClientAppUrl(business) : scannableCvUrl}
+        qrValue={scannableCvUrl}
         shareLabel={shareConfirmed ? text.shared : text.share}
         downloadLabel={text.download}
         addLabel={isInAppBrowser ? text.openBrowser : text.install}
@@ -557,7 +557,7 @@ export default function BusinessQr() {
         productLabel={modelText.product}
         poweredText={text.powered}
         openHref={browserCvUrl}
-        accountHref={ownerAccountVisible ? accountHref : isClientApp ? accountHref.replace('/compte?', '/connexion?') : undefined}
+        accountHref={ownerAccountVisible ? accountHref : undefined}
         internalNavigation={isClientApp}
         onOpen={isClientApp ? () => {
           // Both CV routes can render immediately from the full record shown by the QR.
