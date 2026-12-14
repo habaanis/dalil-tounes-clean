@@ -61,3 +61,8 @@ Le candidat de référentiel conserve les choix Airtable bruts en préparation, 
 ## Reprise — validation locale des protections des workers
 
 Les quatre modules serveur sélectionnés ont été vérifiés contre les sources du candidat et les sources hébergées. Les 52 scénarios locaux avec ports et fournisseur fictifs passent ; aucun accès réseau réel, aucune émission et aucune modification du projet hébergé. Les protections JWT existantes sont conservées. Le périmètre pilote reste limité, avec un seul workflow réservé et aucune publication ou notification accomplie par cette recette. Aucun déclencheur Essentiel n'a été activé. La vérification des secrets par présence ne prouve pas l'égalité de leurs valeurs ni la livraison réelle. La recette SQL isolée de référentiel est préparée mais reste à exécuter. Ne pas rejouer la validation administrative acquise. Le raccordement authentifié hébergé, les vérifications des intégrations historiques et la clôture du pilote restent des étapes distinctes.
+
+
+## Validation SQL du référentiel rapportée par le propriétaire
+
+Le lanceur SQL isolé a retourné 43/43 scénarios réussis selon le terminal du propriétaire. Cette preuve concerne le schéma candidat de référentiel sur fixture, pas le schéma complet de production. Le rapport détaillé reste local. Conserver les acquis sans rejeu; compléter la recette de compilation et d'interface. Le pilote réel reste en attente de raccordement sécurisé et de validation des automatismes de synchronisation et de notification. Aucun changement de production, aucun déploiement, aucune activation et aucun envoi par ce lot.

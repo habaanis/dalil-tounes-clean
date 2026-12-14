@@ -25,3 +25,10 @@ Date : 14 décembre 2026. Lot isolé sur la branche de travail. Ne pas installer
 - Les quatre modules testés correspondent également aux sources hébergées consultées en lecture seule. Cela ne constitue pas un test de transport réel ou de livraison des e-mails.
 - Un banc de recette SQL autonome de 43 scénarios a été préparé avec comptes fictifs, simulation des droits par défaut, isolation Docker sans réseau et vérification de l'empreinte du SQL candidat. La syntaxe du lanceur shell a été vérifiée. Le moteur PostgreSQL étant absent de l'environnement courant, ces scénarios SQL ne sont pas déclarés réussis. Exécution requise sur une installation Docker locale disposant déjà de l'image PostgreSQL 17.6.
 - Restent également le typecheck complet, le lint, les essais navigateur et l'adaptation coordonnée des consommateurs du référentiel. Ne pas fusionner ni installer le schéma avant recette et autorisation. Aucune donnée réelle modifiée, aucun secret consulté, aucun e-mail émis.
+
+
+## Résultat de la recette SQL locale — 14 décembre 2026
+
+Le propriétaire a exécuté le lanceur isolé sur Docker et transmis la ligne terminal « FIN RECETTE ESSENTIEL SQL 43/43 ». Résultat de fixture rapporté : 43/43. Le lanceur préparé contrôle l'empreinte Git du SQL candidat avant exécution. Le BILAN.txt détaillé reste sur son Mac et n'a pas été consulté ici. Les 45 contrôles de modèle/inventaire et les 52 scénarios serveur simulés précédents ne sont pas rejoués. Total de scénarios des trois recettes : 140/140 selon leurs résultats respectifs, sans preuve de transport hébergé.
+
+La prochaine recette groupée utilise le candidat exact, une installation npm locale en mode hors ligne, le typecheck complet, le lint ciblé, une compilation Vite sans génération SEO et une interface navigateur avec API et comptes fictifs. Le lanceur a passé bash -n et les huit fichiers de harnais ont été vérifiés syntaxiquement ; la recette complète n'est pas encore exécutée. Elle ne modifie ni le référentiel hébergé ni les fiches. Le raccordement au contrat de validation Essentiel, les traductions restantes et la recette hébergée du pilote restent distincts.
