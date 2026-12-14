@@ -109,4 +109,20 @@ for(const headers of [
 }
 ok(seen.length===old,'invalid deployment hosts never call upstream');
 
+
+const originalWarn=console.warn;let diagnostic=null;
+console.warn=(event,details)=>{if(event==='dalil_communications_adapter_reject')diagnostic=details;};
+try{
+ const denied=await handler(new Request(origin+'/consentement?lang=fr&private_value=never-log-this',{headers:{host:'evil.invalid'}}));
+ ok(denied.status===404&&diagnostic?.reason==='host','adapter diagnostic records host rejection');
+ ok(diagnostic?.route==='consent-page'&&diagnostic?.protocolHttps===true&&diagnostic?.requestHostCanonical===false,'adapter diagnostic contains bounded route facts');
+ ok(!JSON.stringify(diagnostic).includes('never-log-this')&&!JSON.stringify(diagnostic).includes('evil.invalid'),'adapter diagnostic excludes raw host and query values');
+ diagnostic=null;
+ const forwarded=await handler(new Request(origin+'/consentement?lang=fr',{headers:{host:'dalil-tounes.com','x-forwarded-host':'evil.invalid'}}));
+ ok(forwarded.status===404&&diagnostic?.reason==='forwarded-host','adapter diagnostic distinguishes forwarded host rejection');
+ diagnostic=null;
+ const insecure=await handler(new Request('http://dalil-tounes.com/consentement?lang=fr'));
+ ok(insecure.status===404&&diagnostic?.reason==='protocol','adapter diagnostic distinguishes protocol rejection');
+}finally{console.warn=originalWarn;}
+
 console.log(count+' Vercel rewrite adapter assertions passed');
