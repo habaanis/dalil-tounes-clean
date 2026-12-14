@@ -291,7 +291,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
 
   const professionalTabContent = (
 <div id="professional-tab-content" className="min-w-0 flex-1 scroll-mt-24">
-            <div className={clientAppMode ? "rounded-2xl border-[1.5px] border-[#d9c18d] bg-[#fffdfb] p-4 shadow-[0_8px_24px_rgba(74,38,43,0.07)] sm:p-6" : "rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6"}>
+            <div className={clientAppMode ? "rounded-2xl border-2 border-[#c49a52] bg-[#fffdfb] p-4 shadow-[0_8px_24px_rgba(74,38,43,0.07)] sm:p-6" : "rounded-2xl border border-[#e8d9bd] bg-white p-4 shadow-sm sm:p-6"}>
               {loyaltyAvailable && activeTab==='loyalty' && user && accountId && <DalilLoyaltyPilot key={user.id+':'+accountId} scopeId={accountId} language={ar?'ar':language==='en'?'en':'fr'} openOnMount/>}
               {agendaAvailable && activeTab==='agenda' && user && agendaScope && <BusinessAgendaAccount key={user.id+':'+agendaScope} ownerId={user.id} scopeId={agendaScope} getClient={getConnectClient} language={ar?'ar':language==='en'?'en':'fr'}/>}
               {agendaAccess.eligible && !agendaAvailable && activeTab==='agenda' && <BusinessAgendaAccessStatus checking={agendaAccess.checking} retry={agendaAccess.retry} language={ar?'ar':language==='en'?'en':'fr'}/>}
@@ -528,7 +528,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
         </div>
       )}
 
-      <div className={clientAppMode ? "rounded-b-[24px] border-b border-[#c9a15a] bg-gradient-to-br from-[#4a1f2a] via-[#672d3b] to-[#3d1b27] shadow-[0_8px_24px_rgba(62,28,38,0.18)]" : "border-b border-[#e8d9bd] bg-white shadow-sm"}>
+      <div className={clientAppMode ? "rounded-b-[24px] border-b-2 border-[#c49a52] bg-gradient-to-br from-[#4a1f2a] via-[#672d3b] to-[#3d1b27] shadow-[0_8px_24px_rgba(62,28,38,0.18)]" : "border-b border-[#e8d9bd] bg-white shadow-sm"}>
         <div className={clientAppMode ? 'mx-auto max-w-3xl px-4 py-4 sm:py-5' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4'}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -545,7 +545,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
             </div>
             <button
               onClick={handleSignOut}
-              className={clientAppMode ? "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[#c9a15a] bg-white/5 px-3 py-2 text-xs font-semibold text-[#fff4e6] transition-colors hover:bg-white/10 sm:px-4 sm:text-sm" : "flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"}
+              className={clientAppMode ? "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-[#c49a52] bg-white/5 px-3 py-2 text-xs font-semibold text-[#fff4e6] transition-colors hover:bg-white/10 sm:px-4 sm:text-sm" : "flex items-center gap-2 px-4 py-2 text-gray-700 hover:text-red-600 transition-colors"}
             >
               <LogOut className="w-5 h-5" />
               <span>{tr("Déconnexion", "تسجيل الخروج")}</span>
@@ -555,7 +555,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
       </div>
 
       {clientAppMode && (
-        <section className="mx-auto mt-4 flex max-w-3xl items-center gap-3 rounded-2xl border-[1.5px] border-[#dec895] bg-gradient-to-r from-[#fffaf6] via-[#fffdf9] to-[#f7ece8] px-4 py-4 shadow-sm sm:mt-5 sm:gap-4 sm:px-5" aria-label={language === "en" ? "Professional workspace introduction" : ar ? "مقدمة المساحة المهنية" : "Présentation de l’espace professionnel"}>
+        <section className="mx-auto mt-4 flex max-w-3xl items-center gap-3 rounded-2xl border-2 border-[#c49a52] bg-gradient-to-r from-[#fffaf6] via-[#fffdf9] to-[#f7ece8] px-4 py-4 shadow-sm sm:mt-5 sm:gap-4 sm:px-5" aria-label={language === "en" ? "Professional workspace introduction" : ar ? "مقدمة المساحة المهنية" : "Présentation de l’espace professionnel"}>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e2c59b] bg-[#f6e8e2] text-[#8b3c4a]">
             <Store className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -590,7 +590,7 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
               ] as const).filter(({id})=>(id!=='connect'||connectAvailable)&&(id!=='agenda'||agendaAccess.eligible)&&(id!=='communications'||communicationsAvailable)&&(id!=='loyalty'||loyaltyAvailable)).filter(tab=>tab.group===group);
                 if(!tabs.length)return null;
                 const title=group==='digital'?tr("Ma présence digitale","حضوري الرقمي"):group==='commercial'?tr("Ma gestion commerciale","إدارتي التجارية"):group==='development'?tr("Mon développement","تطوير أعمالي"):tr("Gestion de mon établissement","إدارة مؤسستي");
-                return <section key={group} className={clientAppMode ? "rounded-2xl border-[1.5px] border-[#d8bd83] bg-[#fffaf6] p-3 shadow-[0_4px_14px_rgba(83,47,45,0.05)] sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={title}>
+                return <section key={group} className={clientAppMode ? "rounded-2xl border-2 border-[#c49a52] bg-[#fffaf6] p-3 shadow-[0_4px_14px_rgba(83,47,45,0.05)] sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={title}>
                   <h3 className={clientAppMode ? `mb-3 px-1 text-[10px] font-extrabold text-[#926f4c] ${ar ? "tracking-normal" : "uppercase tracking-[0.18em]"}` : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{title}</h3>
                   <div className={clientAppMode ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1'}>
                     {tabs.map(({id,label,description,Icon})=>(
@@ -600,15 +600,15 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
                   aria-expanded={clientAppMode ? activeTab === id : undefined}
                   aria-controls={clientAppMode && activeTab === id ? 'professional-tab-content' : undefined}
                   className={clientAppMode
-                    ? `group flex min-h-[72px] w-full items-center gap-3 rounded-xl border-[1.5px] px-3 py-3 text-start transition-all ${activeTab === id ? 'border-[#b58b45] bg-[#f7e9e5] text-[#642c39] shadow-[0_0_0_1px_rgba(181,139,69,0.12),0_4px_12px_rgba(74,38,43,0.08)]' : 'border-[#dfcfa9] bg-white text-[#584443] hover:border-[#b58b45] hover:bg-[#fffaf5] hover:shadow-[0_0_0_1px_rgba(181,139,69,0.10)]'}`
+                    ? `group flex min-h-[72px] w-full items-center gap-3 rounded-xl border-2 px-3 py-3 text-start transition-all ${activeTab === id ? 'border-[#a97832] bg-[#f7e9e5] text-[#642c39] shadow-[0_0_0_1px_rgba(169,120,50,0.22),0_5px_14px_rgba(74,38,43,0.09)]' : 'border-[#c6a15c] bg-white text-[#584443] hover:border-[#a97832] hover:bg-[#fffaf5] hover:shadow-[0_0_0_1px_rgba(169,120,50,0.18)]'}`
                     : `flex w-full items-center gap-2 rounded-xl px-3 py-3 text-start text-sm transition-colors ${activeTab === id ? 'bg-[#fbf1df] font-semibold text-[#8f2530]' : 'text-gray-700 hover:bg-gray-50'}`}>
-                  <Icon className={clientAppMode ? "h-5 w-5 shrink-0 text-[#9a6a43]" : "h-5 w-5 shrink-0"} />
+                  <Icon className={clientAppMode ? "h-5 w-5 shrink-0 text-[#9a7132]" : "h-5 w-5 shrink-0"} />
                   {clientAppMode ? <>
                     <span className="min-w-0 flex-1">
                       <strong className="block font-serif text-[15px] leading-tight text-[#62212a]">{label}</strong>
                       <small className="mt-1 block text-[11px] font-normal leading-snug text-[#846e69]">{description}</small>
                     </span>
-                    <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-bold ${activeTab === id ? 'border-[#d0ad67] bg-[#6a2d3b] text-[#fff7ed]' : 'border-[#c9a15a] bg-[#fff8ec] text-[#805c31]'}`}>
+                    <span className={`shrink-0 rounded-full border-2 px-2 py-1 text-[10px] font-bold ${activeTab === id ? 'border-[#e0bd72] bg-[#6a2d3b] text-[#fff7ed]' : 'border-[#bd9147] bg-[#fff4df] text-[#805c31]'}`}>
                       {activeTab === id ? (language === 'en' ? 'Collapse −' : tr("Réduire −", "طيّ −")) : (language === 'en' ? 'Expand +' : tr("Agrandir +", "توسيع +"))}
                     </span>
                   </> : <span>{label}</span>}
@@ -620,12 +620,12 @@ function IndividualCompanyDashboard({ onNavigate, clientAppMode = false, account
                 </section>;
               })}
 
-              {clientAppMode && accountId && user && <section className={clientAppMode ? "rounded-2xl border border-[#ddc48f] bg-[#fbf2f3] p-3 sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={tr("Services Emploi publics","خدمات التشغيل العامة")}>
+              {clientAppMode && accountId && user && <section className={clientAppMode ? "rounded-2xl border-2 border-[#c49a52] bg-[#fbf2f3] p-3 sm:p-4" : "col-span-2 rounded-xl border border-[#e8d9bd] p-2 sm:col-span-3"} aria-label={tr("Services Emploi publics","خدمات التشغيل العامة")}>
                 <h3 className={clientAppMode ? "mb-2 px-1 text-sm font-semibold text-[#62212a]" : "mb-1 px-2 text-sm font-semibold text-[#62212a]"}>{tr("Services Emploi publics","خدمات التشغيل العامة")}</h3>
                 <p className={clientAppMode ? "px-1 text-xs leading-relaxed text-[#806c68]" : "px-2 text-xs text-gray-600"}>{tr("Accès aux services publics, indépendamment des droits de votre établissement.","خدمات التشغيل العامة مستقلة عن صلاحيات المؤسسة.")}</p>
                 <div className="mt-2 grid grid-cols-2 gap-1">
-                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-[#ddc48f] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/emplois/publier">{tr("Proposer une offre d’emploi","اقتراح عرض عمل")}</a>
-                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-[#ddc48f] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/candidats">{tr("Consulter les talents publics","الاطّلاع على المواهب العامة")}</a>
+                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border-2 border-[#c49a52] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/emplois/publier">{tr("Proposer une offre d’emploi","اقتراح عرض عمل")}</a>
+                  <a className={clientAppMode ? "flex min-h-11 items-center justify-center rounded-xl border-2 border-[#c49a52] bg-white px-3 py-2 text-center text-xs font-semibold text-[#743947] transition-colors hover:bg-[#fff9f7]" : "flex min-h-11 items-center justify-center rounded-xl border border-[#e8d9bd] p-2 text-center text-xs text-[#62212a]"} href="https://dalil-tounes.com/candidats">{tr("Consulter les talents publics","الاطّلاع على المواهب العامة")}</a>
                 </div>
               </section>}
             </nav>
