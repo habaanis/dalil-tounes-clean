@@ -434,7 +434,7 @@ export default function BusinessQr() {
   }
 
   return (
-    <main className="fixed inset-0 z-[10000] overflow-y-auto px-3 py-4 sm:py-6" style={{ backgroundColor: paletteTheme.page }} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+    <main className="fixed inset-0 z-[10000] overflow-y-auto overscroll-contain touch-pan-y px-3 py-4 sm:py-6" style={{ backgroundColor: paletteTheme.page, touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} dir={language === 'ar' ? 'rtl' : 'ltr'}>
       {qrAccess && <div className="mx-auto mb-2 flex max-w-xs items-center justify-center gap-1 rounded-full px-2 py-1 text-xs" style={{backgroundColor:paletteTheme.surface,color:paletteTheme.text}}>
         <span>{language === 'ar' ? 'افتتاح التطبيق' : 'Ouverture'}</span>
         <button type="button" className="rounded-full border px-2 py-1 text-xs" style={{borderColor:paletteTheme.border,backgroundColor:openingStyle === 'photo' ? paletteTheme.border : 'transparent'}} onClick={() => chooseOpeningStyle('photo')}>A</button>
@@ -460,7 +460,7 @@ export default function BusinessQr() {
         category={displayCategory || undefined}
         coverImage={coverUrl}
         logo={logoUrl}
-        qrValue={business?.id === '36f84b99-2c37-47d1-91ba-4c35cda8c1af' ? buildClientAppUrl(business) : cvUrl}
+        qrValue={cvUrl}
         shareLabel={shareConfirmed ? text.shared : text.share}
         downloadLabel={text.download}
         addLabel={isInAppBrowser ? text.openBrowser : text.install}
