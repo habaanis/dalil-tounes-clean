@@ -7,7 +7,7 @@ const origin='https://dalil-tounes.com';
 const canonicalHost='dalil-tounes.com';
 const bad=()=>new Response('Lien indisponible / Link unavailable',{status:404,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive'}});
 const pathClass=path=>path==='/consentement'?'consent-page':path==='/consentement/action'?'consent-action':path==='/consentement/style.css'?'consent-style':path==='/consentement/client.js'?'consent-script':path==='/api/communications-public'?'proxy-alias':path.startsWith('/c/')?'public-link':'other';
-const queryName=k=>['__comm_route','__comm_code','code','host','lang'].includes(k)?k:'other';
+const queryName=k=>typeof k==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(k)?k:'other';
 function reject(reason,request,u,host,forwardedHost){
  const keys=[...u.searchParams.keys()];
  try{console.warn('dalil_communications_adapter_reject',{reason,protocolHttps:u.protocol==='https:',requestHostCanonical:host===canonicalHost,urlHostCanonical:u.hostname.toLowerCase()===canonicalHost,forwardedHostPresent:forwardedHost!==null,forwardedHostCanonical:forwardedHost===null?null:normalizeHost(forwardedHost)===canonicalHost,method:['GET','POST'].includes(request.method)?request.method:'other',route:pathClass(u.pathname),queryCount:keys.length,queryNames:keys.slice(0,8).map(queryName),credentialsPresent:!!(u.username||u.password),hashPresent:!!u.hash});}catch{}

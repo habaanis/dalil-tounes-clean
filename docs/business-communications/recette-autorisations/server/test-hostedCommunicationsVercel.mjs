@@ -116,7 +116,7 @@ try{
  const denied=await handler(new Request(origin+'/consentement?lang=fr&private_value=never-log-this',{headers:{host:'evil.invalid'}}));
  ok(denied.status===404&&diagnostic?.reason==='host','adapter diagnostic records host rejection');
  ok(diagnostic?.route==='consent-page'&&diagnostic?.protocolHttps===true&&diagnostic?.requestHostCanonical===false,'adapter diagnostic contains bounded route facts');
- ok(!JSON.stringify(diagnostic).includes('never-log-this')&&!JSON.stringify(diagnostic).includes('evil.invalid'),'adapter diagnostic excludes raw host and query values');
+ ok(JSON.stringify(diagnostic).includes('private_value')&&!JSON.stringify(diagnostic).includes('never-log-this')&&!JSON.stringify(diagnostic).includes('evil.invalid'),'adapter diagnostic exposes bounded parameter names but never values or raw hosts');
  diagnostic=null;
  const forwarded=await handler(new Request(origin+'/consentement?lang=fr',{headers:{host:'dalil-tounes.com','x-forwarded-host':'evil.invalid'}}));
  ok(forwarded.status===404&&diagnostic?.reason==='forwarded-host','adapter diagnostic distinguishes forwarded host rejection');
