@@ -52,7 +52,7 @@ function safeRouteFacts(m,u,method,kind){
   :path==='/consentement/client.js'?'consent-script'
   :path==='/api/communications/campaigns'?'professional-campaigns'
   :path==='/api/communications/manual'?'professional-manual'
-  :/^\\/c\\/[A-Za-z0-9_-]{12}$/.test(path)?'public-link'
+  :path.startsWith('/c/')&&path.length===15?'public-link'
   :path.startsWith('/c/')?'public-link-invalid':'other';
  const keys=[...u.searchParams.keys()];
  return Object.freeze({
