@@ -46,7 +46,7 @@ export function ClientAccountLogin() {
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const accountPath = withCvContext('/' + encodeURIComponent(slug || '') + '/compte',returnModel,search);
   const cvPath = cvReturnPath(slug,returnModel);
-  if (!slug || window.location.hostname !== 'app.dalil-tounes.com') return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
+  if (!slug || (window.location.hostname !== 'app.dalil-tounes.com' && window.location.hostname !== 'dalil-tounes-clean-git-ui-dalil-profe-c65416-haba-anis-projects.vercel.app')) return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
   if (loading) return <main dir={ar ? 'rtl' : 'ltr'} role="status" className="min-h-dvh bg-[#fbf8f0] p-6">{tr("Vérification…","جارٍ التحقق…")}</main>;
   if (user) return <div dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-5"><Link to={accountPath} className="inline-block rounded-xl border border-[#d7bf8a] bg-white px-4 py-3 text-[#552c30]">{tr("Ouvrir mon compte professionnel","فتح حسابي المهني")}</Link></div>;
   return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] px-4 py-6 text-[#4b302f]">
@@ -133,7 +133,7 @@ function VerifiedClientAccount() {
     })().catch(()=>{if(active)setState('error')});
     return ()=>{active=false};
   },[slug,user?.id,retry]);
-  if(!slug || window.location.hostname!=='app.dalil-tounes.com') return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
+  if(!slug || (window.location.hostname!=='app.dalil-tounes.com' && window.location.hostname!=='dalil-tounes-clean-git-ui-dalil-profe-c65416-haba-anis-projects.vercel.app')) return <p>{tr("Page indisponible.","الصفحة غير متاحة.")}</p>;
   if(loading || (user && state==='checking')) return <main dir={ar ? 'rtl' : 'ltr'} role="status" className="min-h-dvh bg-[#fbf8f0] p-6">{tr("Vérification de votre accès…","جارٍ التحقق من صلاحية دخولك…")}</main>;
   if(!user) return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-[#4b302f]"><div className="mx-auto max-w-md rounded-2xl border border-[#d9c59d] bg-white p-5 text-center"><h1 className="font-serif text-xl">{tr("Mon compte professionnel","حسابي المهني")}</h1><p className="my-4 text-sm">{tr("Connectez-vous pour retrouver votre espace privé.","سجّل الدخول للوصول إلى مساحتك الخاصة.")}</p><Link className="inline-flex min-h-11 items-center rounded-full bg-[#8f2530] px-5 text-white" to={accountLogin}>{tr("Se connecter","تسجيل الدخول")}</Link></div></main>;
   if(state==='error')return <main dir={ar ? 'rtl' : 'ltr'} className="min-h-dvh bg-[#fbf8f0] p-6 text-center text-[#4b302f]">
