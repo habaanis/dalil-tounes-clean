@@ -79,6 +79,10 @@ for(const badOrigin of ['https://app.dalil-tounes.com','https://appli.dalil-toun
 for(const headers of [{origin:'https://evil.invalid','content-type':'application/json'},{origin,'content-type':'application/json','sec-fetch-site':'cross-site'},{origin,'content-type':'text/plain'}])ok((await handler(new Request(origin+'/consentement/action?__comm_route=action'+generatedHost,{method:'POST',headers,body}))).status===403,'generated host does not bypass POST checks');
 ok((await handler(new Request(origin+'/consentement?__comm_route=page'+generatedHost,{method:'POST',headers:{origin,'content-type':'application/json'},body}))).status===404,'wrong method still denied');
 ok((await handler(new Request(origin+'/consentement/style.css?__comm_route=style'+generatedHost,{method:'HEAD'}))).status===404,'HEAD still denied');
+
+const nonstandardPort=await handler(new Request('https://dalil-tounes.com:8443/consentement?__comm_route=page'+generatedHost));
+ok(nonstandardPort.status===404,'non-standard URL port cannot use canonical Host fallback');
+
 ok(old===seen.length,'all invalid capture and method requests refused before forwarding');
 const closed=createVercelPublicCommunicationsProxy({enabled:false,fetchImpl:async()=>{throw Error('disabled proxy must not forward');}});
 const disabled=await closed(new Request(origin+'/consentement?__comm_route=page'+generatedHost));

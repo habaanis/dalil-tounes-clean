@@ -17,7 +17,8 @@ export function createVercelPublicCommunicationsProxy(options={}){
  const proxy=createCommunicationsSiteProxy({...options,brand:'Dalil Tounes'});
  return async request=>{try{
   const u=new URL(request.url);
-  const host=normalizeHost(request.headers.get('host'))??(u.hostname===canonicalHost?canonicalHost:null);
+  const rawHost=request.headers.get('host');
+  const host=rawHost===null?((u.hostname===canonicalHost&&(!u.port||u.port==='443'))?canonicalHost:null):normalizeHost(rawHost);
   const forwardedHost=request.headers.get('x-forwarded-host');
   if(u.protocol!=='https:'||host!==canonicalHost||forwardedHost&&normalizeHost(forwardedHost)!==host||u.username||u.password||u.hash)return bad();
   const q=u.searchParams,route=q.get('__comm_route'),alias=u.pathname==='/api/communications-public';
