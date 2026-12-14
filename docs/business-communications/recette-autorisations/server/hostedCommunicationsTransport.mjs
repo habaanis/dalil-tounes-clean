@@ -44,12 +44,36 @@ function validateEnvelope(m,kind,p){
  if(p.type==='application/json'){const value=JSON.parse(p.body);if(!value||typeof value!=='object'||Array.isArray(value))return null;}
  return new Response(p.body,{status:p.status,headers:{...headers,'Content-Type':p.type+'; charset=utf-8'}});
 }
+function safeRouteFacts(m,u,method,kind){
+ const path=u.pathname;
+ const route=path==='/consentement'?'consent-page'
+  :path==='/consentement/action'?'consent-action'
+  :path==='/consentement/style.css'?'consent-style'
+  :path==='/consentement/client.js'?'consent-script'
+  :path==='/api/communications/campaigns'?'professional-campaigns'
+  :path==='/api/communications/manual'?'professional-manual'
+  :/^\\/c\\/[A-Za-z0-9_-]{12}$/.test(path)?'public-link'
+  :path.startsWith('/c/')?'public-link-invalid':'other';
+ const keys=[...u.searchParams.keys()];
+ return Object.freeze({
+  result:kind?'accepted':'rejected',
+  method:['GET','HEAD','POST'].includes(method)?method:'other',
+  route,
+  originAllowed:m.origins.includes(u.origin),
+  canonicalOrigin:u.origin===m.origin,
+  queryKeyCount:keys.length,
+  queryKeys:keys.slice(0,8).map(k=>['lang','__comm_route','host'].includes(k)?k:'other'),
+  languageAllowed:keys.length===1&&keys[0]==='lang'&&['fr','en','ar'].includes(u.searchParams.get('lang')),
+  credentialsPresent:!!(u.username||u.password),
+  hashPresent:!!u.hash
+ });
+}
 // Site adapter: the runtime origin comes from the actual URL and never from forwarded headers.
 // Calling the Edge directly does not grant authorization; it checks Auth/session and recipient proof itself.
 export function createCommunicationsSiteProxy({brand,enabled=false,fetchImpl=globalThis.fetch}){
  const m=getMarket(brand);if(typeof fetchImpl!=='function')throw Error('invalid-fetch');
  return async function proxy(req){try{
-  const u=new URL(req.url),kind=classify(m,u,req.method);if(!kind)return missing();
+  const u=new URL(req.url),kind=classify(m,u,req.method);if(m.origin==='https://dalil-tounes.com')console.info('communications_site_route_diagnostic',safeRouteFacts(m,u,req.method,kind));if(!kind)return missing();
   if(enabled!==true)return unavailable();
   const post=req.method==='POST',origin=req.headers.get('origin'),site=req.headers.get('sec-fetch-site');
   if(post&&(origin!==u.origin||site==='cross-site'||!contentJson(req.headers.get('content-type'))))return json({error:'unavailable'},403);
