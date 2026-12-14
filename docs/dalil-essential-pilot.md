@@ -71,3 +71,8 @@ Le lanceur SQL isolé a retourné 43/43 scénarios réussis selon le terminal du
 ## Recette interface du socle FR/AR — résultat rapporté
 
 Le lanceur V3 a terminé avec code 0 et 4/4 contrôles réussis, selon le terminal du propriétaire. La correction concernait le lanceur npm, pas les fichiers applicatifs. Le rapport détaillé reste local. Cumul des dernières recettes ciblées : 144/144, dont 43 scénarios SQL sur fixture et 4 contrôles d'interface simulée. La branche ne doit pas être confondue avec une livraison opérationnelle : le référentiel reste indépendant du formulaire d'approbation et le pilote réservé n'est pas encore publié. Poursuivre les contrôles hébergés et l'adaptation coordonnée sans répéter la validation administrative. Aucune activation, fusion ou notification réelle par cette étape.
+
+
+## Raccordement progressif au référentiel
+
+Le formulaire d'approbation récupère les libellés FR/AR de présentation pour les seuls couples déjà autorisés, sans modifier la charge de réservation ou les contrats des workers. Les vérifications ciblées du modèle et la concordance textuelle avec les trois contrôles historiques sont réussies; compilation et interface du nouveau pont restent à confirmer. La réservation existante n'est pas rejouée. Le contrôle hébergé précédent confirme la source inchangée, l'autorité administrative et l'absence de doublon Supabase; la preuve du canal e-mail est absente pour l'ancien dossier. Ne pas créer artificiellement un consentement ni déclencher une notification. Le raccordement authentifié et les automatismes restent à valider avant publication. Aucun changement en production.

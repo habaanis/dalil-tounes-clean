@@ -1,8 +1,8 @@
 import {useState,useRef,useEffect} from 'react';
 import {supabase} from '../lib/supabaseClient';
 import type {EssentialAdminRow} from '../lib/essentialAdminList';
-const pairs=[['Artisanal & Terroir','commerces & magasins'],['Commerce & Matériaux','commerces & magasins'],['Services à la personne','services citoyens'],['Artisans & BTP','entreprises'],['Automobile','entreprises'],['Medical','santé'],['Beauté & Bien-être','commerces & magasins'],['Alimentation','commerces & magasins'],['Education & Formation','éducation'],['Transport & Logistique','entreprises'],['Informatique & Télécom','entreprises'],['agence architecture','entreprises']];
-export default function EssentialReviewForm({row,ar}:{row:EssentialAdminRow;ar:boolean}){
+import {ESSENTIAL_CLASSIFICATION_PAIRS as pairs,classificationOptionLabel,type ClassificationLabels} from '../lib/essentialClassificationLabels.mjs';
+export default function EssentialReviewForm({row,ar,referenceLabels={}}:{row:EssentialAdminRow;ar:boolean;referenceLabels?:ClassificationLabels}){
  const tr=(fr:string,a:string)=>ar?a:fr;
  const [pair,setPair]=useState(''),[place,setPlace]=useState(''),[rating,setRating]=useState(''),[count,setCount]=useState(''),[identity,setIdentity]=useState(false),[phone,setPhone]=useState(false),[fresh,setFresh]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState('');
  const active=useRef(true);useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
@@ -30,7 +30,7 @@ export default function EssentialReviewForm({row,ar}:{row:EssentialAdminRow;ar:b
  return <form className="mt-4 space-y-3 rounded-lg border p-3" onSubmit={e=>{e.preventDefault();void submit(false)}}>
  <fieldset disabled={busy||reserved||uncertain} className="space-y-3"><legend className="font-semibold">{tr('Préparer la validation','إعداد الموافقة')}</legend>
  <p className="text-xs">{tr('Vérifiez les données, puis enregistrez la validation. Aucun envoi ni publication à cette étape.','راجع البيانات ثم سجّل الموافقة. لا إرسال ولا نشر في هذه المرحلة.')}</p>
- <label className="block">{tr('Catégorie et rubrique','الفئة والقسم')}<select className="block w-full rounded border p-2" value={pair} onChange={e=>{setPair(e.target.value);setResult('')}} required><option value="">{tr('Sélectionner','اختر')}</option>{pairs.map((p,i)=><option key={i} value={i}>{p.join(' · ')}</option>)}</select></label>
+ <label className="block">{tr('Catégorie et rubrique','الفئة والقسم')}<select className="block w-full rounded border p-2" value={pair} onChange={e=>{setPair(e.target.value);setResult('')}} required><option value="">{tr('Sélectionner','اختر')}</option>{pairs.map((p,i)=><option key={i} value={i}>{classificationOptionLabel(p,i,referenceLabels,ar)}</option>)}</select></label>
  <label className="block">Google Place ID<input dir="ltr" className="block w-full rounded border p-2" value={place} onChange={e=>{setPlace(e.target.value);setFresh(false);setResult('')}} required maxLength={250}/></label>
  <div className="grid grid-cols-2 gap-2"><label>{tr('Note Google','تقييم غوغل')}<input className="block w-full rounded border p-2" type="number" min="4" max="5" step="0.1" value={rating} onChange={e=>{setRating(e.target.value);setFresh(false);setResult('')}} required/></label><label>{tr('Nombre d’avis','عدد التقييمات')}<input className="block w-full rounded border p-2" type="number" min="5" step="1" value={count} onChange={e=>{setCount(e.target.value);setFresh(false);setResult('')}} required/></label></div>
  <label className="block"><input type="checkbox" checked={identity} onChange={e=>{setIdentity(e.target.checked);setResult('')}}/> {tr('Identité de l’établissement vérifiée','تم التحقق من هوية المؤسسة')}</label>
