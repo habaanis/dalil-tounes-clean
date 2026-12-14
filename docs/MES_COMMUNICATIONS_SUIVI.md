@@ -620,3 +620,9 @@ La migration 20261208165653 a retiré EXECUTE au registrar sur neuf fonctions m�
 - Vérifier uniquement le digest du drapeau d'intake après modification, puis la présence/indépendance des secrets et les correspondances contact/adresse, sans afficher aucune valeur.
 - Si les prérequis sont conformes et le formulaire reste absent, diagnostiquer la disponibilité de `delivery.ready` et du pilote sans ouvrir de campagne ni envoyer de message.
 - Ne pas rejouer la recette PostgreSQL 35/35, ne pas refaire les validations fournisseur/Brevo acquises, ne pas modifier le planificateur, ne pas réactiver les campagnes. Aucun secret consulté/modifié par l'assistant, aucun e-mail envoyé, aucune dépense.
+
+## 14 décembre 2026 — contrôle après réglage du pilote
+- La fonction Edge `dalil-business-communications-links` demeure ACTIVE v56. Après le réglage de pilote et le rechargement de `/consentement?lang=fr`, la page est rendue mais `email-request` reste absent.
+- Les huit drapeaux de pilote ont été soumis ensemble via le tableau Edge, sans afficher ni consulter de valeur de secret. Ce réglage n’a pas rendu le formulaire disponible ; la configuration e-mail effective (préparation Brevo et secret d’invitation notamment) reste donc non démontrée.
+- Le code garde le composeur manuel désactivé et restreint la génération d’invitation au contact et à l’adresse de test ASA. Générer un lien n’envoie pas de message. Aucun endpoint d’envoi n’a été utilisé ; aucun consentement, challenge ou invitation n’a été créé dans cette session.
+- La cause du formulaire absent et du HTTP 503 professionnel reste ouverte. Ne pas répéter PostgreSQL 35/35, Supabase 18/18, les validations Brevo ou les trois POST 200 acquis. Réception Android, consentement/retrait réel et retrait des autorisations de rappel restent à valider sur l’appareil propriétaire.
