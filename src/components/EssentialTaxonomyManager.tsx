@@ -2,7 +2,8 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {supabase} from '../lib/supabaseClient';
 import {useAdminAccess} from '../lib/useVerifiedAdmin';
 import {useAuth} from '../context/AuthContext';
-import {parseTaxonomyImport,taxonomySlug,validateTaxonomyDraft,type TaxonomyDraft,type TaxonomyKind,type TaxonomyStatus} from '../lib/essentialTaxonomy.mjs';
+import {categoryTranslations} from '../hooks/useCategoryTranslation';
+import {parseTaxonomyImport,nextTaxonomySlug,taxonomySlug,isReviewOnlyChoice,proposeTaxonomyTranslation,validateTaxonomyDraft,type TaxonomyDraft,type TaxonomyKind,type TaxonomyStatus} from '../lib/essentialTaxonomy.mjs';
 
 type Entry=Omit<TaxonomyDraft,'label_ar'>&{id:string;label_ar:string|null;version:number;page_id?:string;category_id?:string};
 type Stage={id:string;kind:TaxonomyKind;source:string;raw_value:string;normalization_key:string;review_status:'pending'|'reviewed'|'ignored'};
@@ -35,6 +36,7 @@ function Manager({ar,userId}:{ar:boolean;userId:string}){
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[revision,setRevision]=useState(0);
  const [kind,setKind]=useState<TaxonomyKind>('page'),[parent,setParent]=useState(''),[editing,setEditing]=useState<Entry|null>(null),[draft,setDraft]=useState<TaxonomyDraft>(empty);
  const [raw,setRaw]=useState(''),[stagePage,setStagePage]=useState(0);
+ const fileRef=useRef<HTMLInputElement>(null);
  const pending=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
  useEffect(()=>{
@@ -52,6 +54,13 @@ function Manager({ar,userId}:{ar:boolean;userId:string}){
  const parentRow=parents.find(r=>r.id===parent);
  const shown=entries[kind].filter(r=>kind==='page'||(kind==='category'?r.page_id:r.category_id)===parent).sort((a,b)=>a.sort_order-b.sort_order||label(a).localeCompare(label(b),ar?'ar':'fr'));
  const start=(k:TaxonomyKind=kind,p:string=parent,rawValue:string|null=null)=>{setKind(k);setParent(p);setEditing(null);setDraft({...empty(),legacy_value:rawValue});setMessage('')};
+ const prepareChoice=(r:Stage)=>{
+  if(isReviewOnlyChoice(r.raw_value))return;
+  const proposal=proposeTaxonomyTranslation(r.raw_value,categoryTranslations.fr,categoryTranslations.ar);
+  start(r.kind,'',r.raw_value);
+  if(proposal){setDraft({...empty(),legacy_value:r.raw_value,...proposal,slug:taxonomySlug(proposal.label_fr)});setMessage(tr('Traduction proposée depuis le dictionnaire existant : vérifiez-la avant publication.','ترجمة مقترحة من القاموس الحالي: تحقق منها قبل النشر.'))}
+ };
+ const changeParent=(p:string)=>{if(editing)start(kind,p);else{setParent(p);setMessage('')}};
  const edit=(r:Entry)=>{setEditing(r);setDraft({...r,label_ar:r.label_ar??'',legacy_value:r.legacy_value??null});setMessage('')};
  const reload=()=>{setRevision(v=>v+1)};
  const run=async(action:()=>Promise<void>)=>{
@@ -76,6 +85,10 @@ function Manager({ar,userId}:{ar:boolean;userId:string}){
    if(alive.current){start(kind,parent);setMessage(tr('Référence enregistrée.','تم حفظ المرجع.'))}
   });
  };
+ const loadChoiceFile=async(file:File|null)=>{
+  if(!file)return;
+  try{if(file.size>400000)throw Error();const content=await file.text();parseTaxonomyImport(content);if(alive.current){setRaw(content);setMessage(tr('Fichier prêt. Confirmez l’import en préparation.','الملف جاهز. أكد الاستيراد للتحضير.'))}}catch{if(alive.current)setMessage(tr('Fichier de choix invalide.','ملف الخيارات غير صالح.'))}finally{if(fileRef.current)fileRef.current.value=''}
+ };
  const importChoices=()=>{
   let choices;try{choices=parseTaxonomyImport(raw)}catch{setMessage(tr('JSON de préparation invalide.','بيانات التحضير غير صالحة.'));return}
   if(!choices.length)return;
@@ -97,13 +110,13 @@ function Manager({ar,userId}:{ar:boolean;userId:string}){
   {!ready&&<><p role="status">{tr('Référentiel non installé ou indisponible. Aucune écriture possible.','المرجع غير مثبت أو غير متاح. لا يمكن إجراء تعديلات.')}</p><button className={btn} type="button" onClick={reload}>{tr('Actualiser','تحديث')}</button></>}
   {ready&&<fieldset disabled={busy} className="space-y-4">
    <label>{tr('Niveau','المستوى')}<select className={field} value={kind} onChange={e=>start(e.target.value as TaxonomyKind,'')}>{kinds.map(k=><option key={k} value={k}>{kindLabel(k)}</option>)}</select></label>
-   {kind!=='page'&&<label>{tr('Parent','القسم الأصلي')}<select className={field} value={parent} onChange={e=>start(kind,e.target.value)}><option value="">{tr('Choisir','اختر')}</option>{parents.map(r=><option key={r.id} value={r.id}>{kind==='subcategory'&&r.page_id?((entries.page.find(p=>p.id===r.page_id)?.label_fr??'')+' · '):''}{label(r)} · {stateLabel(r.status)}</option>)}</select></label>}
+   {kind!=='page'&&<label>{tr('Parent','القسم الأصلي')}<select className={field} value={parent} onChange={e=>changeParent(e.target.value)}><option value="">{tr('Choisir','اختر')}</option>{parents.map(r=><option key={r.id} value={r.id}>{kind==='subcategory'&&r.page_id?((entries.page.find(p=>p.id===r.page_id)?.label_fr??'')+' · '):''}{label(r)} · {stateLabel(r.status)}</option>)}</select></label>}
    <p>{shown.length} {kindLabel(kind)}</p>
    <div className="max-h-64 space-y-1 overflow-auto">{shown.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1"><span>{label(r)} · {stateLabel(r.status)}</span><button type="button" className={btn} onClick={()=>edit(r)}>{tr('Modifier','تعديل')}</button></div>)}</div>
    <button type="button" className={btn} onClick={()=>start()}>{tr('Nouvelle référence','مرجع جديد')}</button>
    <form onSubmit={save} className="space-y-2 border-t pt-3">
     <h3 className="font-semibold">{editing?tr('Modifier la référence','تعديل المرجع'):tr('Nouveau brouillon','مسودة جديدة')}</h3>
-    <label>{tr('Libellé français','الاسم الفرنسي')}<input className={field} value={draft.label_fr} maxLength={180} required onChange={e=>setDraft(d=>({...d,label_fr:e.target.value,slug:!editing&&!d.slug?taxonomySlug(e.target.value):d.slug}))}/></label>
+    <label>{tr('Libellé français','الاسم الفرنسي')}<input className={field} value={draft.label_fr} maxLength={180} required onChange={e=>setDraft(d=>({...d,label_fr:e.target.value,slug:editing?d.slug:nextTaxonomySlug(d.label_fr,d.slug,e.target.value)}))}/></label>
     <label>{tr('Libellé arabe','الاسم العربي')}<input className={field} dir="rtl" value={draft.label_ar} maxLength={180} onChange={e=>setDraft(d=>({...d,label_ar:e.target.value}))}/></label>
     <label>{tr('Identifiant stable (slug)','المعرف الثابت')}<input className={field} dir="ltr" value={draft.slug} disabled={!!editing} maxLength={120} required onChange={e=>setDraft(d=>({...d,slug:e.target.value}))}/></label>
     <label>{tr('Valeur historique exacte (facultative)','القيمة التاريخية الأصلية (اختيارية)')}<input className={field} dir="auto" value={draft.legacy_value??''} disabled={!!editing} maxLength={500} onChange={e=>setDraft(d=>({...d,legacy_value:e.target.value||null}))}/></label>
@@ -113,10 +126,11 @@ function Manager({ar,userId}:{ar:boolean;userId:string}){
    </form>
    <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">{tr('Préparation des choix Airtable','تحضير خيارات Airtable')}</summary>
     <p className="text-sm">{tr('Importer uniquement les listes de choix, jamais les fiches ou les clés API. Aucun regroupement ou traduction automatique.','استورد قوائم الخيارات فقط دون البطاقات أو المفاتيح. لا تصنيف أو ترجمة تلقائية.')}</p>
+    <label className="block">{tr('Charger le fichier JSON de préparation','تحميل ملف التحضير')}<input ref={fileRef} type="file" accept=".json,application/json" className={field} onChange={e=>{void loadChoiceFile(e.target.files?.[0]??null)}}/></label>
     <textarea aria-label={tr('Choix Airtable JSON','خيارات Airtable JSON')} className={field} value={raw} onChange={e=>setRaw(e.target.value)} maxLength={400000} rows={4} placeholder={'{"pages":[],"categories":[],"subcategories":[]}'}/>
     <button type="button" className={btn} onClick={importChoices} disabled={!raw.trim()}>{tr('Importer en préparation','استيراد للتحضير')}</button>
     <p>{stage.length} {tr('choix importés','خيار مستورد')}</p>
-    <div className="space-y-2">{stage.slice(stagePage*30,(stagePage+1)*30).map(r=><div key={r.id} className="rounded border p-2"><p dir="auto">{r.raw_value} · {kindLabel(r.kind)}</p><p className="text-xs">{r.source} · {r.review_status==='pending'?tr('À revoir','للمراجعة'):r.review_status==='reviewed'?tr('Revu','تمت المراجعة'):tr('Écarté','مستبعد')} · {r.normalization_key}</p><div className="flex flex-wrap gap-2"><button type="button" className={btn} onClick={()=>start(r.kind,'',r.raw_value)}>{tr('Préparer un brouillon','إعداد مسودة')}</button><button type="button" className={btn} onClick={()=>review(r,'reviewed')}>{tr('Marquer revu','تمت المراجعة')}</button><button type="button" className={btn} onClick={()=>review(r,'ignored')}>{tr('Écarter','استبعاد')}</button></div></div>)}</div>
+    <div className="space-y-2">{stage.slice(stagePage*30,(stagePage+1)*30).map(r=><div key={r.id} className="rounded border p-2"><p dir="auto">{r.raw_value} · {kindLabel(r.kind)}</p>{isReviewOnlyChoice(r.raw_value)&&<p className="text-xs text-amber-800">{tr('Valeur technique ou placeholder : revue seulement.','قيمة تقنية أو مؤقتة: للمراجعة فقط.')}</p>}<p className="text-xs">{r.source} · {r.review_status==='pending'?tr('À revoir','للمراجعة'):r.review_status==='reviewed'?tr('Revu','تمت المراجعة'):tr('Écarté','مستبعد')} · {r.normalization_key}</p><div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={isReviewOnlyChoice(r.raw_value)} onClick={()=>prepareChoice(r)}>{tr('Préparer un brouillon','إعداد مسودة')}</button><button type="button" className={btn} onClick={()=>review(r,'reviewed')}>{tr('Marquer revu','تمت المراجعة')}</button><button type="button" className={btn} onClick={()=>review(r,'ignored')}>{tr('Écarter','استبعاد')}</button></div></div>)}</div>
     <div className="flex gap-2"><button className={btn} type="button" disabled={stagePage===0} onClick={()=>setStagePage(v=>v-1)}>{tr('Précédent','السابق')}</button><button className={btn} type="button" disabled={(stagePage+1)*30>=stage.length} onClick={()=>setStagePage(v=>v+1)}>{tr('Suivant','التالي')}</button></div>
    </details>
   </fieldset>}

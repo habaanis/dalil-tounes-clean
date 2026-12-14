@@ -6,3 +6,6 @@ export function normalizationKey(value:string):string;
 export function taxonomySlug(value:string):string;
 export function parseTaxonomyImport(input:string):StagedChoice[];
 export function validateTaxonomyDraft(row:TaxonomyDraft):boolean;
+export function nextTaxonomySlug(previousLabel:string,previousSlug:string,nextLabel:string):string;
+export function isReviewOnlyChoice(value:unknown):boolean;
+export function proposeTaxonomyTranslation(raw:string,fr:Record<string,string>,ar:Record<string,string>):{label_fr:string;label_ar:string}|null;

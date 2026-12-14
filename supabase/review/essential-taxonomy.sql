@@ -12,7 +12,12 @@ create table public.dalil_category_pages (
   version integer not null default 0 check (version >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (status <> 'published' or label_ar is not null),
+  check (status <> 'published' or (
+    label_ar is not null
+    and lower(btrim(label_fr)) not in ('category','type','{}')
+    and left(btrim(label_fr),1) not in ('{','[')
+    and (legacy_value is null or (lower(btrim(legacy_value)) not in ('category','type','{}') and left(btrim(legacy_value),1) not in ('{','[')))
+  )),
   unique (id,status),
   unique (slug)
 );
@@ -30,7 +35,12 @@ create table public.dalil_business_categories (
   version integer not null default 0 check (version >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (status <> 'published' or label_ar is not null),
+  check (status <> 'published' or (
+    label_ar is not null
+    and lower(btrim(label_fr)) not in ('category','type','{}')
+    and left(btrim(label_fr),1) not in ('{','[')
+    and (legacy_value is null or (lower(btrim(legacy_value)) not in ('category','type','{}') and left(btrim(legacy_value),1) not in ('{','[')))
+  )),
   unique (id,status),
   page_id uuid not null references public.dalil_category_pages(id) on delete restrict,
   required_parent_status text generated always as (case when status='published' then 'published'::text else null end) stored,
@@ -51,7 +61,12 @@ create table public.dalil_business_subcategories (
   version integer not null default 0 check (version >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (status <> 'published' or label_ar is not null),
+  check (status <> 'published' or (
+    label_ar is not null
+    and lower(btrim(label_fr)) not in ('category','type','{}')
+    and left(btrim(label_fr),1) not in ('{','[')
+    and (legacy_value is null or (lower(btrim(legacy_value)) not in ('category','type','{}') and left(btrim(legacy_value),1) not in ('{','[')))
+  )),
   unique (id,status),
   category_id uuid not null references public.dalil_business_categories(id) on delete restrict,
   required_parent_status text generated always as (case when status='published' then 'published'::text else null end) stored,

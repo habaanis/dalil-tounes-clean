@@ -51,3 +51,8 @@ Les catégories et sous-catégories FR/AR ne sont pas encore administrables dyna
 Le compte d'envoi historique est conservé ; le domaine vérifié n'est pas transféré. La présence du secret manquant dans Vault a été vérifiée uniquement par son nom ; la création côté Edge a été confirmée par le propriétaire. L'identité des deux valeurs et l'envoi transactionnel restent à valider. Le synchroniseur hébergé a été contrôlé en lecture seule : son fichier principal correspond au dépôt, son JWT et son garde des dossiers gérés sont conservés. Une simulation authentifiée reste nécessaire. Aucune ancienne automatisation n'a été modifiée.
 
 Le socle de référentiel et l'administration sont préparés dans ce candidat isolé. Voir [la note de recette](essential-taxonomy-review.md). La validation administrative acquise n'est pas rejouée, les autres demandes restent hors périmètre, aucune activation ni publication n'est effectuée. Le passage au référentiel dynamique et la clôture du pilote restent soumis aux contrôles complets et à l'autorisation de production.
+
+
+## Complément — référentiel, correction et inventaire
+
+Le candidat de référentiel conserve les choix Airtable bruts en préparation, sans modifier les entreprises ni les inscriptions. Le gestionnaire corrige la génération du slug et conserve les données lors du choix d'un parent. Les traductions proposées sont issues du dictionnaire existant, non validées automatiquement. Contrôles de modèle et d'inventaire exécutés isolément. L'installation du schéma, les recettes d'intégration et le raccordement opérationnel du pilote restent à valider. Aucune activation, notification ni nouvelle validation administrative.

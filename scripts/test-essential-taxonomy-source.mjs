@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseTaxonomyImport,isReviewOnlyChoice} from '../src/lib/essentialTaxonomy.mjs';
+const file=new URL('../supabase/review/airtable-taxonomy-choices.json',import.meta.url);
+const raw=readFileSync(file,'utf8');
+const inventory=JSON.parse(raw);
+assert.equal(inventory.pages.length,54);
+assert.equal(inventory.categories.length,113);
+assert.equal(inventory.subcategories.length,464);
+const stage=parseTaxonomyImport(raw);
+assert.equal(stage.length,628);
+assert.equal(stage.filter(x=>x.kind==='page'&&isReviewOnlyChoice(x.raw_value)).length,46);
+assert.equal(stage.filter(x=>x.kind==='subcategory').length,461);
+assert.ok(stage.some(x=>x.raw_value==='Alimentation '));
+assert.ok(stage.some(x=>x.raw_value==='Cabinet Infirmier'));
+assert.ok(stage.some(x=>x.raw_value==='Cabinet infirmier'));
+assert.ok(stage.every(x=>x.source==='airtable'&&!('status' in x)));
+console.log('Taxonomy source snapshot: 10/10 passed');

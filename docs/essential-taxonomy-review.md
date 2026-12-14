@@ -9,3 +9,11 @@ Date : 14 décembre 2026. Lot isolé sur la branche de travail. Ne pas installer
 - Format d'import : JSON contenant pages, categories et subcategories, trois tableaux de chaînes. Exemple fictif : {"pages":["entreprises "],"categories":["Exemple"],"subcategories":["Exemple de sous-catégorie"]}. Les 631 choix annoncés lors de l'inventaire doivent être repris depuis la source réelle et revus, jamais publiés en masse.
 - Recette : node scripts/test-essential-taxonomy-model.mjs ; puis SQL sur base de recette isolée et typecheck/lint/build ciblés. 24 assertions de modèle et structure exécutées lors de la préparation ; aucune validation PostgreSQL, TypeScript ou navigateur de bout en bout n'est revendiquée.
 - Aucun changement des fiches existantes, aucune émission, aucun déclencheur activé, aucun secret consulté. Le pilote reste en attente.
+
+
+## Lot correctif du 14 décembre 2026
+- Génération du slug mise à jour pendant la saisie, sauf identifiant personnalisé. La sélection du parent conserve désormais la valeur historique et le brouillon en cours.
+- Ajout du chargement d'un fichier JSON de choix et de propositions FR/AR uniquement par correspondance non ambiguë avec le dictionnaire existant. 20 correspondances sur les valeurs distinctes; aucune traduction inventée ou publiée automatiquement.
+- Les placeholders et valeurs techniques de rubriques restent en revue seulement. Un contrôle SQL supplémentaire interdit leur publication comme référence. Une valeur historique complexe nécessite une revue de correspondance séparée.
+- Le fichier de préparation `supabase/review/airtable-taxonomy-choices.json` contient uniquement les libellés de choix, sans identifiant Airtable, fiche entreprise, coordonnées, ni secret. 631 choix bruts, 628 lignes distinctes par type et libellé exact après import idempotent. Les variantes normalisées restent visibles pour revue. 46 valeurs techniques de rubrique ne deviennent pas des rubriques.
+- 35 assertions du modèle et 10 assertions du fichier source exécutées sur le code candidat dans un environnement JS isolé. Les scripts Node sont `node scripts/test-essential-taxonomy-model.mjs` et `node scripts/test-essential-taxonomy-source.mjs`. Recettes SQL, typecheck/lint/build complets et navigateur encore requises. Aucun SQL hébergé exécuté, aucun changement des dossiers, aucun envoi.
