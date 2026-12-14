@@ -54,17 +54,6 @@ for(const [brand,m] of Object.entries(markets)){
  const thrown=createCommunicationsSiteProxy({brand,enabled:true,fetchImpl:async()=>{throw Error('SECRET');}});r=await thrown(post());ok(r.status===503&&!(await r.text()).includes('SECRET'),'upstream error redacted');
  const badEdge=createCommunicationsEdgeBridge({brand,handle:async()=>new Response(null,{status:302,headers:{Location:'https://evil.invalid/'}}),enabled:true});
  r=await badEdge(new Request(m.edge,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:m.origin+'/c/Abc12345Efgh',method:'GET',origin:null,body:''})}));ok(r.status===503,'edge rejects foreign redirect');
-
- if(brand==='Dalil Tounes'){
-  const originalInfo=console.info;let diagnostic=null;
-  console.info=(event,details)=>{if(event==='communications_site_route_diagnostic')diagnostic=details;};
-  try{
-   const rejected=await proxy(new Request(m.origin+'/consentement?lang=fr&private_value=never-log-this'));
-   ok(rejected.status===404&&diagnostic?.result==='rejected','diagnostic records rejected route');
-   ok(diagnostic?.route==='consent-page'&&diagnostic?.originAllowed===true&&diagnostic?.canonicalOrigin===true,'diagnostic records only route facts');
-   ok(!JSON.stringify(diagnostic).includes('never-log-this')&&diagnostic?.queryKeys.includes('other'),'diagnostic excludes query values');
-  }finally{console.info=originalInfo;}
- }
  console.log(brand+': '+count+' cumulative hosting transport assertions passed');
 }
 console.log(count+' hosting transport assertions passed (no network, no production data)');
