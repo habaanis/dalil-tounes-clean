@@ -56,3 +56,8 @@ Le socle de référentiel et l'administration sont préparés dans ce candidat i
 ## Complément — référentiel, correction et inventaire
 
 Le candidat de référentiel conserve les choix Airtable bruts en préparation, sans modifier les entreprises ni les inscriptions. Le gestionnaire corrige la génération du slug et conserve les données lors du choix d'un parent. Les traductions proposées sont issues du dictionnaire existant, non validées automatiquement. Contrôles de modèle et d'inventaire exécutés isolément. L'installation du schéma, les recettes d'intégration et le raccordement opérationnel du pilote restent à valider. Aucune activation, notification ni nouvelle validation administrative.
+
+
+## Reprise — validation locale des protections des workers
+
+Les quatre modules serveur sélectionnés ont été vérifiés contre les sources du candidat et les sources hébergées. Les 52 scénarios locaux avec ports et fournisseur fictifs passent ; aucun accès réseau réel, aucune émission et aucune modification du projet hébergé. Les protections JWT existantes sont conservées. Le périmètre pilote reste limité, avec un seul workflow réservé et aucune publication ou notification accomplie par cette recette. Aucun déclencheur Essentiel n'a été activé. La vérification des secrets par présence ne prouve pas l'égalité de leurs valeurs ni la livraison réelle. La recette SQL isolée de référentiel est préparée mais reste à exécuter. Ne pas rejouer la validation administrative acquise. Le raccordement authentifié hébergé, les vérifications des intégrations historiques et la clôture du pilote restent des étapes distinctes.
