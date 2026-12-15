@@ -628,3 +628,10 @@ La migration 20261208165653 a retiré EXECUTE au registrar sur neuf fonctions m�
 - Deno réel a passé les graphes `dalil-business-follow` et `dalil-business-communications-links`. Les deux parcours OTP/confirmation/retrait Lot 04 passent avec fournisseurs simulés (23 tests dans le fichier lot04 ciblé); 152 contrôles antérieurement acquis ne sont pas déclarés rejoués comme suite complète.
 - Le candidat Lienora a aussi passé ses deux graphes Edge et le parcours ciblé. Le nom local de sa migration OTP est `20261215155330_lienora_communications_email_otp.sql`; le candidat Dalil conserve `20261215150000_dalil_communications_email_otp.sql`. Les deux migrations sont candidates locales uniquement, jamais exécutées sur un environnement hébergé.
 - Aucun PR, push, CI distante, envoi réel, secret, dépense ou déploiement. Brevo reste soumis aux contrôles IP. Les recettes Android (notifications et retrait des autorisations) restent une étape physique séparée. Distinguer « Appli Lienora » de « Appli Pro Lienora – Aux Saveurs d'Anis ».
+
+
+## Suivre cet établissement — Lot 04 formalisé, 15 décembre 2026
+
+Les migrations Lot 04 `dalil` sont préparées localement (lecteurs, puis gardes/wrappers) avec retours arrière ciblés; voir `docs/business-follow/lot04/MIGRATIONS_LOT04.md` pour les empreintes. Candidat non déployé. L'exécution PostgreSQL différentielle n'a pas pu être faite dans cet environnement (Docker/PostgreSQL absents); aucun contrôle SQL dynamique n'est déclaré réussi. Les recettes acquises antérieures ne sont pas rejouées.
+
+Une garde de déploiement Vercel et une exclusion CI ciblent seulement `candidate/otp-r2-local-review`. Elles n'ont pas été poussées et n'ont pas modifié les réglages hébergés.

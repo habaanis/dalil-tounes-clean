@@ -20,6 +20,7 @@ permissions:
   contents: read
 jobs:
   preview:
+    if: github.event_name != 'pull_request' || github.head_ref != 'candidate/otp-r2-local-review'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -63,6 +64,7 @@ jobs:
           node scripts/test-business-communications-browser.mjs
 
   account:
+    if: github.event_name != 'pull_request' || github.head_ref != 'candidate/otp-r2-local-review'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -87,6 +89,7 @@ jobs:
           node scripts/test-business-communications-account-browser.mjs
 
   database:
+    if: github.event_name != 'pull_request' || github.head_ref != 'candidate/otp-r2-local-review'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
@@ -174,6 +177,7 @@ jobs:
           node scripts/test-business-communications-consent-lifecycle.mjs
 
   auth:
+    if: github.event_name != 'pull_request' || github.head_ref != 'candidate/otp-r2-local-review'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:

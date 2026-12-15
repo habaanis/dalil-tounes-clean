@@ -899,5 +899,10 @@
       "destination": "/subscription#concept",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "candidate/otp-r2-local-review": false
+    }
+  }
 }
