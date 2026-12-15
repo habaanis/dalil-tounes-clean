@@ -1,4 +1,3 @@
-import {Buffer} from 'node:buffer';
 // Candidate server-only policy: not an endpoint, not imported by the browser.
 // The authenticated server must supply an atomic, complete read of the private
 // draft, contact and permission evidence. No client-supplied proof is accepted.
