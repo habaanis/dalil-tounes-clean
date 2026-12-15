@@ -598,3 +598,31 @@ La migration 20261208165653 a retiré EXECUTE au registrar sur neuf fonctions m�
 - PR #625 de nettoyage : restaure exactement les adaptateurs et tests de référence du commit post-#621 `ace31d07bc832c67f926c00e1215f9deb63dd951`, supprimant les deux instrumentations temporaires et leurs tests de logs. Aucun changement de routage, d'autorisation ou de comportement fonctionnel.
 - Après nettoyage, le contrôle du formulaire doit être fait par un accès public direct sans paramètre de partage (par exemple navigateur ordinaire ou `curl` depuis le poste du propriétaire), et non par l'outil Vercel protégé. Le formulaire e-mail reste fermé tant que les flags serveur, le consentement et le retrait ne sont pas prouvés.
 - Aucun secret consulté/modifié, aucun e-mail ou push envoyé, aucune écriture de consentement, aucune modification du cron, aucune dépense.
+
+
+## 14 décembre 2026 — réconciliation centrale après retour du propriétaire
+### Acquis confirmés par le propriétaire, à ne pas rejouer
+- Recette PostgreSQL locale : 35/35 réussis.
+- Migration de protection ASA appliquée.
+- Pilote ASA activé et propriétaire autorisé.
+- Contact Anis Tunisie vérifié.
+- Expéditeur Brevo vérifié et quota disponible.
+- Route publique `/consentement?lang=fr` : HTTP 200 direct depuis le terminal du propriétaire.
+- Formulaire `id="email-request"` absent ; invitation depuis l'espace professionnel ASA refusée HTTP 503.
+- Campagnes commerciales et rappels automatiques Dalil fermés lors des derniers contrôles.
+### Contrôles hébergés réconciliés
+- Fonction Edge `dalil-business-communications-links` ACTIVE v56.
+- Trois requêtes POST observées après la dernière activation (17:39:14, 17:49:01, 17:54:58 UTC), chacune HTTP 200. La requête GET publique répond HTTP 200 ; aucun envoi d'e-mail n'est déclenché par le GET.
+- Lecture seule des tables du pilote : 0 consentement e-mail, 0 challenge, 0 invitation. Aucun essai d'envoi ni écriture de consentement observés.
+- Le code actif montre que le formulaire e-mail est rendu uniquement si `requestEmail` est injecté. Il faut que les quatre drapeaux destinataire et les quatre drapeaux e-mail soient strictement égaux à la chaîne `true`. Le pilote e-mail exige aussi un secret d'invitation valide et distinct, le contact exact, la clé API Brevo conforme et un expéditeur normalisé sur le domaine `dalil-tounes.com`, avec vérifications fournisseur/quota confirmées.
+- Le digest de `DALIL_COMMUNICATIONS_EMAIL_INTAKE_ENABLED` avait été indéterminé avant la modification effectuée par le propriétaire. Aucun contrôle digest postérieur n'a encore été communiqué ; ne pas supposer sa valeur effective. La présence d'un nom de secret ne prouve pas sa valeur ni son format.
+### Suite ciblée
+- Vérifier uniquement le digest du drapeau d'intake après modification, puis la présence/indépendance des secrets et les correspondances contact/adresse, sans afficher aucune valeur.
+- Si les prérequis sont conformes et le formulaire reste absent, diagnostiquer la disponibilité de `delivery.ready` et du pilote sans ouvrir de campagne ni envoyer de message.
+- Ne pas rejouer la recette PostgreSQL 35/35, ne pas refaire les validations fournisseur/Brevo acquises, ne pas modifier le planificateur, ne pas réactiver les campagnes. Aucun secret consulté/modifié par l'assistant, aucun e-mail envoyé, aucune dépense.
+
+## 14 décembre 2026 — contrôle après réglage du pilote
+- La fonction Edge `dalil-business-communications-links` demeure ACTIVE v56. Après le réglage de pilote et le rechargement de `/consentement?lang=fr`, la page est rendue mais `email-request` reste absent.
+- Les huit drapeaux de pilote ont été soumis ensemble via le tableau Edge, sans afficher ni consulter de valeur de secret. Ce réglage n’a pas rendu le formulaire disponible ; la configuration e-mail effective (préparation Brevo et secret d’invitation notamment) reste donc non démontrée.
+- Le code garde le composeur manuel désactivé et restreint la génération d’invitation au contact et à l’adresse de test ASA. Générer un lien n’envoie pas de message. Aucun endpoint d’envoi n’a été utilisé ; aucun consentement, challenge ou invitation n’a été créé dans cette session.
+- La cause du formulaire absent et du HTTP 503 professionnel reste ouverte. Ne pas répéter PostgreSQL 35/35, Supabase 18/18, les validations Brevo ou les trois POST 200 acquis. Réception Android, consentement/retrait réel et retrait des autorisations de rappel restent à valider sur l’appareil propriétaire.
