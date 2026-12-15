@@ -1,0 +1,154 @@
+TAP version 13
+# Subtest: Dalil Tounes: publication is bound to the reviewed profile and both existing pilots
+ok 1 - Dalil Tounes: publication is bound to the reviewed profile and both existing pilots
+  ---
+  duration_ms: 4.521016
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: missing or unverified maintenance cannot become paid access
+ok 2 - Dalil Tounes: missing or unverified maintenance cannot become paid access
+  ---
+  duration_ms: 1.169863
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: new pilot must be explicitly enabled by private trusted reader
+ok 3 - Dalil Tounes: new pilot must be explicitly enabled by private trusted reader
+  ---
+  duration_ms: 0.413092
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: live verified owner session uses the existing hosted RPC
+ok 4 - Dalil Tounes: live verified owner session uses the existing hosted RPC
+  ---
+  duration_ms: 0.88319
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: reject forged context, expired token, anonymous identity and revoked Auth session
+ok 5 - Dalil Tounes: reject forged context, expired token, anonymous identity and revoked Auth session
+  ---
+  duration_ms: 1.36754
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: owner access and maintenance must belong to same owner
+ok 6 - Dalil Tounes: owner access and maintenance must belong to same owner
+  ---
+  duration_ms: 0.219311
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: project mismatch refused; database errors close publication
+ok 7 - Dalil Tounes: project mismatch refused; database errors close publication
+  ---
+  duration_ms: 0.547886
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: runtime missing acquisition readers still permits independent withdrawal
+ok 8 - Dalil Tounes: runtime missing acquisition readers still permits independent withdrawal
+  ---
+  duration_ms: 39.30773
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: registry HMAC matches legacy algorithm and is independent of follower HMAC
+ok 9 - Dalil Tounes: registry HMAC matches legacy algorithm and is independent of follower HMAC
+  ---
+  duration_ms: 1.607112
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: cross registry independently checks withdrawals and never treats legacy grant as follower consent
+ok 10 - Dalil Tounes: cross registry independently checks withdrawals and never treats legacy grant as follower consent
+  ---
+  duration_ms: 4.257975
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: unknown registry response fails closed and other scopes/channels not read
+ok 11 - Dalil Tounes: unknown registry response fails closed and other scopes/channels not read
+  ---
+  duration_ms: 2.220105
+  type: 'test'
+  ...
+# Subtest: Lienora France: publication is bound to the reviewed profile and both existing pilots
+ok 12 - Lienora France: publication is bound to the reviewed profile and both existing pilots
+  ---
+  duration_ms: 0.919204
+  type: 'test'
+  ...
+# Subtest: Lienora France: missing or unverified maintenance cannot become paid access
+ok 13 - Lienora France: missing or unverified maintenance cannot become paid access
+  ---
+  duration_ms: 1.97802
+  type: 'test'
+  ...
+# Subtest: Lienora France: new pilot must be explicitly enabled by private trusted reader
+ok 14 - Lienora France: new pilot must be explicitly enabled by private trusted reader
+  ---
+  duration_ms: 0.274704
+  type: 'test'
+  ...
+# Subtest: Lienora France: live verified owner session uses the existing hosted RPC
+ok 15 - Lienora France: live verified owner session uses the existing hosted RPC
+  ---
+  duration_ms: 0.952766
+  type: 'test'
+  ...
+# Subtest: Lienora France: reject forged context, expired token, anonymous identity and revoked Auth session
+ok 16 - Lienora France: reject forged context, expired token, anonymous identity and revoked Auth session
+  ---
+  duration_ms: 1.09525
+  type: 'test'
+  ...
+# Subtest: Lienora France: owner access and maintenance must belong to same owner
+ok 17 - Lienora France: owner access and maintenance must belong to same owner
+  ---
+  duration_ms: 1.278867
+  type: 'test'
+  ...
+# Subtest: Lienora France: project mismatch refused; database errors close publication
+ok 18 - Lienora France: project mismatch refused; database errors close publication
+  ---
+  duration_ms: 2.476952
+  type: 'test'
+  ...
+# Subtest: Lienora France: runtime missing acquisition readers still permits independent withdrawal
+ok 19 - Lienora France: runtime missing acquisition readers still permits independent withdrawal
+  ---
+  duration_ms: 2.730774
+  type: 'test'
+  ...
+# Subtest: Lienora France: registry HMAC matches legacy algorithm and is independent of follower HMAC
+ok 20 - Lienora France: registry HMAC matches legacy algorithm and is independent of follower HMAC
+  ---
+  duration_ms: 0.546874
+  type: 'test'
+  ...
+# Subtest: Lienora France: cross registry independently checks withdrawals and never treats legacy grant as follower consent
+ok 21 - Lienora France: cross registry independently checks withdrawals and never treats legacy grant as follower consent
+  ---
+  duration_ms: 0.618693
+  type: 'test'
+  ...
+# Subtest: Lienora France: unknown registry response fails closed and other scopes/channels not read
+ok 22 - Lienora France: unknown registry response fails closed and other scopes/channels not read
+  ---
+  duration_ms: 0.299271
+  type: 'test'
+  ...
+# Subtest: Dalil historical QR eligibility is separate from payment evidence and still requires approved publication
+ok 23 - Dalil historical QR eligibility is separate from payment evidence and still requires approved publication
+  ---
+  duration_ms: 0.271068
+  type: 'test'
+  ...
+# Subtest: Lienora only accepts currently published profile, not a future or malformed date
+ok 24 - Lienora only accepts currently published profile, not a future or malformed date
+  ---
+  duration_ms: 0.343207
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 215.733654

@@ -72,3 +72,7 @@ verify_jwt = true
 
 [functions.essential-receipt-tick]
 verify_jwt = true
+
+# Public follower route; summary verifies the existing authenticated owner server-side.
+[functions.dalil-business-follow]
+verify_jwt = false

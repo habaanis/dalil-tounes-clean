@@ -32,10 +32,12 @@ export function createHostedRecipientEmail({rpc,secret,invitationSecret,delivery
     async start(q){
      if(!proof||q.scopeId!==scopeId||q.contactId!==proof.row.id||q.email!==proof.address||q.destinationKey!==proof.k||q.channel!=='email'||q.noticeVersion!==noticeVersion)return false;
      const verified=proof;proof=null;
-     return await call('email_start',{p_invitation:verified.h,p_contact:q.contactId,p_key:q.destinationKey,p_email:q.email,p_notice:q.noticeVersion,p_confirm:q.confirmHash,p_withdraw:q.withdrawHash})===true;
+     return await call('email_code_start',{p_invitation:verified.h,p_contact:q.contactId,p_key:q.destinationKey,p_email:q.email,p_notice:q.noticeVersion,p_confirm:q.confirmHash,p_withdraw:q.withdrawHash,p_code_ref:q.challengeRef})===true;
     },
     findChallenge:q=>q.scopeId===scopeId?call('email_challenge',{p_confirm:q.confirmHash}):null,
-    confirm:q=>q.scopeId===scopeId&&q.explicit===true&&q.noticeVersion===noticeVersion?call('email_confirm',{p_contact:q.contactId,p_email:q.email,p_confirm:q.confirmHash,p_key:q.currentDestinationKey,p_notice:q.noticeVersion,p_explicit:true}):false
+    verifyCode:q=>q.scopeId===scopeId?call('email_code_verify',{p_code_ref:q.challengeRef,p_confirm:q.confirmHash}):false,
+    confirm:q=>q.scopeId===scopeId&&q.explicit===true&&q.noticeVersion===noticeVersion?call('email_confirm',{p_contact:q.contactId,p_email:q.email,p_confirm:q.confirmHash,p_key:q.currentDestinationKey,p_notice:q.noticeVersion,p_explicit:true}):false,
+    confirmCode:q=>q.scopeId===scopeId&&q.explicit===true&&q.noticeVersion===noticeVersion?call('email_code_confirm',{p_code_ref:q.challengeRef,p_contact:q.contactId,p_email:q.email,p_confirm:q.confirmHash,p_key:q.currentDestinationKey,p_notice:q.noticeVersion,p_explicit:true}):false
    }
   });
  }
@@ -54,6 +56,8 @@ export function createHostedRecipientEmail({rpc,secret,invitationSecret,delivery
   },
   request:(input,context)=>engine().request(input,context),
   describe:input=>engine().describe(input),
+  inspectCode:input=>engine().inspectCode(input),
+  confirmCode:input=>engine().confirmCode(input),
   act:input=>engine().act(input)
  });
 }

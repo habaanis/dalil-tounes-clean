@@ -1,3 +1,4 @@
+import BusinessFollowSummaryConnected from '../business-connect/BusinessFollowSummaryConnected';
 import BusinessCommunicationsReminderPanel from './BusinessCommunicationsReminderPanel';
 import {createHostedOrderResultsCommand} from '../../lib/businessCommunicationsOrderResults.mjs';
 import type {OrderResultsCommand} from '../../lib/businessCommunicationsOrderResults.mjs';
@@ -85,6 +86,7 @@ function BusinessCommunicationsAccountScoped({brand,ownerId,scopeId,getClient,la
    </div>}
    {data&&<BusinessCommunicationsReminderPanel key={key + ":ReminderPanel"} scopeId={scopeId} language={language} command={reminderCommand} readSubscription={readReminderSubscription??(reminderCommand?readExistingReminderSubscription:undefined)}/>}
    {data&&brand==='Dalil Tounes'&&issueEmailInvitation&&<BusinessCommunicationsEmailInvitation key={key+':email:'+language} contacts={data.contacts} language={language} issue={issueEmailInvitation}/>}
+   {data&&import.meta.env.VITE_BUSINESS_FOLLOW_PROFESSIONAL==='true'&&<BusinessFollowSummaryConnected key={key+':followers'} brand={brand} scopeId={scopeId} language={language} getClient={getClient}/>}
    {data&&<BusinessCommunicationsWorkspace key={key + ":Workspace"} orderResultsScopeId={scopeId} orderResultsCommand={orderResultsCommand} scope={key} brand={brand} contacts={data.contacts} language={language} loadPersistence={loadPersistence} prepareManual={prepareManual} openComposer={openComposer}/>}
    {data&&loadShares&&<BusinessCommunicationsSharePanel key={key + ":SharePanel"} brand={brand} scopeId={scopeId} language={language} load={loadShares} onOpenAgenda={onOpenAgenda} campaignCommand={campaignCommand}/>}
    <p className="bcc-privacy">{t.privacy}</p>

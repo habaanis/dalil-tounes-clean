@@ -1,4 +1,3 @@
-import {Buffer} from 'node:buffer';
 // Server-only candidate. No public endpoint, no transport, no production secrets.
 // A future trusted intake must verify the recipient initiated the request.
 // Never pass a browser body as trustedRequest or currentContact.

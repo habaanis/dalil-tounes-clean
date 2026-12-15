@@ -81,6 +81,7 @@ for(const pathname of ['/api/communications/campaigns','/api/communications/manu
 assert.deepEqual({reads,mutations,rate},{reads:0,mutations:0,rate:0});pass('no access to data, mutation or rate limiter');
 const index=await readFile(new URL('../supabase/functions/dalil-business-communications-links/index.ts',import.meta.url),'utf8');
 assert.match(index,/const hostedReleaseHold=true;/);
-const branch=index.slice(index.indexOf("if(hostedReleaseHold&&flag('RECIPIENT_ROUTE_PROOF_ENABLED'))"),index.indexOf("}else if(!hostedReleaseHold&&flag('LINKS_HTTP_ENABLED'))"));
+const branch=index.slice(index.indexOf('if(hostedReleaseHold&&mode.proof)'),index.indexOf('}else if(!hostedReleaseHold&&mode.recipient)'));
 assert.match(branch,/createDalilRecipientRouteProof/);assert.match(branch,/describe:async\(\)=>null/);assert.match(branch,/allowRequest:async\(\)=>false/);assert.doesNotMatch(branch,/createClient\(|Deno\.env\.get\(|\.rpc\(/);pass('entrypoint proof branch does not instantiate privileged clients (static check)');
+assert.match(index,/const hostedReleaseHold=true;/);assert.match(index,/const emailProviderReleaseHold=true;/);assert.match(index,/if\(!emailProviderReleaseHold&&mode\.email\)/);pass('candidate and provider delivery remain held pending separate release authorization');
 console.log(checks+' composition assertions passed (real modules, in-process transport; no hosted verification)');

@@ -1,0 +1,6 @@
+PASS syntax/transpile BusinessFollowPublic.tsx
+PASS syntax/transpile BusinessFollowSummary.tsx
+PASS syntax/transpile BusinessFollowSummaryConnected.tsx
+PASS syntax/transpile BusinessFollowWithdrawal.tsx
+TSX_TRANSPILE_PASS=4
+Not a repository typecheck, lint or browser test.

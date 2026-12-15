@@ -1,4 +1,3 @@
-import {Buffer} from 'node:buffer';
 // Optional scoped acquisition; never commercial delivery.
 // Keep withdrawal separately available when a professional or manual mode is suspended.
 import {createManualHandoff} from './manualHandoff.mjs';
@@ -19,6 +18,7 @@ export function createManualPilotRuntime({brand,scopeId,verifySession,queryPriva
  const resolver=createManualWithdrawalResolver({brand,secret:withdrawalSecret,readConfirmedChallenge:id=>queryPrivate('pilot_manual_challenge',[scopeId,id]),withdraw});
  const recipient=createRecipientConsentHandler({origin,brand,secret,manualWithdrawal:resolver,
   requestEmail:emailIntake?input=>emailIntake.request(input):undefined,
+  emailOtp:emailIntake?{inspect:input=>emailIntake.inspectCode(input),confirm:input=>emailIntake.confirmCode(input)}:undefined,
   describe:({action,digest})=>action==='withdraw'?queryPrivate('pilot_withdraw_descriptor',[scopeId,digest]):emailIntake?.describe({action,digest})??null,
   lifecycle:{async act({method,action,value,explicit}){
    if(method!=='POST'||explicit!==true)return {status:'unconfirmed'};
