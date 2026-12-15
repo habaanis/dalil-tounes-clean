@@ -1,0 +1,10 @@
+WOULD WRITE /tmp/follow-rules-test.9hAwWz/AGENTS.md
+WOULD WRITE /tmp/follow-rules-test.9hAwWz/docs/REGLE_PERMANENTE_GRANDS_LOTS.md
+DRY_RUN=OK No commit, push, deployment, SQL execution or provider configuration.
+WRITE /tmp/follow-rules-test.9hAwWz/AGENTS.md
+WRITE /tmp/follow-rules-test.9hAwWz/docs/REGLE_PERMANENTE_GRANDS_LOTS.md
+LOCAL_ONLY=OK No commit, push, deployment, SQL execution or provider configuration.
+DRY_RUN_NO_WRITES=OK
+PRESERVATION_EXISTANT=OK
+LOCAL_RULE_DOCUMENT=OK
+NO_NEW_COMMIT=OK

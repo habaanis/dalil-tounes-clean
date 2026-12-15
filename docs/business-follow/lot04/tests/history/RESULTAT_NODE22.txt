@@ -1,0 +1,472 @@
+TAP version 13
+# Subtest: four channels described
+ok 1 - four channels described
+  ---
+  duration_ms: 2.745879
+  type: 'test'
+  ...
+# Subtest: email normalization
+ok 2 - email normalization
+  ---
+  duration_ms: 0.291289
+  type: 'test'
+  ...
+# Subtest: reject invalid email ""
+ok 3 - reject invalid email ""
+  ---
+  duration_ms: 0.293402
+  type: 'test'
+  ...
+# Subtest: reject invalid email "not-an-email"
+ok 4 - reject invalid email "not-an-email"
+  ---
+  duration_ms: 0.123666
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a..b@example.test"
+ok 5 - reject invalid email "a..b@example.test"
+  ---
+  duration_ms: 0.124879
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@-example.test"
+ok 6 - reject invalid email "a@-example.test"
+  ---
+  duration_ms: 0.309908
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@example"
+ok 7 - reject invalid email "a@example"
+  ---
+  duration_ms: 0.07324
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@example.test\\nBcc:x@y.test"
+ok 8 - reject invalid email "a@example.test\\nBcc:x@y.test"
+  ---
+  duration_ms: 0.056324
+  type: 'test'
+  ...
+# Subtest: reject invalid email "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test"
+ok 9 - reject invalid email "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test"
+  ---
+  duration_ms: 0.399732
+  type: 'test'
+  ...
+# Subtest: international phone formatting only
+ok 10 - international phone formatting only
+  ---
+  duration_ms: 0.458531
+  type: 'test'
+  ...
+# Subtest: reject ambiguous local number
+ok 11 - reject ambiguous local number
+  ---
+  duration_ms: 0.399883
+  type: 'test'
+  ...
+# Subtest: separate keys required
+ok 12 - separate keys required
+  ---
+  duration_ms: 1.816999
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to brand
+ok 13 - destination HMAC bound to brand
+  ---
+  duration_ms: 0.296647
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to scope
+ok 14 - destination HMAC bound to scope
+  ---
+  duration_ms: 0.077687
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to channel
+ok 15 - destination HMAC bound to channel
+  ---
+  duration_ms: 0.055374
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to destination
+ok 16 - destination HMAC bound to destination
+  ---
+  duration_ms: 0.192179
+  type: 'test'
+  ...
+# Subtest: AES-GCM encryption round trip and randomized nonce
+ok 17 - AES-GCM encryption round trip and randomized nonce
+  ---
+  duration_ms: 0.782259
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to brand
+ok 18 - ciphertext bound to brand
+  ---
+  duration_ms: 0.339231
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to scope
+ok 19 - ciphertext bound to scope
+  ---
+  duration_ms: 0.153422
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to channel
+ok 20 - ciphertext bound to channel
+  ---
+  duration_ms: 0.20516
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to destinationKey
+ok 21 - ciphertext bound to destinationKey
+  ---
+  duration_ms: 0.270548
+  type: 'test'
+  ...
+# Subtest: tampered authentication tag rejected
+ok 22 - tampered authentication tag rejected
+  ---
+  duration_ms: 0.239321
+  type: 'test'
+  ...
+# Subtest: OTP has six digits including leading-zero format
+ok 23 - OTP has six digits including leading-zero format
+  ---
+  duration_ms: 0.640305
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to scope
+ok 24 - OTP digest bound to scope
+  ---
+  duration_ms: 0.187653
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to channel
+ok 25 - OTP digest bound to channel
+  ---
+  duration_ms: 0.156015
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to brand
+ok 26 - OTP digest bound to brand
+  ---
+  duration_ms: 0.077387
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to destinationKey
+ok 27 - OTP digest bound to destinationKey
+  ---
+  duration_ms: 0.060321
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to code
+ok 28 - OTP digest bound to code
+  ---
+  duration_ms: 0.049144
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to id
+ok 29 - OTP digest bound to id
+  ---
+  duration_ms: 0.05302
+  type: 'test'
+  ...
+# Subtest: withdrawal independent long token
+ok 30 - withdrawal independent long token
+  ---
+  duration_ms: 0.271268
+  type: 'test'
+  ...
+# Subtest: constant-time digest comparator rejects malformed
+ok 31 - constant-time digest comparator rejects malformed
+  ---
+  duration_ms: 0.263277
+  type: 'test'
+  ...
+# Subtest: explicit verified consent with resolved suppression only
+ok 32 - explicit verified consent with resolved suppression only
+  ---
+  duration_ms: 0.13922
+  type: 'test'
+  ...
+# Subtest: not eligible: legacy consent
+ok 33 - not eligible: legacy consent
+  ---
+  duration_ms: 0.063145
+  type: 'test'
+  ...
+# Subtest: not eligible: not explicit
+ok 34 - not eligible: not explicit
+  ---
+  duration_ms: 0.035974
+  type: 'test'
+  ...
+# Subtest: not eligible: revoked
+ok 35 - not eligible: revoked
+  ---
+  duration_ms: 0.030837
+  type: 'test'
+  ...
+# Subtest: not eligible: expired
+ok 36 - not eligible: expired
+  ---
+  duration_ms: 0.034022
+  type: 'test'
+  ...
+# Subtest: not eligible: future proof
+ok 37 - not eligible: future proof
+  ---
+  duration_ms: 0.032629
+  type: 'test'
+  ...
+# Subtest: not eligible: cross scope
+ok 38 - not eligible: cross scope
+  ---
+  duration_ms: 0.032038
+  type: 'test'
+  ...
+# Subtest: not eligible: cross brand
+ok 39 - not eligible: cross brand
+  ---
+  duration_ms: 0.108083
+  type: 'test'
+  ...
+# Subtest: not eligible: cross channel
+ok 40 - not eligible: cross channel
+  ---
+  duration_ms: 0.096195
+  type: 'test'
+  ...
+# Subtest: not eligible: unknown suppression
+ok 41 - not eligible: unknown suppression
+  ---
+  duration_ms: 0.12611
+  type: 'test'
+  ...
+# Subtest: not eligible: blocked suppression
+ok 42 - not eligible: blocked suppression
+  ---
+  duration_ms: 0.069905
+  type: 'test'
+  ...
+# Subtest: not eligible: missing proof
+ok 43 - not eligible: missing proof
+  ---
+  duration_ms: 0.060722
+  type: 'test'
+  ...
+# Subtest: available only on authorised fixture
+ok 44 - available only on authorised fixture
+  ---
+  duration_ms: 0.451971
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"push"}
+ok 45 - reject acquisition {"channel":"push"}
+  ---
+  duration_ms: 0.346312
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"whatsapp"}
+ok 46 - reject acquisition {"channel":"whatsapp"}
+  ---
+  duration_ms: 0.082554
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"sms"}
+ok 47 - reject acquisition {"channel":"sms"}
+  ---
+  duration_ms: 0.065709
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"consent":false}
+ok 48 - reject acquisition {"consent":false}
+  ---
+  duration_ms: 0.48414
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"notice":"bc-recontact-v1"}
+ok 49 - reject acquisition {"notice":"bc-recontact-v1"}
+  ---
+  duration_ms: 0.104187
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"origin":"https://other.invalid"}
+ok 50 - reject acquisition {"origin":"https://other.invalid"}
+  ---
+  duration_ms: 0.072309
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"scope":"fixture-b"}
+ok 51 - reject acquisition {"scope":"fixture-b"}
+  ---
+  duration_ms: 0.153091
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"locale":"it"}
+ok 52 - reject acquisition {"locale":"it"}
+  ---
+  duration_ms: 0.176175
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"challenge":""}
+ok 53 - reject acquisition {"challenge":""}
+  ---
+  duration_ms: 0.214353
+  type: 'test'
+  ...
+# Subtest: anti-abuse rejection before persistence or delivery
+ok 54 - anti-abuse rejection before persistence or delivery
+  ---
+  duration_ms: 0.149926
+  type: 'test'
+  ...
+# Subtest: pending acquisition stores ciphertext and HMAC, not raw code or address
+ok 55 - pending acquisition stores ciphertext and HMAC, not raw code or address
+  ---
+  duration_ms: 0.455287
+  type: 'test'
+  ...
+# Subtest: unconfirmed verification delivery invalidates challenge
+ok 56 - unconfirmed verification delivery invalidates challenge
+  ---
+  duration_ms: 0.382366
+  type: 'test'
+  ...
+# Subtest: correct code confirms and issues independent withdrawal token
+ok 57 - correct code confirms and issues independent withdrawal token
+  ---
+  duration_ms: 0.607686
+  type: 'test'
+  ...
+# Subtest: wrong code, address, scope and malformed OTP cannot confirm
+ok 58 - wrong code, address, scope and malformed OTP cannot confirm
+  ---
+  duration_ms: 0.462047
+  type: 'test'
+  ...
+# Subtest: withdrawal independent of closed acquisition gate
+ok 59 - withdrawal independent of closed acquisition gate
+  ---
+  duration_ms: 0.711933
+  type: 'test'
+  ...
+# Subtest: new code invalidates previous mock challenge
+ok 60 - new code invalidates previous mock challenge
+  ---
+  duration_ms: 0.549668
+  type: 'test'
+  ...
+# Subtest: HTTP denies foreign origin without invoking service
+ok 61 - HTTP denies foreign origin without invoking service
+  ---
+  duration_ms: 27.475512
+  type: 'test'
+  ...
+# Subtest: HTTP availability advertises only email
+ok 62 - HTTP availability advertises only email
+  ---
+  duration_ms: 2.253957
+  type: 'test'
+  ...
+# Subtest: HTTP validates body size and JSON
+ok 63 - HTTP validates body size and JSON
+  ---
+  duration_ms: 5.24188
+  type: 'test'
+  ...
+# Subtest: HTTP never trusts client-supplied origin
+ok 64 - HTTP never trusts client-supplied origin
+  ---
+  duration_ms: 5.097834
+  type: 'test'
+  ...
+# Subtest: HTTP GET cannot revoke and no write occurs
+ok 65 - HTTP GET cannot revoke and no write occurs
+  ---
+  duration_ms: 0.940838
+  type: 'test'
+  ...
+# Subtest: HTTP reports no raw error on RPC failure
+ok 66 - HTTP reports no raw error on RPC failure
+  ---
+  duration_ms: 1.262013
+  type: 'test'
+  ...
+# Subtest: RPC adapter targets Dalil Tounes
+ok 67 - RPC adapter targets Dalil Tounes
+  ---
+  duration_ms: 1.030704
+  type: 'test'
+  ...
+# Subtest: RPC adapter targets Lienora France
+ok 68 - RPC adapter targets Lienora France
+  ---
+  duration_ms: 0.130066
+  type: 'test'
+  ...
+# Subtest: RPC fails closed on error
+ok 69 - RPC fails closed on error
+  ---
+  duration_ms: 0.396488
+  type: 'test'
+  ...
+# Subtest: professional view is owner/scope verified and exposes only counts
+ok 70 - professional view is owner/scope verified and exposes only counts
+  ---
+  duration_ms: 0.616198
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":false,"brand":"Dalil Tounes","scope":"fixture-a"}
+ok 71 - professional access denied {"authorized":false,"brand":"Dalil Tounes","scope":"fixture-a"}
+  ---
+  duration_ms: 1.58594
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":true,"brand":"Lienora France","scope":"fixture-a"}
+ok 72 - professional access denied {"authorized":true,"brand":"Lienora France","scope":"fixture-a"}
+  ---
+  duration_ms: 0.110246
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":true,"brand":"Dalil Tounes","scope":"other"}
+ok 73 - professional access denied {"authorized":true,"brand":"Dalil Tounes","scope":"other"}
+  ---
+  duration_ms: 0.0998
+  type: 'test'
+  ...
+# Subtest: professional data fails closed on malformed or duplicate channel totals
+ok 74 - professional data fails closed on malformed or duplicate channel totals
+  ---
+  duration_ms: 2.473197
+  type: 'test'
+  ...
+# Subtest: professional no token and transport error fail closed
+ok 75 - professional no token and transport error fail closed
+  ---
+  duration_ms: 0.346131
+  type: 'test'
+  ...
+# Subtest: new global rule preserves prior guide and is idempotent
+ok 76 - new global rule preserves prior guide and is idempotent
+  ---
+  duration_ms: 0.2122
+  type: 'test'
+  ...
+# Subtest: wrapper preserves old flow by default and adds only one alternative at pilot gate
+ok 77 - wrapper preserves old flow by default and adds only one alternative at pilot gate
+  ---
+  duration_ms: 0.295656
+  type: 'test'
+  ...
+1..77
+# tests 77
+# suites 0
+# pass 77
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 270.116521

@@ -1,0 +1,640 @@
+TAP version 13
+# Subtest: four channels described
+ok 1 - four channels described
+  ---
+  duration_ms: 2.75418
+  type: 'test'
+  ...
+# Subtest: email normalization
+ok 2 - email normalization
+  ---
+  duration_ms: 0.376628
+  type: 'test'
+  ...
+# Subtest: reject invalid email ""
+ok 3 - reject invalid email ""
+  ---
+  duration_ms: 0.838434
+  type: 'test'
+  ...
+# Subtest: reject invalid email "not-an-email"
+ok 4 - reject invalid email "not-an-email"
+  ---
+  duration_ms: 0.19937
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a..b@example.test"
+ok 5 - reject invalid email "a..b@example.test"
+  ---
+  duration_ms: 0.144418
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@-example.test"
+ok 6 - reject invalid email "a@-example.test"
+  ---
+  duration_ms: 0.129014
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@example"
+ok 7 - reject invalid email "a@example"
+  ---
+  duration_ms: 0.111678
+  type: 'test'
+  ...
+# Subtest: reject invalid email "a@example.test\\nBcc:x@y.test"
+ok 8 - reject invalid email "a@example.test\\nBcc:x@y.test"
+  ---
+  duration_ms: 0.114442
+  type: 'test'
+  ...
+# Subtest: reject invalid email "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test"
+ok 9 - reject invalid email "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.test"
+  ---
+  duration_ms: 0.562798
+  type: 'test'
+  ...
+# Subtest: international phone formatting only
+ok 10 - international phone formatting only
+  ---
+  duration_ms: 0.751783
+  type: 'test'
+  ...
+# Subtest: reject ambiguous local number
+ok 11 - reject ambiguous local number
+  ---
+  duration_ms: 0.295496
+  type: 'test'
+  ...
+# Subtest: separate keys required
+ok 12 - separate keys required
+  ---
+  duration_ms: 2.053504
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to brand
+ok 13 - destination HMAC bound to brand
+  ---
+  duration_ms: 0.35824
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to scope
+ok 14 - destination HMAC bound to scope
+  ---
+  duration_ms: 0.132269
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to channel
+ok 15 - destination HMAC bound to channel
+  ---
+  duration_ms: 0.113811
+  type: 'test'
+  ...
+# Subtest: destination HMAC bound to destination
+ok 16 - destination HMAC bound to destination
+  ---
+  duration_ms: 0.197187
+  type: 'test'
+  ...
+# Subtest: AES-GCM encryption round trip and randomized nonce
+ok 17 - AES-GCM encryption round trip and randomized nonce
+  ---
+  duration_ms: 1.369965
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to brand
+ok 18 - ciphertext bound to brand
+  ---
+  duration_ms: 0.564982
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to scope
+ok 19 - ciphertext bound to scope
+  ---
+  duration_ms: 0.345391
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to channel
+ok 20 - ciphertext bound to channel
+  ---
+  duration_ms: 0.31127
+  type: 'test'
+  ...
+# Subtest: ciphertext bound to destinationKey
+ok 21 - ciphertext bound to destinationKey
+  ---
+  duration_ms: 0.290568
+  type: 'test'
+  ...
+# Subtest: tampered authentication tag rejected
+ok 22 - tampered authentication tag rejected
+  ---
+  duration_ms: 0.533955
+  type: 'test'
+  ...
+# Subtest: OTP has six digits including leading-zero format
+ok 23 - OTP has six digits including leading-zero format
+  ---
+  duration_ms: 1.031785
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to scope
+ok 24 - OTP digest bound to scope
+  ---
+  duration_ms: 0.212901
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to channel
+ok 25 - OTP digest bound to channel
+  ---
+  duration_ms: 0.307824
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to brand
+ok 26 - OTP digest bound to brand
+  ---
+  duration_ms: 0.148373
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to destinationKey
+ok 27 - OTP digest bound to destinationKey
+  ---
+  duration_ms: 0.137467
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to code
+ok 28 - OTP digest bound to code
+  ---
+  duration_ms: 0.109815
+  type: 'test'
+  ...
+# Subtest: OTP digest bound to id
+ok 29 - OTP digest bound to id
+  ---
+  duration_ms: 0.113491
+  type: 'test'
+  ...
+# Subtest: withdrawal independent long token
+ok 30 - withdrawal independent long token
+  ---
+  duration_ms: 0.533213
+  type: 'test'
+  ...
+# Subtest: constant-time digest comparator rejects malformed
+ok 31 - constant-time digest comparator rejects malformed
+  ---
+  duration_ms: 0.207633
+  type: 'test'
+  ...
+# Subtest: explicit verified consent with resolved suppression only
+ok 32 - explicit verified consent with resolved suppression only
+  ---
+  duration_ms: 0.246291
+  type: 'test'
+  ...
+# Subtest: not eligible: legacy consent
+ok 33 - not eligible: legacy consent
+  ---
+  duration_ms: 0.107753
+  type: 'test'
+  ...
+# Subtest: not eligible: not explicit
+ok 34 - not eligible: not explicit
+  ---
+  duration_ms: 0.064827
+  type: 'test'
+  ...
+# Subtest: not eligible: revoked
+ok 35 - not eligible: revoked
+  ---
+  duration_ms: 0.067852
+  type: 'test'
+  ...
+# Subtest: not eligible: expired
+ok 36 - not eligible: expired
+  ---
+  duration_ms: 0.074943
+  type: 'test'
+  ...
+# Subtest: not eligible: future proof
+ok 37 - not eligible: future proof
+  ---
+  duration_ms: 0.071978
+  type: 'test'
+  ...
+# Subtest: not eligible: cross scope
+ok 38 - not eligible: cross scope
+  ---
+  duration_ms: 0.067531
+  type: 'test'
+  ...
+# Subtest: not eligible: cross brand
+ok 39 - not eligible: cross brand
+  ---
+  duration_ms: 0.138709
+  type: 'test'
+  ...
+# Subtest: not eligible: cross channel
+ok 40 - not eligible: cross channel
+  ---
+  duration_ms: 0.083686
+  type: 'test'
+  ...
+# Subtest: not eligible: unknown suppression
+ok 41 - not eligible: unknown suppression
+  ---
+  duration_ms: 0.081593
+  type: 'test'
+  ...
+# Subtest: not eligible: blocked suppression
+ok 42 - not eligible: blocked suppression
+  ---
+  duration_ms: 0.134603
+  type: 'test'
+  ...
+# Subtest: not eligible: missing proof
+ok 43 - not eligible: missing proof
+  ---
+  duration_ms: 0.185169
+  type: 'test'
+  ...
+# Subtest: available only on authorised fixture
+ok 44 - available only on authorised fixture
+  ---
+  duration_ms: 0.687777
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"push"}
+ok 45 - reject acquisition {"channel":"push"}
+  ---
+  duration_ms: 0.499984
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"whatsapp"}
+ok 46 - reject acquisition {"channel":"whatsapp"}
+  ---
+  duration_ms: 0.225179
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"channel":"sms"}
+ok 47 - reject acquisition {"channel":"sms"}
+  ---
+  duration_ms: 0.198068
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"consent":false}
+ok 48 - reject acquisition {"consent":false}
+  ---
+  duration_ms: 0.196005
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"notice":"bc-recontact-v1"}
+ok 49 - reject acquisition {"notice":"bc-recontact-v1"}
+  ---
+  duration_ms: 0.178179
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"origin":"https://other.invalid"}
+ok 50 - reject acquisition {"origin":"https://other.invalid"}
+  ---
+  duration_ms: 0.252861
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"scope":"fixture-b"}
+ok 51 - reject acquisition {"scope":"fixture-b"}
+  ---
+  duration_ms: 0.392341
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"locale":"it"}
+ok 52 - reject acquisition {"locale":"it"}
+  ---
+  duration_ms: 0.194873
+  type: 'test'
+  ...
+# Subtest: reject acquisition {"challenge":""}
+ok 53 - reject acquisition {"challenge":""}
+  ---
+  duration_ms: 0.396438
+  type: 'test'
+  ...
+# Subtest: anti-abuse rejection before persistence or delivery
+ok 54 - anti-abuse rejection before persistence or delivery
+  ---
+  duration_ms: 0.348274
+  type: 'test'
+  ...
+# Subtest: pending acquisition stores ciphertext and HMAC, not raw code or address
+ok 55 - pending acquisition stores ciphertext and HMAC, not raw code or address
+  ---
+  duration_ms: 1.070083
+  type: 'test'
+  ...
+# Subtest: unconfirmed verification delivery invalidates challenge
+ok 56 - unconfirmed verification delivery invalidates challenge
+  ---
+  duration_ms: 0.677581
+  type: 'test'
+  ...
+# Subtest: correct code confirms and issues independent withdrawal token
+ok 57 - correct code confirms and issues independent withdrawal token
+  ---
+  duration_ms: 1.234029
+  type: 'test'
+  ...
+# Subtest: wrong code, address, scope and malformed OTP cannot confirm
+ok 58 - wrong code, address, scope and malformed OTP cannot confirm
+  ---
+  duration_ms: 1.249984
+  type: 'test'
+  ...
+# Subtest: withdrawal independent of closed acquisition gate
+ok 59 - withdrawal independent of closed acquisition gate
+  ---
+  duration_ms: 0.917603
+  type: 'test'
+  ...
+# Subtest: new code invalidates previous mock challenge
+ok 60 - new code invalidates previous mock challenge
+  ---
+  duration_ms: 1.250074
+  type: 'test'
+  ...
+# Subtest: HTTP denies foreign origin without invoking service
+ok 61 - HTTP denies foreign origin without invoking service
+  ---
+  duration_ms: 33.205972
+  type: 'test'
+  ...
+# Subtest: HTTP availability advertises only email
+ok 62 - HTTP availability advertises only email
+  ---
+  duration_ms: 3.057047
+  type: 'test'
+  ...
+# Subtest: HTTP validates body size and JSON
+ok 63 - HTTP validates body size and JSON
+  ---
+  duration_ms: 6.422659
+  type: 'test'
+  ...
+# Subtest: HTTP never trusts client-supplied origin
+ok 64 - HTTP never trusts client-supplied origin
+  ---
+  duration_ms: 2.548781
+  type: 'test'
+  ...
+# Subtest: HTTP GET cannot revoke and no write occurs
+ok 65 - HTTP GET cannot revoke and no write occurs
+  ---
+  duration_ms: 0.817543
+  type: 'test'
+  ...
+# Subtest: HTTP reports no raw error on RPC failure
+ok 66 - HTTP reports no raw error on RPC failure
+  ---
+  duration_ms: 2.006013
+  type: 'test'
+  ...
+# Subtest: RPC adapter targets Dalil Tounes
+ok 67 - RPC adapter targets Dalil Tounes
+  ---
+  duration_ms: 0.645233
+  type: 'test'
+  ...
+# Subtest: RPC adapter targets Lienora France
+ok 68 - RPC adapter targets Lienora France
+  ---
+  duration_ms: 0.27223
+  type: 'test'
+  ...
+# Subtest: RPC fails closed on error
+ok 69 - RPC fails closed on error
+  ---
+  duration_ms: 0.622128
+  type: 'test'
+  ...
+# Subtest: professional view is owner/scope verified and exposes only counts
+ok 70 - professional view is owner/scope verified and exposes only counts
+  ---
+  duration_ms: 0.973698
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":false,"brand":"Dalil Tounes","scope":"fixture-a"}
+ok 71 - professional access denied {"authorized":false,"brand":"Dalil Tounes","scope":"fixture-a"}
+  ---
+  duration_ms: 0.307062
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":true,"brand":"Lienora France","scope":"fixture-a"}
+ok 72 - professional access denied {"authorized":true,"brand":"Lienora France","scope":"fixture-a"}
+  ---
+  duration_ms: 0.240933
+  type: 'test'
+  ...
+# Subtest: professional access denied {"authorized":true,"brand":"Dalil Tounes","scope":"other"}
+ok 73 - professional access denied {"authorized":true,"brand":"Dalil Tounes","scope":"other"}
+  ---
+  duration_ms: 0.291379
+  type: 'test'
+  ...
+# Subtest: professional data fails closed on malformed or duplicate channel totals
+ok 74 - professional data fails closed on malformed or duplicate channel totals
+  ---
+  duration_ms: 0.603139
+  type: 'test'
+  ...
+# Subtest: professional no token and transport error fail closed
+ok 75 - professional no token and transport error fail closed
+  ---
+  duration_ms: 0.376117
+  type: 'test'
+  ...
+# Subtest: new global rule preserves prior guide and is idempotent
+ok 76 - new global rule preserves prior guide and is idempotent
+  ---
+  duration_ms: 0.357288
+  type: 'test'
+  ...
+# Subtest: wrapper preserves old flow by default and adds only one alternative at pilot gate
+ok 77 - wrapper preserves old flow by default and adds only one alternative at pilot gate
+  ---
+  duration_ms: 0.470829
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: durable token is bound to the exact challenge and context
+ok 78 - Dalil Tounes: durable token is bound to the exact challenge and context
+  ---
+  duration_ms: 3.588738
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: OTP email contains a fixed management URL and separate token
+ok 79 - Dalil Tounes: OTP email contains a fixed management URL and separate token
+  ---
+  duration_ms: 0.880697
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: same token delivered before confirmation, recovered on confirm
+ok 80 - Dalil Tounes: same token delivered before confirmation, recovered on confirm
+  ---
+  duration_ms: 48.176935
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: withdrawal before confirmation prevents activation
+ok 81 - Dalil Tounes: withdrawal before confirmation prevents activation
+  ---
+  duration_ms: 5.695674
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: closed release, wrong brand address and missing provider verification never send
+ok 82 - Dalil Tounes: closed release, wrong brand address and missing provider verification never send
+  ---
+  duration_ms: 13.853388
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: unconfirmed provider acceptance cancels exactly one challenge without retry
+ok 83 - Dalil Tounes: unconfirmed provider acceptance cancels exactly one challenge without retry
+  ---
+  duration_ms: 1.646151
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: publication, entitlement, pilot and origin must match independently
+ok 84 - Dalil Tounes: publication, entitlement, pilot and origin must match independently
+  ---
+  duration_ms: 10.235516
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: Turnstile rejects wrong hostname, action, scope, expired and future verification
+ok 85 - Dalil Tounes: Turnstile rejects wrong hostname, action, scope, expired and future verification
+  ---
+  duration_ms: 10.746816
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: correct anti-bot origin for every official PWA/site
+ok 86 - Dalil Tounes: correct anti-bot origin for every official PWA/site
+  ---
+  duration_ms: 3.821709
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: owner summary requires existing verified session and current entitlement
+ok 87 - Dalil Tounes: owner summary requires existing verified session and current entitlement
+  ---
+  duration_ms: 2.263881
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: owner session cannot cross establishment or be anonymous
+ok 88 - Dalil Tounes: owner session cannot cross establishment or be anonymous
+  ---
+  duration_ms: 1.787354
+  type: 'test'
+  ...
+# Subtest: Lienora France: durable token is bound to the exact challenge and context
+ok 89 - Lienora France: durable token is bound to the exact challenge and context
+  ---
+  duration_ms: 0.265821
+  type: 'test'
+  ...
+# Subtest: Lienora France: OTP email contains a fixed management URL and separate token
+ok 90 - Lienora France: OTP email contains a fixed management URL and separate token
+  ---
+  duration_ms: 0.212371
+  type: 'test'
+  ...
+# Subtest: Lienora France: same token delivered before confirmation, recovered on confirm
+ok 91 - Lienora France: same token delivered before confirmation, recovered on confirm
+  ---
+  duration_ms: 1.710538
+  type: 'test'
+  ...
+# Subtest: Lienora France: withdrawal before confirmation prevents activation
+ok 92 - Lienora France: withdrawal before confirmation prevents activation
+  ---
+  duration_ms: 14.799143
+  type: 'test'
+  ...
+# Subtest: Lienora France: closed release, wrong brand address and missing provider verification never send
+ok 93 - Lienora France: closed release, wrong brand address and missing provider verification never send
+  ---
+  duration_ms: 2.876415
+  type: 'test'
+  ...
+# Subtest: Lienora France: unconfirmed provider acceptance cancels exactly one challenge without retry
+ok 94 - Lienora France: unconfirmed provider acceptance cancels exactly one challenge without retry
+  ---
+  duration_ms: 0.887638
+  type: 'test'
+  ...
+# Subtest: Lienora France: publication, entitlement, pilot and origin must match independently
+ok 95 - Lienora France: publication, entitlement, pilot and origin must match independently
+  ---
+  duration_ms: 3.808359
+  type: 'test'
+  ...
+# Subtest: Lienora France: Turnstile rejects wrong hostname, action, scope, expired and future verification
+ok 96 - Lienora France: Turnstile rejects wrong hostname, action, scope, expired and future verification
+  ---
+  duration_ms: 3.815491
+  type: 'test'
+  ...
+# Subtest: Lienora France: correct anti-bot origin for every official PWA/site
+ok 97 - Lienora France: correct anti-bot origin for every official PWA/site
+  ---
+  duration_ms: 1.678099
+  type: 'test'
+  ...
+# Subtest: Lienora France: owner summary requires existing verified session and current entitlement
+ok 98 - Lienora France: owner summary requires existing verified session and current entitlement
+  ---
+  duration_ms: 0.869551
+  type: 'test'
+  ...
+# Subtest: Lienora France: owner session cannot cross establishment or be anonymous
+ok 99 - Lienora France: owner session cannot cross establishment or be anonymous
+  ---
+  duration_ms: 0.93533
+  type: 'test'
+  ...
+# Subtest: management page uses fixed brand endpoint, no token in URL, no third-party tracking
+ok 100 - management page uses fixed brand endpoint, no token in URL, no third-party tracking
+  ---
+  duration_ms: 0.261003
+  type: 'test'
+  ...
+# Subtest: professional mount is exclusive, feature flagged and preserves original workspace
+ok 101 - professional mount is exclusive, feature flagged and preserves original workspace
+  ---
+  duration_ms: 0.279471
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: invalid acquisition credentials or provider config cannot block withdrawal
+ok 102 - Dalil Tounes: invalid acquisition credentials or provider config cannot block withdrawal
+  ---
+  duration_ms: 3.152421
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: removal of pilot address authorization blocks confirmation
+ok 103 - Dalil Tounes: removal of pilot address authorization blocks confirmation
+  ---
+  duration_ms: 0.894117
+  type: 'test'
+  ...
+# Subtest: Lienora France: invalid acquisition credentials or provider config cannot block withdrawal
+ok 104 - Lienora France: invalid acquisition credentials or provider config cannot block withdrawal
+  ---
+  duration_ms: 3.903132
+  type: 'test'
+  ...
+# Subtest: Lienora France: removal of pilot address authorization blocks confirmation
+ok 105 - Lienora France: removal of pilot address authorization blocks confirmation
+  ---
+  duration_ms: 0.777872
+  type: 'test'
+  ...
+1..105
+# tests 105
+# suites 0
+# pass 105
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 288.930917

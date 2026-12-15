@@ -1,0 +1,148 @@
+TAP version 13
+# Subtest: regenerate exact rev7-derived transport files and preserve both SQL candidates
+ok 1 - regenerate exact rev7-derived transport files and preserve both SQL candidates
+  ---
+  duration_ms: 2.066026
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes fr: fixed verification content and independent withdrawal token via rev7 provider
+ok 2 - Dalil Tounes fr: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 20.987771
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes en: fixed verification content and independent withdrawal token via rev7 provider
+ok 3 - Dalil Tounes en: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 0.760117
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes ar: fixed verification content and independent withdrawal token via rev7 provider
+ok 4 - Dalil Tounes ar: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 0.549179
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: invalid sender flags, tampered payload and unexpected fields do not send
+ok 5 - Dalil Tounes: invalid sender flags, tampered payload and unexpected fields do not send
+  ---
+  duration_ms: 0.501977
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: provider failure is not acceptance, no automatic retry
+ok 6 - Dalil Tounes: provider failure is not acceptance, no automatic retry
+  ---
+  duration_ms: 0.340033
+  type: 'test'
+  ...
+# Subtest: Lienora France fr: fixed verification content and independent withdrawal token via rev7 provider
+ok 7 - Lienora France fr: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 2.216614
+  type: 'test'
+  ...
+# Subtest: Lienora France en: fixed verification content and independent withdrawal token via rev7 provider
+ok 8 - Lienora France en: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 0.587076
+  type: 'test'
+  ...
+# Subtest: Lienora France ar: fixed verification content and independent withdrawal token via rev7 provider
+ok 9 - Lienora France ar: fixed verification content and independent withdrawal token via rev7 provider
+  ---
+  duration_ms: 2.322073
+  type: 'test'
+  ...
+# Subtest: Lienora France: invalid sender flags, tampered payload and unexpected fields do not send
+ok 10 - Lienora France: invalid sender flags, tampered payload and unexpected fields do not send
+  ---
+  duration_ms: 0.561728
+  type: 'test'
+  ...
+# Subtest: Lienora France: provider failure is not acceptance, no automatic retry
+ok 11 - Lienora France: provider failure is not acceptance, no automatic retry
+  ---
+  duration_ms: 0.734358
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: complete candidate boot -> OTP provider -> confirmation -> independent withdrawal, with mocks only
+ok 12 - Dalil Tounes: complete candidate boot -> OTP provider -> confirmation -> independent withdrawal, with mocks only
+  ---
+  duration_ms: 15.95604
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: all launch flags default closed; expired release, wrong pilot address and legacy secret reuse are refused
+ok 13 - Dalil Tounes: all launch flags default closed; expired release, wrong pilot address and legacy secret reuse are refused
+  ---
+  duration_ms: 17.012304
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: professional summary uses existing owner auth/session and never exposes recipient data
+ok 14 - Dalil Tounes: professional summary uses existing owner auth/session and never exposes recipient data
+  ---
+  duration_ms: 3.470746
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: current terms override temporary legacy pilot approval, never infer from old billing
+ok 15 - Dalil Tounes: current terms override temporary legacy pilot approval, never infer from old billing
+  ---
+  duration_ms: 0.452843
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: single RPC snapshot cross-registry refusal, current proof and errors
+ok 16 - Dalil Tounes: single RPC snapshot cross-registry refusal, current proof and errors
+  ---
+  duration_ms: 0.824183
+  type: 'test'
+  ...
+# Subtest: Lienora France: complete candidate boot -> OTP provider -> confirmation -> independent withdrawal, with mocks only
+ok 17 - Lienora France: complete candidate boot -> OTP provider -> confirmation -> independent withdrawal, with mocks only
+  ---
+  duration_ms: 3.700482
+  type: 'test'
+  ...
+# Subtest: Lienora France: all launch flags default closed; expired release, wrong pilot address and legacy secret reuse are refused
+ok 18 - Lienora France: all launch flags default closed; expired release, wrong pilot address and legacy secret reuse are refused
+  ---
+  duration_ms: 8.900978
+  type: 'test'
+  ...
+# Subtest: Lienora France: professional summary uses existing owner auth/session and never exposes recipient data
+ok 19 - Lienora France: professional summary uses existing owner auth/session and never exposes recipient data
+  ---
+  duration_ms: 1.160611
+  type: 'test'
+  ...
+# Subtest: Lienora France: current terms override temporary legacy pilot approval, never infer from old billing
+ok 20 - Lienora France: current terms override temporary legacy pilot approval, never infer from old billing
+  ---
+  duration_ms: 0.271149
+  type: 'test'
+  ...
+# Subtest: Lienora France: single RPC snapshot cross-registry refusal, current proof and errors
+ok 21 - Lienora France: single RPC snapshot cross-registry refusal, current proof and errors
+  ---
+  duration_ms: 0.546735
+  type: 'test'
+  ...
+# Subtest: Dalil Tounes: closed hosted release after reservation prevents provider call and cancels that challenge
+ok 22 - Dalil Tounes: closed hosted release after reservation prevents provider call and cancels that challenge
+  ---
+  duration_ms: 2.156153
+  type: 'test'
+  ...
+# Subtest: Lienora France: closed hosted release after reservation prevents provider call and cancels that challenge
+ok 23 - Lienora France: closed hosted release after reservation prevents provider call and cancels that challenge
+  ---
+  duration_ms: 1.196465
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 213.602298

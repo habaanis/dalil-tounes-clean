@@ -1,3 +1,4 @@
+import BusinessFollowPublic from './BusinessFollowPublic';
 import { useEffect,useRef,useState } from 'react';
 import type { FormEvent } from 'react';
 import './businessConnectCompact.css';
@@ -44,7 +45,7 @@ function endpoint(brand:Brand,scopeId:string){
  const origin=fixture?'https://bc-fixture.supabase.co':productionOrigin;
  return origin+'/functions/v1/dalil-business-connect-submit';
 }
-export default function BusinessConnectPublicShare({brand,scopeId,language='fr',palette='prestige'}:{brand:Brand;scopeId:string;language?:string;palette?:string|null}){
+function LegacyBusinessConnectPublicShare({brand,scopeId,language='fr',palette='prestige'}:{brand:Brand;scopeId:string;language?:string;palette?:string|null}){
  const locale:Locale=language==='ar'?'ar':language==='en'?'en':'fr', t=copy[locale];
  const url=endpoint(brand,scopeId);
  const [availability,setAvailability]=useState<{scopeId:string;sitekey:string}|null>(null);
@@ -136,4 +137,13 @@ export default function BusinessConnectPublicShare({brand,scopeId,language='fr',
    </form>}
    </dialog>}
  </div>;
+}
+
+
+// Candidate disabled by default; the legacy UI stays unchanged until the dedicated route is verified.
+export default function BusinessConnectPublicShare(props:{brand:Brand;scopeId:string;language?:string;palette?:string|null}) {
+ if(import.meta.env.VITE_BUSINESS_FOLLOW_PUBLIC==='true' && props.brand==='Dalil Tounes' && props.scopeId===pilotScope) {
+  return <BusinessFollowPublic key={props.scopeId} scopeId={props.scopeId} language={props.language} palette={props.palette} endpoint={productionOrigin+'/functions/v1/dalil-business-follow'} privacyUrl={privacyUrl}/>;
+ }
+ return <LegacyBusinessConnectPublicShare {...props}/>;
 }

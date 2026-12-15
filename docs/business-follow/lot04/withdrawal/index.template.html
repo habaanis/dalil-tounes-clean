@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src __ORIGIN__; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Gérer mon abonnement — __BRAND__</title>
+<link rel="stylesheet" href="/suivre/desabonnement/style.css">
+<script src="/suivre/desabonnement/client.js" defer></script>
+</head>
+<body>
+<main data-endpoint="__ORIGIN__/functions/v1/__PREFIX__-business-follow">
+<p class="brand">__BRAND__</p>
+<label for="language">FR / EN / AR</label>
+<select id="language"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select>
+<h1 id="title">Retirer mon accord</h1>
+<p id="intro">Saisissez le jeton privé de désabonnement reçu dans votre e-mail. Aucun compte n’est nécessaire.</p>
+<form id="withdraw" autocomplete="off">
+<label for="token" id="token-label">Jeton privé</label>
+<input id="token" type="password" dir="ltr" autocomplete="off" spellcheck="false" maxlength="43" required pattern="[A-Za-z0-9_\-]{43}">
+<button id="submit" type="submit" disabled>Me désabonner</button>
+</form>
+<p role="status" id="status" aria-live="polite"></p>
+<noscript>JavaScript est nécessaire pour confirmer le retrait. / JavaScript is required to confirm withdrawal.</noscript>
+</main>
+</body>
+</html>
