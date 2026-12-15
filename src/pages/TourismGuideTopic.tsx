@@ -558,10 +558,17 @@ export default function TourismGuideTopic() {
   if (!baseTopic || !slug) return <Navigate to="/citizens/tourism" replace />;
   const ui = labels[lang];
   const isRTL = lang === 'ar';
+  // Landscape categories are defined by the source data, not the translated display text.
+  const sourcePlaces = slug === 'nature-randonnees'
+    ? baseTopic.places.filter((place) => matchesLandscape(place, activeFilter))
+    : baseTopic.places;
   const topic = isRTL && arabicTopicCopy[slug]
-    ? { ...baseTopic, title: arabicTopicCopy[slug].title, intro: arabicTopicCopy[slug].intro, places: baseTopic.places.map((place) => arabicPlaceCopy(place, slug)) }
-    : baseTopic;
-  const visiblePlaces = topic.places.filter((place) => slug === 'nature-randonnees' ? matchesLandscape(place, activeFilter) : slug === 'hebergements-experiences' ? matchesStay(place, activeFilter) : true);
+    ? { ...baseTopic, title: arabicTopicCopy[slug].title, intro: arabicTopicCopy[slug].intro, places: sourcePlaces.map((place) => arabicPlaceCopy(place, slug)) }
+    : { ...baseTopic, places: sourcePlaces };
+  // Preserve the existing bilingual accommodation filter.
+  const visiblePlaces = slug === 'hebergements-experiences'
+    ? topic.places.filter((place) => matchesStay(place, activeFilter))
+    : topic.places;
   const placesPerPage = 4;
   const placesTotalPages = Math.ceil(visiblePlaces.length / placesPerPage);
   const pagedPlaces = visiblePlaces.slice((placesPage - 1) * placesPerPage, placesPage * placesPerPage);
