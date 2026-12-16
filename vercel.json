@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "candidate/pwa-rtl-635": false
+    }
+  },
   "rewrites": [
     {
       "source": "/preview/business-connect",

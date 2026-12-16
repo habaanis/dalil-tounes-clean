@@ -1,6 +1,6 @@
 import PlatformLegalLinks from './PlatformLegalLinks';
 import PlatformShareDialog from './PlatformShareDialog';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Building2, Compass, Facebook, Home, Instagram, Menu, MessageCircle, Search, Share2, Users, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -41,6 +41,23 @@ export default function PlatformAppShell({ children }: { children: ReactNode }) 
   const {user,loading} = useAuth();
   const isAdmin = useVerifiedAdmin();
   const rtl = lang === 'ar';
+
+  // Only the platform shell owns these attributes. Restore them on exit to a CV.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const previousLang = root.getAttribute('lang');
+    const previousDir = root.getAttribute('dir');
+    root.lang = lang;
+    root.dir = rtl ? 'rtl' : 'ltr';
+
+    return () => {
+      if (previousLang === null) root.removeAttribute('lang');
+      else root.lang = previousLang;
+      if (previousDir === null) root.removeAttribute('dir');
+      else root.dir = previousDir;
+    };
+  }, [lang, rtl]);
+
   // Visual experiment limited to the actual PWA homepage, not other app pages.
   const homeColorTest = location.pathname === '/';
   const hub = getPlatformHub(location.pathname);
